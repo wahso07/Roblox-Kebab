@@ -254,7 +254,9 @@ local function updateCenterPads()
 end
 
 -- Pet-Staende: Statuszeile pro Spieler (gekauft / gesperrt / Preis)
+local lastState = nil
 local function updatePetStalls(state)
+	lastState = state
 	local world = Workspace:FindFirstChild("KebabWorld")
 	local plaza = world and world:FindFirstChild("PetPlaza")
 	if not plaza or type(state.pets) ~= "table" then
@@ -313,6 +315,9 @@ task.spawn(function()
 	while true do
 		task.wait(5)
 		updateCenterPads() -- auch nachgeladene (gestreamte) Pads erfassen
+		if lastState then
+			updatePetStalls(lastState)
+		end
 	end
 end)
 
