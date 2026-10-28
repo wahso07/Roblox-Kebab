@@ -106,9 +106,24 @@ local specs = {
 	pickup = { length = 13, width = 6, bodyH = 1.8, cabinH = 1.8, cabinLen = 4, cabinZ = -1.6, wheelR = 1.3, wheelZ = 4.1 },
 }
 
+-- Eigene Fahrzeugmodelle aus ReplicatedStorage > KebabAssetOverrides > Vehicles
+local Assets
+local function overrideFor(kind: string, length: number, collide: boolean?): Model?
+	if not Assets then
+		Assets = require(script.Parent:WaitForChild("KebabAssets"))
+	end
+	local source = Assets.find("Vehicles", kind)
+	return source and Assets.prepare(source, { length = length, collide = collide, rootName = "Body" }) or nil
+end
+
 function VehicleModels.build(kind: string, color: Color3, options: { [string]: any }?): Model
 	options = options or {}
 	local spec = specs[kind] or specs.sedan
+	local custom = overrideFor(kind, spec.length, options.collide)
+	if custom then
+		custom.Name = "Vehicle_" .. kind
+		return custom
+	end
 	local model = Instance.new("Model")
 	model.Name = "Vehicle_" .. kind
 	if kind == "taxi" then

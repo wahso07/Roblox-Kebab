@@ -64,6 +64,12 @@ local function milestoneProgress(quest, data, stats): number
 		return count
 	elseif kind == "hatched" then
 		return data.Pets.Hatched
+	elseif kind == "upgrades" then
+		local total = 0
+		for _, level in data.Upgrades do
+			total += level
+		end
+		return total
 	end
 	return 0
 end
@@ -111,7 +117,7 @@ function Quests.onEvent(player: Player, event: string, amount: number)
 				round.Progress = math.min(round.Target, round.Progress + math.floor(amount))
 				dirty[player] = true
 				if round.Progress >= round.Target then
-					deps.Economy.notify(player, "📜 Aufgabe erledigt: " .. quest.name .. " – hol dir deine Belohnung!", "success")
+					deps.Economy.notify(player, "📜 Aufgabe erledigt: " .. quest.name .. " – hol dir deine Belohnung!", "quest")
 				end
 			end
 		end
@@ -129,7 +135,7 @@ function Quests.refresh(player: Player, quiet: boolean?)
 	for _, quest in QuestConfig.Milestones do
 		if not data.Quests.Claimed[quest.id] and not announced[player][quest.id] and milestoneProgress(quest, data, stats) >= quest.target then
 			announced[player][quest.id] = true
-			deps.Economy.notify(player, "🏆 Meilenstein erreicht: " .. quest.name .. " – Belohnung abholen!", "success")
+			deps.Economy.notify(player, "🏆 Meilenstein erreicht: " .. quest.name .. " – Belohnung abholen!", "quest")
 			dirty[player] = true
 		end
 	end

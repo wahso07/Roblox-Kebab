@@ -18,6 +18,7 @@ local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 local PetModels = require(ReplicatedStorage:WaitForChild("KebabPetModels"))
+local Sounds = require(ReplicatedStorage:WaitForChild("KebabSounds"))
 
 local T = Kit.Theme
 local new, label = Kit.new, Kit.label
@@ -270,8 +271,13 @@ function Panels.build(ctx)
 					table.insert(items, item)
 				end
 			end
+			-- empfohlener Kauf (Tutorial / Wegweiser) steht ganz oben
+			local recommended = ctx.recommended and ctx.recommended() or nil
 			local rank = { available = 0, locked = 1, owned = 2 }
 			table.sort(items, function(a, b)
+				if (a.id == recommended) ~= (b.id == recommended) then
+					return a.id == recommended
+				end
 				local sa, sb = Config.itemStatus(a, owned), Config.itemStatus(b, owned)
 				if sa ~= sb then
 					return rank[sa] < rank[sb]
@@ -290,6 +296,16 @@ function Panels.build(ctx)
 				end
 				local frame = card(list, order, 118, Panels.ItemIcons[item.id] or style.icon, style.color, item.name, item.desc, info, infoColor)
 				Kit.chip(frame, "Stufe " .. item.stage, Kit.darken(style.color, 0.2), UDim2.new(1, -290, 0, 12))
+				if item.id == recommended and status ~= "owned" then
+					frame.Name = "Recommended"
+					local stroke = frame:FindFirstChildOfClass("UIStroke")
+					if stroke then
+						stroke.Color = T.Gold
+						stroke.Thickness = 3
+						stroke.Transparency = 0
+					end
+					Kit.chip(frame, "⭐ Empfohlen", T.Gold, UDim2.new(1, -400, 0, 12))
+				end
 				local price = Config.formatMoney(item.price)
 				if status == "owned" then
 					cardAction(frame, price, "✓ Gekauft", T.Gray, false)
@@ -449,7 +465,11 @@ function Panels.build(ctx)
 				text, color, enabled = "🎁 Abholen", T.Green, true
 			end
 			Kit.button({ Text = text, TextSize = 18, Color = color, Enabled = enabled, Size = UDim2.fromOffset(180, 52), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0), Parent = frame }, function()
-				act("ClaimQuest", { id = quest.id })
+				local result = act("ClaimQuest", { id = quest.id })
+				-- Belohnung sichtbar machen: Muenzen fliegen von der Karte zur Geldanzeige
+				if result.ok and ctx.onReward then
+					ctx.onReward(frame)
+				end
 			end)
 		end
 
@@ -976,7 +996,19 @@ function Panels.build(ctx)
 			clear(list)
 			local settings = ctx.settings
 			local order = 0
-			for _, entry in { { "Popups", "💵 Geld-Anzeige bei Verkäufen" }, { "Arrow", "➡ Tutorial-Pfeil anzeigen" }, { "DayNight", "🌙 Tag-/Nacht-Wechsel" }, { "ShowPets", "🐾 Pets anderer Spieler anzeigen" }, { "ReduceFX", "✨ Effekte reduzieren (schwache Geräte)" }, { "Sounds", "🔊 Soundeffekte beim Ei-Öffnen" }, { "RareAnnounce", "🌟 Meldungen über seltene Pets anderer" } } do
+			local soundText = "🔊 Soundeffekte"
+			if Sounds.configured() == 0 then
+				soundText ..= " (noch keine Sound-IDs in KebabSounds eingetragen)"
+			end
+			for _, entry in {
+				{ "Popups", "💵 Geld-Anzeige bei Verkäufen" },
+				{ "Arrow", "➡ Wegweiser-Pfeil (Tutorial und nächstes Ziel)" },
+				{ "DayNight", "🌙 Tag-/Nacht-Wechsel" },
+				{ "ShowPets", "🐾 Pets anderer Spieler anzeigen" },
+				{ "ReduceFX", "✨ Effekte reduzieren (kürzere Animationen, weniger Partikel)" },
+				{ "Sounds", soundText },
+				{ "RareAnnounce", "🌟 Meldungen über seltene Pets anderer" },
+			} do
 				order += 1
 				local key = entry[1]
 				local on = settings[key] ~= false
@@ -999,7 +1031,11 @@ function Panels.build(ctx)
 			order += 1
 			local home = row(order, "🏠 Zu meinem Grundstück teleportieren")
 			Kit.button({ Text = "Los", Color = T.Blue, Size = UDim2.fromOffset(130, 50), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Parent = home }, function()
-				act("TeleportHome")
+				if ctx.teleport then
+					ctx.teleport("TeleportHome")
+				else
+					act("TeleportHome")
+				end
 			end)
 			local state = ctx.getState()
 			if ctx.tutorialStep() and ctx.tutorialStep() < 5 then

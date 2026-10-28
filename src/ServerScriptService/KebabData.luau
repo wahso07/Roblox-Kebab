@@ -54,11 +54,12 @@ function Data.defaultData()
 		Version = Config.DataVersion,
 		Money = Config.StartMoney,
 		TotalEarned = 0,
-		Tutorial = { Step = 0 },
+		-- Tutorial: Step 0..5 (5 = fertig), Bonus = Startbonus nach dem ersten Verkauf erhalten
+		Tutorial = { Step = 0, Bonus = false },
 		Owned = {},
 		Upgrades = {},
 		Receipts = {},
-		Stats = { Sales = 0, PlayTime = 0, Joins = 0, ManualServes = 0, Produced = 0, QuizCorrect = 0, QuizAnswered = 0 },
+		Stats = { Sales = 0, PlayTime = 0, Joins = 0, ManualServes = 0, Produced = 0, QuizCorrect = 0, QuizAnswered = 0, MoneyMark = 0 },
 		Settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, ReduceFX = false, Sounds = true, RareAnnounce = true, UIScale = 1 },
 		XP = 0,
 		StaffCounter = -1, -- -1 = automatisch (so viele Mitarbeiter an die Theke wie moeglich)
@@ -91,6 +92,9 @@ function Data.sanitize(raw: any)
 	if type(raw.Tutorial) == "table" and isFiniteNumber(raw.Tutorial.Step) then
 		data.Tutorial.Step = math.clamp(math.floor(raw.Tutorial.Step), 0, Data.TUTORIAL_DONE)
 	end
+	if type(raw.Tutorial) == "table" and raw.Tutorial.Bonus == true then
+		data.Tutorial.Bonus = true
+	end
 	if type(raw.Owned) == "table" then
 		for id, value in raw.Owned do
 			if value == true and type(id) == "string" and Config.ItemsById[id] then
@@ -119,6 +123,15 @@ function Data.sanitize(raw: any)
 				data.Stats[key] = math.max(0, math.floor(raw.Stats[key]))
 			end
 		end
+	end
+	-- Alte Spielstaende: bereits erreichte Geld-Meilensteine still uebernehmen
+	-- (sonst wuerde nach dem Update ein alter Meilenstein gefeiert)
+	if not (type(raw.Stats) == "table" and isFiniteNumber(raw.Stats.MoneyMark)) and data.TotalEarned >= 1000 then
+		local mark = 1000
+		while data.TotalEarned >= mark * 10 do
+			mark *= 10
+		end
+		data.Stats.MoneyMark = mark
 	end
 	if type(raw.Settings) == "table" then
 		for _, key in { "Popups", "Arrow", "DayNight", "ShowPets", "ReduceFX", "Sounds", "RareAnnounce" } do

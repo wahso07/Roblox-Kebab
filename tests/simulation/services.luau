@@ -102,6 +102,38 @@ Impl.Terrain = {
 }
 
 local RunService = getService("RunService")
+Impl.Workspace = {
+	GetServerTimeNow = function()
+		return 1700000000 + Sim.now
+	end,
+}
+-- einfache Lochkamera-Projektion (wie in Roblox: Bildmitte, FieldOfView vertikal)
+local function project(camera, position, withInset)
+	if Sim.typeof(position) ~= "Vector3" then
+		error("WorldToScreenPoint expects Vector3", 3)
+	end
+	local cf = camera.CFrame
+	local rel = cf:PointToObjectSpace(position)
+	local viewport = camera.ViewportSize
+	local depth = -rel.Z
+	if depth <= 0.01 then
+		return Sim.Vector3.new(0, 0, depth), false
+	end
+	local fov = math.rad(camera.FieldOfView > 0 and camera.FieldOfView or 70)
+	local scale = (viewport.Y / 2) / math.tan(fov / 2)
+	local x = viewport.X / 2 + rel.X / depth * scale
+	local y = viewport.Y / 2 - rel.Y / depth * scale - (withInset and 36 or 0)
+	local onScreen = x >= 0 and x <= viewport.X and y >= 0 and y <= viewport.Y
+	return Sim.Vector3.new(x, y, depth), onScreen
+end
+Impl.Camera = {
+	WorldToScreenPoint = function(camera, position)
+		return project(camera, position, true)
+	end,
+	WorldToViewportPoint = function(camera, position)
+		return project(camera, position, false)
+	end,
+}
 Impl.WorldRoot = {
 	-- vereinfachter Raycast: trifft nur die Bodenebene y = 0
 	Raycast = function(_, origin, direction, params)
@@ -211,21 +243,124 @@ Impl.TweenService = {
 		return tween
 	end,
 }
+-- Easing wie in Roblox (Style + Direction), t = 0..1
+local function easeIn(style, t)
+	if style == "Linear" then
+		return t
+	elseif style == "Sine" then
+		return 1 - math.cos(t * math.pi / 2)
+	elseif style == "Quad" then
+		return t * t
+	elseif style == "Cubic" then
+		return t * t * t
+	elseif style == "Quart" then
+		return t ^ 4
+	elseif style == "Quint" then
+		return t ^ 5
+	elseif style == "Exponential" then
+		return t == 0 and 0 or 2 ^ (10 * t - 10)
+	elseif style == "Circular" then
+		return 1 - math.sqrt(1 - t * t)
+	elseif style == "Back" then
+		local c1 = 1.70158
+		return (c1 + 1) * t ^ 3 - c1 * t * t
+	elseif style == "Elastic" then
+		if t == 0 or t == 1 then
+			return t
+		end
+		return -(2 ^ (10 * t - 10)) * math.sin((t * 10 - 10.75) * (2 * math.pi) / 3)
+	elseif style == "Bounce" then
+		local u = 1 - t
+		local n1, d1 = 7.5625, 2.75
+		local out
+		if u < 1 / d1 then
+			out = n1 * u * u
+		elseif u < 2 / d1 then
+			u -= 1.5 / d1
+			out = n1 * u * u + 0.75
+		elseif u < 2.5 / d1 then
+			u -= 2.25 / d1
+			out = n1 * u * u + 0.9375
+		else
+			u -= 2.625 / d1
+			out = n1 * u * u + 0.984375
+		end
+		return 1 - out
+	end
+	return t
+end
+local function ease(info, t)
+	-- Roblox-Standard: Quad / Out (rawget: fehlende Felder sind im Mock nil)
+	local styleItem, directionItem = rawget(info, "EasingStyle"), rawget(info, "EasingDirection")
+	local style = styleItem and styleItem.Name or "Quad"
+	local direction = directionItem and directionItem.Name or "Out"
+	if direction == "In" then
+		return easeIn(style, t)
+	elseif direction == "Out" then
+		return 1 - easeIn(style, 1 - t)
+	end
+	if t < 0.5 then
+		return easeIn(style, t * 2) / 2
+	end
+	return 1 - easeIn(style, (1 - t) * 2) / 2
+end
+local LERPABLE = { Vector3 = true, CFrame = true, Color3 = true, UDim2 = true, Vector2 = true }
+
 Impl.Tween = {
+	-- Zwischenwerte werden wie in Roblox schrittweise gesetzt (hoechstens
+	-- ~10 Schritte je Tween, damit die Simulation schnell bleibt)
 	Play = function(tween)
-		local g = data[tween].goal
-		data[tween].playing = true
-		task.delay(g.info.Time, function()
-			if not data[tween].playing then
+		local d = data[tween]
+		local g = d.goal
+		d.playing = true
+		d.token = (d.token or 0) + 1
+		local token = d.token
+		local starts = {}
+		for key in g.goals do
+			starts[key] = g.inst[key]
+		end
+		local duration = g.info.Time
+		local started = Sim.now
+		local function apply(alpha)
+			if not data[g.inst] or data[g.inst].destroyed then
 				return
 			end
-			data[tween].playing = false
-			if data[g.inst] and not data[g.inst].destroyed then
-				for key, value in g.goals do
-					g.inst[key] = value
+			for key, value in g.goals do
+				local a = starts[key]
+				local v = nil
+				if alpha >= 1 then
+					v = value
+				elseif type(value) == "number" and type(a) == "number" then
+					v = a + (value - a) * alpha
+				elseif LERPABLE[mtype(value)] and mtype(a) == mtype(value) then
+					local ok, r = pcall(function()
+						return a:Lerp(value, alpha)
+					end)
+					if ok then
+						v = r
+					end
+				end
+				if v ~= nil then
+					g.inst[key] = v
 				end
 			end
-			Sim.getSignal(tween, "Completed"):Fire(Enum.PlaybackState.Completed)
+		end
+		task.spawn(function()
+			local step = math.max(1 / 30, duration / 10)
+			while true do
+				task.wait(step)
+				if not d.playing or d.token ~= token then
+					return
+				end
+				local t = if duration > 0 then (Sim.now - started) / duration else 1
+				if t >= 1 then
+					d.playing = false
+					apply(1)
+					Sim.getSignal(tween, "Completed"):Fire(Enum.PlaybackState.Completed)
+					return
+				end
+				apply(ease(g.info, t))
+			end
 		end)
 	end,
 	Cancel = function(tween)

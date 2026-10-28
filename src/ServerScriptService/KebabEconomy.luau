@@ -148,7 +148,7 @@ function Economy.addXP(player: Player, amount: number, _reason: string?)
 	player:SetAttribute("XP", data.XP)
 	if after > before then
 		player:SetAttribute("Level", after)
-		Economy.notify(player, string.format("⭐ Level %d erreicht! Einnahmen-Bonus jetzt +%d%%", after, Config.levelBonusPct(after)), "stage")
+		Economy.notify(player, string.format("⭐ Level %d erreicht! Einnahmen-Bonus jetzt +%d%%", after, Config.levelBonusPct(after)), "level")
 		Economy.recompute(player)
 		deps.Customers.refreshPlot(player)
 		Economy.pushState(player)
@@ -177,6 +177,16 @@ function Economy.addMoney(player: Player, amount: number, _reason: string?): boo
 	data.TotalEarned += amount
 	state.sessionEarned += amount
 	syncMoneyDisplay(player, data)
+	-- Geld-Meilensteine (1.000, 10.000, ... insgesamt verdient): einmalig feiern
+	local mark = data.Stats.MoneyMark
+	local nextMark = if mark <= 0 then 1000 else mark * 10
+	if data.TotalEarned >= nextMark then
+		while data.TotalEarned >= nextMark * 10 do
+			nextMark *= 10
+		end
+		data.Stats.MoneyMark = nextMark
+		deps.Remotes.Effect:FireClient(player, { kind = "moneyGoal", amount = nextMark })
+	end
 	-- Quest-Ereignisse: nur echtes Geschaeftseinkommen zaehlt (keine Belohnungen, kein Robux)
 	if _reason == "sale" or _reason == "passive" or _reason == "delivery" then
 		deps.Quests.onEvent(player, "earn", amount)
@@ -344,11 +354,26 @@ function Economy.purchaseItem(player: Player, itemId: any, source: string?): (bo
 	deps.Plots.onItemPurchased(player, item)
 	deps.Customers.refreshPlot(player)
 	deps.Tutorial.onPurchase(player, itemId)
-	Economy.notify(player, "✅ " .. item.name .. " gekauft!", "success")
+	-- Gebaeude bekommen im Client ein grosses Banner, alles andere eine Meldung
+	deps.Remotes.Notify:FireClient(player, { text = "✅ " .. item.name .. " gekauft!", kind = "purchase", itemId = itemId })
 	if stats and stats.stage > before then
 		local stage = Config.Stages[stats.stage]
+		-- Was ist mit der neuen Stufe neu kaufbar?
+		local unlocked = {}
+		for _, other in Config.Items do
+			if other.stage == stats.stage and not data.Owned[other.id] then
+				table.insert(unlocked, other.name)
+			end
+		end
 		Economy.notify(player, "🎉 Neue Stufe " .. stats.stage .. ": " .. stage.name .. "!", "stage")
-		deps.Remotes.Effect:FireAllClients({ kind = "stage", plotIndex = deps.Plots.getIndex(player), stage = stats.stage })
+		deps.Remotes.Effect:FireAllClients({
+			kind = "stage",
+			plotIndex = deps.Plots.getIndex(player),
+			ownerUserId = player.UserId,
+			stage = stats.stage,
+			stageName = stage.name,
+			unlocked = unlocked,
+		})
 		deps.Pets.onProgress(player)
 	end
 	deps.Quests.refresh(player)
@@ -386,6 +411,14 @@ function Economy.purchaseUpgrade(player: Player, upgradeId: any): (boolean, stri
 	deps.Customers.refreshPlot(player)
 	deps.Tutorial.onPurchase(player, "upgrade:" .. upgradeId)
 	Economy.notify(player, string.format("⬆ %s – Stufe %d", upgrade.name, level + 1), "success")
+	-- sichtbarer Effekt am Verkaufsgebaeude (fuer alle Spieler)
+	deps.Remotes.Effect:FireAllClients({
+		kind = "upgrade",
+		plotIndex = deps.Plots.getIndex(player),
+		ownerUserId = player.UserId,
+		upgradeId = upgradeId,
+		level = level + 1,
+	})
 	Economy.pushState(player)
 	deps.Data.requestSave(player)
 	return true, upgrade.name .. " verbessert!"
@@ -422,7 +455,7 @@ function Economy.creditSale(player: Player, worldPosition: Vector3?, manual: boo
 	local value = Config.saleValue(state.stats)
 	if Economy.addMoney(player, value, "sale") then
 		data.Stats.Sales += 1
-		deps.Remotes.SaleFx:FireClient(player, { amount = value, position = worldPosition })
+		deps.Remotes.SaleFx:FireClient(player, { amount = value, position = worldPosition, manual = manual == true })
 		deps.Tutorial.onSale(player)
 		deps.Quests.onEvent(player, "sale", 1)
 		Economy.addXP(player, Config.XP.sale * (manual and 2 or 1), "sale")

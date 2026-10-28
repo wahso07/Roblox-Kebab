@@ -18,30 +18,31 @@
 	Jederzeit ueberspringbar ("Überspringen" oder Antippen). Einstellung
 	"Effekte reduzieren" kuerzt die Animation und spart Partikel.
 
-	Sounds: IDs unten in SOUNDS eintragen (Creator Store > Audio). Leer = still.
+	Sounds: IDs zentral in ReplicatedStorage > KebabSounds eintragen
+	(hatchShake, hatchCrack, hatchReveal, hatchEpic, hatchLegendary). Leer = still.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 
 local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 local PetModels = require(ReplicatedStorage:WaitForChild("KebabPetModels"))
+local Sounds = require(ReplicatedStorage:WaitForChild("KebabSounds"))
 
 local T = Kit.Theme
 local new, label = Kit.new, Kit.label
 local player = Players.LocalPlayer
 
--- Eigene Sound-IDs eintragen, z.B. "rbxassetid://1234567890" (keine erfundenen IDs!)
-local SOUNDS = {
-	shake = "", -- Zittern (kurzer Klopfer)
-	crack = "", -- Ei bricht auf
-	reveal = "", -- normales Ergebnis
-	epic = "", -- Episch
-	legendary = "", -- Legendaer (unverwechselbar)
+-- Schluessel in KebabSounds (dort werden die IDs eingetragen)
+local SOUND_KEYS = {
+	shake = "hatchShake",
+	crack = "hatchCrack",
+	reveal = "hatchReveal",
+	epic = "hatchEpic",
+	legendary = "hatchLegendary",
 }
 
 local Hatch = {}
@@ -61,18 +62,10 @@ local function rarityInfo(rarity: string)
 end
 
 local function playSound(key: string)
-	local id = SOUNDS[key]
-	if id == "" or (ctx.settings().Sounds == false) then
+	if ctx.settings().Sounds == false then
 		return
 	end
-	local sound = Instance.new("Sound")
-	sound.SoundId = id
-	sound.Volume = key == "legendary" and 0.9 or 0.6
-	sound.Parent = SoundService
-	sound:Play()
-	task.delay(6, function()
-		sound:Destroy()
-	end)
+	Sounds.play(SOUND_KEYS[key] or key)
 end
 
 local function reduced(): boolean

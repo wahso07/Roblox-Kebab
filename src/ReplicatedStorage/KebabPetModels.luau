@@ -583,23 +583,47 @@ local function config()
 	return PetConfig
 end
 
+-- Eigene Modelle aus ReplicatedStorage > KebabAssetOverrides (siehe KebabAssets)
+local Assets
+local function assets()
+	if not Assets then
+		Assets = require(script.Parent:WaitForChild("KebabAssets"))
+	end
+	return Assets
+end
+
 function PetModels.build(petId: string, options: { [string]: any }?): Model?
 	local builder = builders[petId]
 	if not builder then
 		return nil
 	end
-	local model = Instance.new("Model")
-	model.Name = "Pet_" .. petId
-	local root = part(model, "Root", Vector3.new(1, 1, 1), CFrame.new(0, 0, 0), WHITE) -- Pivot = Bodenmitte
-	root.Transparency = 1
-	builder(model)
-	model.PrimaryPart = root
+	local model: Model
+	local root: BasePart
 	local height = 0
-	for _, p in model:GetChildren() do
-		if p:IsA("BasePart") and p ~= root then
-			height = math.max(height, p.Position.Y + p.Size.Y / 2)
+	local override = assets().find("Pets", petId)
+	local prepared = override and assets().prepare(override, { height = 3.2 })
+	if prepared then
+		model = prepared
+		root = model.PrimaryPart :: BasePart
+		height = model:GetAttribute("Height") or 3.2
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.CastShadow = false
+			end
+		end
+	else
+		model = Instance.new("Model")
+		root = part(model, "Root", Vector3.new(1, 1, 1), CFrame.new(0, 0, 0), WHITE) -- Pivot = Bodenmitte
+		root.Transparency = 1
+		builder(model)
+		model.PrimaryPart = root
+		for _, p in model:GetChildren() do
+			if p:IsA("BasePart") and p ~= root then
+				height = math.max(height, p.Position.Y + p.Size.Y / 2)
+			end
 		end
 	end
+	model.Name = "Pet_" .. petId
 	local pet = config().PetsById[petId]
 	local rarity = pet and pet.rarity or "Common"
 	if not (options and options.effects == false) then
@@ -715,7 +739,15 @@ function PetModels.buildEgg(eggId: string, scale: number?): Model?
 	end
 	scale = scale or 1
 	local a, b = 2 * scale, 2.5 * scale
-	local model = Instance.new("Model")
+	local override = assets().find("Eggs", eggId)
+	local model = override and assets().prepare(override, { height = b * 2 })
+	if model then
+		model.Name = "Egg_" .. eggId
+		model:SetAttribute("EggId", eggId)
+		model:SetAttribute("Height", b * 2)
+		return model
+	end
+	model = Instance.new("Model")
 	model.Name = "Egg_" .. eggId
 	local root = part(model, "Root", Vector3.new(1, 1, 1), CFrame.new(0, 0, 0), WHITE)
 	root.Transparency = 1

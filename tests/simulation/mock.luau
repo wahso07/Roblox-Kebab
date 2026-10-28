@@ -278,6 +278,14 @@ V2.__index = function(v, k)
 	elseif k == "Unit" then
 		local m = math.sqrt(v.X * v.X + v.Y * v.Y)
 		return v2(v.X / m, v.Y / m)
+	elseif k == "Lerp" then
+		return function(a, b, t)
+			return v2(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t)
+		end
+	elseif k == "Dot" then
+		return function(a, b)
+			return a.X * b.X + a.Y * b.Y
+		end
 	end
 	fail(tostring(k) .. " is not a valid member of Vector2", 2)
 end
@@ -288,10 +296,22 @@ V2.__sub = function(a, b)
 	return v2(a.X - b.X, a.Y - b.Y)
 end
 V2.__mul = function(a, b)
+	if type(a) == "number" then
+		return v2(b.X * a, b.Y * a)
+	end
 	if type(b) == "number" then
 		return v2(a.X * b, a.Y * b)
 	end
 	return v2(a.X * b.X, a.Y * b.Y)
+end
+V2.__div = function(a, b)
+	if type(b) == "number" then
+		return v2(a.X / b, a.Y / b)
+	end
+	return v2(a.X / b.X, a.Y / b.Y)
+end
+V2.__unm = function(a)
+	return v2(-a.X, -a.Y)
 end
 V2.__eq = function(a, b)
 	return a.X == b.X and a.Y == b.Y
@@ -353,8 +373,30 @@ function CFMethods.GetComponents(c)
 	return c.x, c.y, c.z, c.r00, c.r01, c.r02, c.r10, c.r11, c.r12, c.r20, c.r21, c.r22
 end
 function CFMethods.Lerp(a, b, t)
-	-- position-only lerp is enough for tests
-	return cf(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, b.r00, b.r01, b.r02, b.r10, b.r11, b.r12, b.r20, b.r21, b.r22)
+	local x, y, z = a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t
+	if a.r00 == b.r00 and a.r01 == b.r01 and a.r02 == b.r02 and a.r10 == b.r10 and a.r11 == b.r11 and a.r12 == b.r12 then
+		return cf(x, y, z, b.r00, b.r01, b.r02, b.r10, b.r11, b.r12, b.r20, b.r21, b.r22)
+	end
+	-- Drehung: Spalten linear mischen und wieder orthonormieren (naeherungsweise wie Roblox)
+	local function mix(p, q)
+		return p + (q - p) * t
+	end
+	local x0, x1, x2 = mix(a.r00, b.r00), mix(a.r10, b.r10), mix(a.r20, b.r20)
+	local y0, y1, y2 = mix(a.r01, b.r01), mix(a.r11, b.r11), mix(a.r21, b.r21)
+	local xm = math.sqrt(x0 * x0 + x1 * x1 + x2 * x2)
+	if xm < 1e-6 then
+		return cf(x, y, z, b.r00, b.r01, b.r02, b.r10, b.r11, b.r12, b.r20, b.r21, b.r22)
+	end
+	x0, x1, x2 = x0 / xm, x1 / xm, x2 / xm
+	local d = x0 * y0 + x1 * y1 + x2 * y2
+	y0, y1, y2 = y0 - x0 * d, y1 - x1 * d, y2 - x2 * d
+	local ym = math.sqrt(y0 * y0 + y1 * y1 + y2 * y2)
+	if ym < 1e-6 then
+		return cf(x, y, z, b.r00, b.r01, b.r02, b.r10, b.r11, b.r12, b.r20, b.r21, b.r22)
+	end
+	y0, y1, y2 = y0 / ym, y1 / ym, y2 / ym
+	local z0, z1, z2 = x1 * y2 - x2 * y1, x2 * y0 - x0 * y2, x0 * y1 - x1 * y0
+	return cf(x, y, z, x0, y0, z0, x1, y1, z1, x2, y2, z2)
 end
 function CFMethods.ToEulerAnglesYXZ(c)
 	local ry = math.atan2(c.r02, c.r22)
@@ -555,6 +597,21 @@ end
 UD2.__eq = function(a, b)
 	return a.X == b.X and a.Y == b.Y
 end
+UD2.__index = function(v, k)
+	if k == "Lerp" then
+		return function(a, b, t)
+			local function m(p, q)
+				return p + (q - p) * t
+			end
+			return UDim2.new(m(a.X.Scale, b.X.Scale), m(a.X.Offset, b.X.Offset), m(a.Y.Scale, b.Y.Scale), m(a.Y.Offset, b.Y.Offset))
+		end
+	elseif k == "Width" then
+		return rawget(v, "X")
+	elseif k == "Height" then
+		return rawget(v, "Y")
+	end
+	fail(tostring(k) .. " is not a valid member of UDim2", 2)
+end
 function UDim2.fromScale(x, y)
 	return UDim2.new(x, 0, y, 0)
 end
@@ -603,6 +660,9 @@ local TI = makeSimpleCtor("TweenInfo", { "Time" })
 function TweenInfo.new(time, style, direction, repeats, reverses, delay)
 	if style ~= nil and mtype(style) ~= "EnumItem" then
 		fail("TweenInfo style must be EnumItem", 2)
+	end
+	if direction ~= nil and mtype(direction) ~= "EnumItem" then
+		fail("TweenInfo direction must be EnumItem", 2)
 	end
 	return setmetatable({ Time = time or 1, EasingStyle = style, EasingDirection = direction }, TI)
 end
@@ -1169,6 +1229,26 @@ function I.FindFirstAncestorOfClass(inst, className)
 	end
 	return nil
 end
+function I.FindFirstAncestor(inst, name)
+	local p = data[inst].props.Parent
+	while p do
+		if data[p].props.Name == name then
+			return p
+		end
+		p = data[p].props.Parent
+	end
+	return nil
+end
+function I.FindFirstAncestorWhichIsA(inst, className)
+	local p = data[inst].props.Parent
+	while p do
+		if isA(data[p].class, className) then
+			return p
+		end
+		p = data[p].props.Parent
+	end
+	return nil
+end
 function I.IsDescendantOf(inst, ancestor)
 	return isDescendantOf(inst, ancestor)
 end
@@ -1434,6 +1514,38 @@ function Impl.Model.ScaleTo(inst, newScale)
 		pd.propsSet.CFrame = true
 		pd.propsSet.Size = true
 	end
+end
+-- Ausrichtung = Pivot des Modells, Box umschliesst alle Teile
+function Impl.Model.GetBoundingBox(inst)
+	local parts = partsOf(inst)
+	local rotation = Impl.PVInstance.GetPivot(inst).Rotation
+	if #parts == 0 then
+		return rotation, Vector3.new(0, 0, 0)
+	end
+	local inv = rotation:Inverse()
+	local minX, minY, minZ = math.huge, math.huge, math.huge
+	local maxX, maxY, maxZ = -math.huge, -math.huge, -math.huge
+	for _, p in parts do
+		local pd = data[p].props
+		local cf = pd.CFrame or CFrame.identity
+		local size = pd.Size or Vector3.new(4, 1, 2)
+		for _, sx in { -0.5, 0.5 } do
+			for _, sy in { -0.5, 0.5 } do
+				for _, sz in { -0.5, 0.5 } do
+					local corner = inv * cf:PointToWorldSpace(Vector3.new(size.X * sx, size.Y * sy, size.Z * sz))
+					minX, maxX = math.min(minX, corner.X), math.max(maxX, corner.X)
+					minY, maxY = math.min(minY, corner.Y), math.max(maxY, corner.Y)
+					minZ, maxZ = math.min(minZ, corner.Z), math.max(maxZ, corner.Z)
+				end
+			end
+		end
+	end
+	local center = rotation * Vector3.new((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2)
+	return CFrame.new(center.X, center.Y, center.Z) * rotation, Vector3.new(maxX - minX, maxY - minY, maxZ - minZ)
+end
+function Impl.Model.GetExtentsSize(inst)
+	local _, size = Impl.Model.GetBoundingBox(inst)
+	return size
 end
 Impl.BasePart = {}
 function Impl.BasePart.SetNetworkOwner(inst, owner) end

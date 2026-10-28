@@ -18,6 +18,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 
 local modules = script.Parent
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+local Layout = require(modules:WaitForChild("KebabLayout"))
 local World = require(modules:WaitForChild("KebabWorld"))
 local Data = require(modules:WaitForChild("KebabData"))
 local Economy = require(modules:WaitForChild("KebabEconomy"))
@@ -29,6 +30,7 @@ local Monetization = require(modules:WaitForChild("KebabMonetization"))
 local Quests = require(modules:WaitForChild("KebabQuests"))
 local Quiz = require(modules:WaitForChild("KebabQuiz"))
 local Pets = require(modules:WaitForChild("KebabPets"))
+local Ambient = require(modules:WaitForChild("KebabAmbient"))
 
 -------------------------------------------------------------------------------
 -- RemoteEvents (werden automatisch erzeugt)
@@ -73,9 +75,10 @@ local dependencies = {
 	Quests = Quests,
 	Quiz = Quiz,
 	Pets = Pets,
+	Ambient = Ambient,
 	Remotes = Remotes,
 }
-for _, module in { Economy, Plots, Customers, Tutorial, Shop, Monetization, Quests, Quiz, Pets } do
+for _, module in { Economy, Plots, Customers, Tutorial, Shop, Monetization, Quests, Quiz, Pets, Ambient } do
 	module.init(dependencies)
 end
 
@@ -87,6 +90,7 @@ Shop.build()
 Data.start()
 Economy.start()
 Customers.start()
+Ambient.start() -- Besucher am Brunnen (braucht die NPC-Vorlagen der Kunden)
 Tutorial.startWatcher()
 Monetization.start()
 Quests.start()
@@ -104,13 +108,15 @@ end
 
 local function onCharacterAdded(player: Player, character: Model)
 	Customers.tagCharacter(character)
-	-- Wer das Tutorial schon kennt, startet direkt auf dem eigenen Grundstueck.
-	-- Neue Spieler starten am Brunnen und folgen dem Pfeil.
+	-- Wer die Begruessung schon gesehen hat, startet direkt auf dem eigenen
+	-- Grundstueck (im Tutorial vor dem aktuellen Ziel). Neue Spieler sehen
+	-- zuerst die Begruessung am Brunnen; "Los geht's" bringt sie hin.
 	task.defer(function()
 		character:WaitForChild("HumanoidRootPart", 10)
-		if Tutorial.isDone(player) or (Data.get(player) and Data.get(player).Owned.stand) then
+		local target = Tutorial.spawnFor(player)
+		if target and character.Parent then
 			task.wait(0.1)
-			teleportHome(player)
+			character:PivotTo(target)
 		end
 	end)
 end
@@ -299,11 +305,26 @@ handlers.SetStaffCounter = function(player: Player, payload)
 end
 
 handlers.TeleportHome = function(player: Player)
-	if os.clock() - (lastTeleport[player] or 0) < 5 then
+	if os.clock() - (lastTeleport[player] or 0) < 3 then
 		return { ok = false, message = "Bitte warte kurz." }
 	end
 	lastTeleport[player] = os.clock()
 	teleportHome(player)
+	return { ok = true }
+end
+
+-- Zum Markt in der Stadtmitte (Brunnen mit Ei-Stationen, Quiz und Kaufzentrum)
+handlers.TeleportMarket = function(player: Player)
+	if os.clock() - (lastTeleport[player] or 0) < 3 then
+		return { ok = false, message = "Bitte warte kurz." }
+	end
+	local character = player.Character
+	if not character or not character:FindFirstChild("HumanoidRootPart") then
+		return { ok = false, message = "Deine Figur ist gerade nicht da." }
+	end
+	lastTeleport[player] = os.clock()
+	local position = Layout.SPAWN_POSITION
+	character:PivotTo(CFrame.lookAt(position, Vector3.new(0, position.Y, 0)))
 	return { ok = true }
 end
 Players.PlayerRemoving:Connect(function(player)

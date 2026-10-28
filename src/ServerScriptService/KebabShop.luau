@@ -68,7 +68,11 @@ function Shop.build()
 					return
 				end
 				lastUse[player] = os.clock()
-				deps.Economy.purchaseItem(player, itemId, "center")
+				local ok, message = deps.Economy.purchaseItem(player, itemId, "center")
+				if not ok then
+					-- kurze Rueckmeldung direkt am Pad (wackeln, rot aufleuchten)
+					deps.Remotes.Effect:FireClient(player, { kind = "padDenied", itemId = itemId, center = true, message = message })
+				end
 			end)
 		end
 	end

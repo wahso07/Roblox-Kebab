@@ -38,7 +38,8 @@ local opened = {}
 for _, columnName in { "MenuLeft", "MenuRight" } do
 	for _, holder in ui[columnName]:GetChildren() do
 		local face = holder:FindFirstChild("Face")
-		if face and holder.Name ~= "Heim" then
+		-- "Heim" und "Markt" teleportieren (kein Panel) -> eigener Test
+		if face and holder.Name ~= "Heim" and holder.Name ~= "Markt" then
 			click(face)
 			clicked += 1
 			local visible = openPanels()

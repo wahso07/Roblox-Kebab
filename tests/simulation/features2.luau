@@ -101,29 +101,35 @@ local function invCount()
 	for _ in data.Pets.Inventory do n += 1 end
 	return n
 end
-local money0 = data.Money
+-- Geld ohne Einnahmen: passives Einkommen erhoeht Money UND TotalEarned gleich,
+-- nur Ausgaben veraendern diesen Wert (macht die Pruefungen zeitunabhaengig)
+local function spendable()
+	return data.Money - data.TotalEarned
+end
+local money0 = spendable()
 local count0 = invCount()
 local r = invoke("EggHatch", { egg = "basic", requestId = "r-1" })
 check(r.ok and r.pet and PetConfig.PetsById[r.pet.id].egg == "basic", "hatch basic ok")
-check(data.Money == money0 - PetConfig.EggsById.basic.price, "exact price charged")
+check(spendable() == money0 - PetConfig.EggsById.basic.price, "exact price charged")
 check(invCount() == count0 + 1 and data.Pets.Inventory[r.pet.uid] ~= nil, "pet added as own instance")
 check(data.Pets.Discovered[r.pet.id] and data.Pets.Opened.basic == 1, "discovered + opened counted")
 -- gleiche Anfrage nochmal -> kein zweites Abbuchen, gleiches Ergebnis
 local again = invoke("EggHatch", { egg = "basic", requestId = "r-1" })
-check(again.ok and again.pet.uid == r.pet.uid and data.Money == money0 - PetConfig.EggsById.basic.price and invCount() == count0 + 1, "duplicate request not charged twice")
--- zu wenig Geld
+check(again.ok and again.pet.uid == r.pet.uid and spendable() == money0 - PetConfig.EggsById.basic.price and invCount() == count0 + 1, "duplicate request not charged twice")
+-- zu wenig Geld (Geld direkt vor der Anfrage setzen: passives Einkommen tickt sonst dazwischen)
+Sim.advance(0.2, 0.2)
 data.Money = PetConfig.EggsById.premium.price - 1
 local inv = invCount()
-r = invoke("EggHatch", { egg = "premium", requestId = "r-2" })
-check(not r.ok and data.Money == PetConfig.EggsById.premium.price - 1 and invCount() == inv, "not enough money: nothing happens")
+r = RS.KebabRemotes.Request:InvokeServer("EggHatch", { egg = "premium", requestId = "r-2" })
+check(not r.ok and data.Money == PetConfig.EggsById.premium.price - 1 and invCount() == inv, "not enough money: nothing happens (" .. tostring(r.message) .. ")")
 data.Money = 1e10
 -- Inventar voll
 for i = 1, PetConfig.MaxInventory do
 	data.Pets.Inventory["p" .. (50000 + i)] = { Id = "dog", Egg = "basic", Rarity = "Common", Multiplier = 1.05, At = 0 }
 end
-money0 = data.Money
+money0 = spendable()
 r = invoke("EggHatch", { egg = "basic", requestId = "r-3" })
-check(not r.ok and data.Money == money0, "full inventory blocks hatch, no charge")
+check(not r.ok and spendable() == money0, "full inventory blocks hatch, no charge")
 for i = 1, PetConfig.MaxInventory do
 	data.Pets.Inventory["p" .. (50000 + i)] = nil
 end
@@ -220,8 +226,9 @@ for _, x in overlay.Stage.Confirm:GetDescendants() do
 end
 check(confirmCells == 5, "confirm shows all 5 chances")
 money0 = data.Money
+local earned0 = data.TotalEarned -- passives Einkommen waehrend des Klicks herausrechnen
 click(holderFace(overlay.Stage.Confirm, "Buy"))
-check(data.Money == money0 - PetConfig.EggsById.premium.price, "confirm buys egg")
+check(data.Money - (data.TotalEarned - earned0) == money0 - PetConfig.EggsById.premium.price, "confirm buys egg")
 check(not overlay.Stage.Result.Visible and overlay.Skip.Visible, "animation running")
 Sim.advance(1.2)
 check(not overlay.Stage.Result.Visible, "still animating after 1.2s")

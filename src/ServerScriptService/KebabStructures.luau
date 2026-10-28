@@ -72,6 +72,18 @@ function Builder:sign(name: string, x: number, y: number, z: number, width: numb
 	return Parts.sign(self.model, name, cf, Vector3.new(width, height, 0.6), text, opts)
 end
 
+-- Automatische Schiebetuer: der Client schiebt sie zur Seite, wenn jemand
+-- davor steht. Sie hat keine Kollision (man kann immer hindurchgehen).
+function Builder:autoDoor(part: BasePart, localAxis: Vector3, distance: number)
+	part.CanCollide = false
+	part:SetAttribute("SlideAxis", self.frame:VectorToWorldSpace(localAxis))
+	part:SetAttribute("SlideDistance", distance)
+	-- geschlossene Lage vom Server: der Client darf sie nicht waehrend einer
+	-- Bau-Animation (Teil noch verschoben) selbst ablesen
+	part:SetAttribute("ClosedCFrame", part.CFrame)
+	part:AddTag("KebabAutoDoor")
+end
+
 -- Senkrechter Quader, um die lokale Y-Achse gedreht (fuer Deko)
 function Builder:rotBox(name: string, x: number, y: number, z: number, size: Vector3, yaw: number, color: Color3, material: Enum.Material?, props: { [string]: any }?): Part
 	return Parts.block(self.model, name, self:cf(x, y, z) * CFrame.Angles(0, yaw, 0), size, color, material, props)
@@ -143,9 +155,13 @@ function Builder:awning(frontX: number, dirX: number, z1: number, z2: number, y:
 end
 
 -- Einfacher Mitarbeiter (blockige Figur mit Kochmuetze). cf = Fussmitte, Blick = LookVector
-function Builder:figure(cf: CFrame, shirt: Color3, hatColor: Color3?)
+-- task = Aufgabe fuer die Client-Animation: counter, cook, machine, pack, carry, office, break
+function Builder:figure(cf: CFrame, shirt: Color3, hatColor: Color3?, task: string?)
 	local model = Instance.new("Model")
 	model.Name = "Worker"
+	model:SetAttribute("Task", task or "break")
+	model:SetAttribute("BaseCFrame", cf)
+	model:AddTag("KebabWorker")
 	local skin = Color3.fromRGB(234, 184, 146)
 	local function part(name: string, offset: Vector3, size: Vector3, color: Color3)
 		return Parts.block(model, name, cf * CFrame.new(offset), size, color, nil, { CanCollide = false })
@@ -307,9 +323,14 @@ function Builder:hall(x1: number, x2: number, z1: number, z2: number, height: nu
 			local mid = (u1 + u2) / 2 + (opts.doorOffset or 0)
 			local doorTop = y0 + math.min(8, height - 2)
 			frontBox("DoorFrame", mid - 3.2, mid + 3.2, y0, doorTop + 0.6, 0, 0.3, accent)
-			frontBox("Door", mid - 2.6, mid + 2.6, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
-			frontBox("DoorHandle", mid - 0.6, mid - 0.3, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal)
-			frontBox("DoorHandle", mid + 0.3, mid + 0.6, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal)
+			-- zweifluegelige Schiebetuer (oeffnet automatisch, Client-Animation)
+			local axis = if alongX then Vector3.xAxis else Vector3.zAxis
+			local leftDoor = frontBox("Door", mid - 2.6, mid, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
+			local rightDoor = frontBox("Door", mid, mid + 2.6, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
+			self:autoDoor(leftDoor, -axis, 2.4)
+			self:autoDoor(rightDoor, axis, 2.4)
+			frontBox("DoorHandle", mid - 0.6, mid - 0.3, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal, { CanCollide = false })
+			frontBox("DoorHandle", mid + 0.3, mid + 0.6, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal, { CanCollide = false })
 			frontBox("Canopy", mid - 4.2, mid + 4.2, doorTop + 0.7, doorTop + 1.2, 0, 3.2, trim)
 			for _, side in { -1, 1 } do
 				local lampPart = frontBox("WallLamp", mid + side * 3.9 - 0.3, mid + side * 3.9 + 0.3, doorTop - 1.2, doorTop - 0.4, 0, 0.5, Color3.fromRGB(255, 236, 190), Enum.Material.Neon, { CanCollide = false })
@@ -489,7 +510,10 @@ local function buildStore(b, ctx, spec)
 	-- Gaeste-Eingang an der Seite (zur Strasse hin) mit Vordach und Lampen
 	local doorX = x2 - 8
 	b:box("EntranceFrame", doorX - 3.4, doorX + 3.4, floorTop, floorTop + 9, z1 - 0.3, z1 + 0.2, trim)
-	b:glass("EntranceDoor", doorX - 2.8, doorX + 2.8, floorTop, floorTop + 8.4, z1 - 0.35, z1 - 0.2, Color3.fromRGB(90, 140, 170))
+	local entranceLeft = b:glass("EntranceDoor", doorX - 2.8, doorX, floorTop, floorTop + 8.4, z1 - 0.35, z1 - 0.2, Color3.fromRGB(90, 140, 170))
+	local entranceRight = b:glass("EntranceDoor", doorX, doorX + 2.8, floorTop, floorTop + 8.4, z1 - 0.35, z1 - 0.2, Color3.fromRGB(90, 140, 170))
+	b:autoDoor(entranceLeft, -Vector3.xAxis, 2.6)
+	b:autoDoor(entranceRight, Vector3.xAxis, 2.6)
 	b:box("EntranceCanopy", doorX - 4.5, doorX + 4.5, floorTop + 9.2, floorTop + 9.7, z1 - 3.5, z1, trim)
 	b:box("EntranceMat", doorX - 2.6, doorX + 2.6, FLOOR, FLOOR + 0.9, z1 - 2.6, z1 - 0.3, Color3.fromRGB(150, 40, 40), Enum.Material.Fabric)
 	b:sign("OpenSign", doorX + 3.6 + 1.1, floorTop + 6, z1 - 0.4, 2, 1.2, "OFFEN", "-z", { background = C.Black, textColor = Color3.fromRGB(80, 255, 120), pixelsPerStud = 40 })
@@ -1021,7 +1045,10 @@ local function buildHQ(b, ctx)
 	for _, cz in { 416, 434 } do
 		b:cyl("CanopyPost", x2 + 11, cz, y + 0.6, y + 12, 1, C.White, Enum.Material.Metal)
 	end
-	b:box("Door", x2, x2 + 0.3, y + 0.6, y + 9, 420, 430, C.DarkMetal, Enum.Material.Glass)
+	local hqLeft = b:box("Door", x2, x2 + 0.3, y + 0.6, y + 9, 420, 425, C.DarkMetal, Enum.Material.Glass)
+	local hqRight = b:box("Door", x2, x2 + 0.3, y + 0.6, y + 9, 425, 430, C.DarkMetal, Enum.Material.Glass)
+	b:autoDoor(hqLeft, -Vector3.zAxis, 4.6)
+	b:autoDoor(hqRight, Vector3.zAxis, 4.6)
 	-- kleiner Brunnen auf dem Vorplatz
 	b:cyl("HQFountain", -230, 372, FLOOR + 0.6, FLOOR + 2, 12, C.Stone, Enum.Material.Marble)
 	b:cyl("HQWater", -230, 372, FLOOR + 1.6, FLOOR + 2.2, 10.6, C.Water, Enum.Material.Glass, { Transparency = 0.2, CanCollide = false })
@@ -1133,16 +1160,16 @@ end
 -------------------------------------------------------------------------------
 -- Arbeitsplaetze in Prioritaetsreihenfolge (nur wenn das Gebaeude existiert)
 local WORK_SPOTS = {
-	{ requires = "kitchen", x = -136, z = 186, face = "-x" },
-	{ requires = "kitchen", x = -136, z = 222, face = "-x" },
-	{ requires = "cold_storage", x = -165, z = 168, face = "-x" },
-	{ requires = "meat_line", x = -230, z = 295, face = "+z" },
-	{ requires = "bread_oven", x = -146, z = 280, face = "-x" },
-	{ requires = "factory", x = 62, z = 210, face = "+x" },
-	{ requires = "factory", x = 62, z = 250, face = "+x" },
-	{ requires = "packaging", x = 240, z = 200, face = "+x" },
-	{ requires = "loading_dock", x = 78, z = 367, face = "-x", y = FLOOR + 4.5 },
-	{ requires = "hq", x = -186, z = 425, face = "+x" },
+	{ requires = "kitchen", x = -136, z = 186, face = "-x", task = "cook" },
+	{ requires = "kitchen", x = -136, z = 222, face = "-x", task = "cook" },
+	{ requires = "cold_storage", x = -165, z = 168, face = "-x", task = "carry" },
+	{ requires = "meat_line", x = -230, z = 295, face = "+z", task = "cook" },
+	{ requires = "bread_oven", x = -146, z = 280, face = "-x", task = "cook" },
+	{ requires = "factory", x = 62, z = 210, face = "+x", task = "machine" },
+	{ requires = "factory", x = 62, z = 250, face = "+x", task = "machine" },
+	{ requires = "packaging", x = 240, z = 200, face = "+x", task = "pack" },
+	{ requires = "loading_dock", x = 78, z = 367, face = "-x", y = FLOOR + 4.5, task = "carry" },
+	{ requires = "hq", x = -186, z = 425, face = "+x", task = "office" },
 }
 
 local function buildStaff(b, ctx)
@@ -1157,7 +1184,8 @@ local function buildStaff(b, ctx)
 	local behind = stats.tier == 1 and -64.5 or -64
 	local floorY = FLOOR + 0.8 -- Standdeck und Ladenboden liegen gleich hoch
 	for i = 1, math.min(stats.servingStaff, #slots) do
-		b:figure(b:cf(behind, floorY, slots[i]) * FACING["+x"], shirt, C.White)
+		local worker = b:figure(b:cf(behind, floorY, slots[i]) * FACING["+x"], shirt, C.White, "counter")
+		worker:SetAttribute("Slot", i)
 		placed += 1
 	end
 	-- Weitere Mitarbeiter an Arbeitsplaetze in Kueche, Produktion, Fabrik ...
@@ -1168,16 +1196,57 @@ local function buildStaff(b, ctx)
 		if ctx.owned[spot.requires] then
 			local isOffice = spot.requires == "hq"
 			local hat = if isOffice then nil else C.White -- Buero: keine Kochmuetze
-			b:figure(b:cf(spot.x, spot.y or FLOOR + 0.6, spot.z) * FACING[spot.face], if isOffice then C.Blue else shirt, hat)
+			b:figure(b:cf(spot.x, spot.y or FLOOR + 0.6, spot.z) * FACING[spot.face], if isOffice then C.Blue else shirt, hat, spot.task)
 			placed += 1
 		end
 	end
 	-- Uebrige warten im Pausenbereich neben dem Verkaufsgebaeude
 	local i = 0
 	while placed < stats.staff do
-		b:figure(b:cf(-40 - i * 3, Layout.PAVE_TOP, 146), shirt, C.White)
+		b:figure(b:cf(-40 - i * 3, Layout.PAVE_TOP, 146), shirt, C.White, "break")
 		placed += 1
 		i += 1
+	end
+	return true
+end
+
+-------------------------------------------------------------------------------
+-- GRUPPE: Stufen-Laternen entlang der Einfahrt (sichtbares Wachstum)
+-- Pro erreichter Unternehmensstufe kommt ein Laternenpaar dazu; ab Stufe 5
+-- tragen sie Fahnen, ab Stufe 9 sind sie golden.
+-------------------------------------------------------------------------------
+local STAGE_COLORS = {
+	Color3.fromRGB(230, 70, 60), Color3.fromRGB(240, 140, 40), Color3.fromRGB(250, 200, 50),
+	Color3.fromRGB(110, 200, 80), Color3.fromRGB(60, 170, 220), Color3.fromRGB(90, 110, 230),
+	Color3.fromRGB(160, 90, 220), Color3.fromRGB(230, 90, 170), Color3.fromRGB(255, 200, 40),
+}
+
+local function buildStageLights(b, ctx)
+	local stage = math.min(ctx.stats.stage, 9)
+	if stage <= 0 then
+		return false
+	end
+	local golden = stage >= 9
+	local postColor = golden and C.Gold or C.DarkMetal
+	for i = 1, stage do
+		-- Abstaende so gewaehlt, dass keine Laterne auf einem Kundenweg
+		-- (Warteplaetze z = 30..86, Schalter) oder einer LKW-Ausfahrt (z = 345/390) steht
+		local z = if i == 1 then 50 else 60 + (i - 1) * 45
+		for _, side in { -1, 1 } do
+			local x = side * (Layout.DRIVE_HALF + 3)
+			b:cyl("StagePost", x, z, FLOOR, FLOOR + 10, 0.7, postColor, Enum.Material.Metal)
+			b:cyl("StagePostFoot", x, z, FLOOR, FLOOR + 0.6, 1.6, C.Stone, Enum.Material.Concrete)
+			b:box("StageArm", x - side * 1.6, x, FLOOR + 9.6, FLOOR + 10, z - 0.15, z + 0.15, postColor, Enum.Material.Metal)
+			local globe = b:ball("StageGlobe", x - side * 1.6, FLOOR + 9.3, z, 1.3, Color3.fromRGB(255, 236, 190), Enum.Material.Neon, { CanCollide = false, CastShadow = false })
+			local light = Parts.light(globe, Color3.fromRGB(255, 225, 170), 18, 1)
+			light:AddTag("KebabLampLight")
+			if i >= 5 or golden then
+				-- Fahne in der Farbe der Stufe
+				b:box("StageFlag", x + side * 0.4, x + side * 2.6, FLOOR + 6.6, FLOOR + 8.4, z - 0.06, z + 0.06, STAGE_COLORS[i], Enum.Material.Fabric, { CanCollide = false })
+			end
+			-- kleines Schild mit der Stufennummer
+			b:sign("StageNumber", x - side * 0.55, FLOOR + 4.2, z, 1.4, 1.4, tostring(i), side < 0 and "+x" or "-x", { background = STAGE_COLORS[i], pixelsPerStud = 30, collide = false })
+		end
 	end
 	return true
 end
@@ -1213,12 +1282,15 @@ Structures.Builders = {
 	megafactory = buildMegaFactory,
 	monument = buildMonument,
 	staff = buildStaff,
+	stagelights = buildStageLights,
 }
 
 -- Welche Items gehoeren zu welcher Gruppe (wird aus der Config abgeleitet)
 function Structures.groupHasContent(group: string, ctx, itemsInGroup: { string }): boolean
 	if group == "staff" then
 		return ctx.stats.staff > 0
+	elseif group == "stagelights" then
+		return ctx.stats.stage > 0
 	end
 	for _, id in itemsInGroup do
 		if ctx.owned[id] then

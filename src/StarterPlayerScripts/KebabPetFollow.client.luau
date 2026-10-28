@@ -12,6 +12,12 @@
 
 	Einstellung "Pets anderer Spieler anzeigen" (Attribut KS_ShowPets am
 	lokalen Spieler, gesetzt vom KebabClient) blendet fremde Pets aus.
+
+	Animationen (rein lokal):
+	  * Ausruesten: Pet "ploppt" mit Funken auf (Skalierung 0,15 -> 1)
+	  * Ablegen: Pet schrumpft, steigt kurz auf und verschwindet mit Funken
+	  * Verkauf (Attribut KS_PetCheer, gesetzt vom KebabClient): Freudensprung
+	  * Steht der Besitzer still, setzen sich Pets hin und schauen sich um
 ]]
 
 local Players = game:GetService("Players")
@@ -21,6 +27,7 @@ local Workspace = game:GetService("Workspace")
 
 local PetModels = require(ReplicatedStorage:WaitForChild("KebabPetModels"))
 local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
+local FX = require(script.Parent:WaitForChild("KebabFX"))
 
 local localPlayer = Players.LocalPlayer
 
@@ -28,6 +35,11 @@ local FOLLOW_SPEED = 9 -- je hoeher, desto direkter folgt das Pet
 local TURN_SPEED = 8
 local MAX_DISTANCE = 220 -- weiter entfernte Pets werden nicht animiert
 local TELEPORT_DISTANCE = 60 -- springt der Spieler weit (Teleport), springt das Pet mit
+local POP_START = 0.15 -- Startgroesse beim Ausruesten
+local POP_TIME = 0.4
+local LEAVE_TIME = 0.32
+local CHEER_TIME = 0.55
+local IDLE_AFTER = 4 -- Sekunden Stillstand, bis sich die Pets hinsetzen
 -- Formation hinter dem Spieler (bis zu 5 Plaetze) relativ zum Root
 local SLOT_OFFSETS = {
 	Vector3.new(3.2, 0, 3.2),
@@ -45,8 +57,9 @@ local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.IgnoreWater = true
 
--- [Player] = { pets = { { id, model, position, yaw, height, phase } }, key = "dog,cat" }
+-- [Player] = { pets = { { id, model, position, yaw, height, phase } }, leaving = {}, key = "dog,cat" }
 local owners: { [Player]: any } = {}
+local clock = 0
 
 local function showOthers(): boolean
 	return localPlayer:GetAttribute("KS_ShowPets") ~= false
@@ -68,7 +81,13 @@ local function clearPets(entry)
 			pet.model:Destroy()
 		end
 	end
+	for _, pet in entry.leaving do
+		if pet.model then
+			pet.model:Destroy()
+		end
+	end
 	entry.pets = {}
+	entry.leaving = {}
 end
 
 local function rootOf(player: Player): BasePart?
@@ -98,7 +117,94 @@ local function applyEffects(model: Model)
 	end
 end
 
-local function rebuild(player: Player)
+local function isNear(position: Vector3): boolean
+	local camera = Workspace.CurrentCamera
+	return camera ~= nil and (camera.CFrame.Position - position).Magnitude < MAX_DISTANCE
+end
+
+local function setScale(model: Model, scale: number): boolean
+	local ok = pcall(function()
+		model:ScaleTo(scale)
+	end)
+	return ok
+end
+
+local function rarityColor(id: string): Color3
+	local pet = PetConfig.PetsById[id]
+	local rarity = pet and PetConfig.Rarities[pet.rarity]
+	return rarity and rarity.color or Color3.fromRGB(255, 230, 120)
+end
+
+-- Ueberschwingen am Ende ("Plopp")
+local function backOut(t: number): number
+	local c1 = 1.70158
+	local c3 = c1 + 1
+	return 1 + c3 * (t - 1) ^ 3 + c1 * (t - 1) ^ 2
+end
+
+local function createPet(player: Player, id: string, slot: number, animate: boolean)
+	local model = PetModels.build(id)
+	if not model then
+		return nil
+	end
+	model.Name = player.Name .. "_" .. id
+	local root = rootOf(player)
+	local start = root and (root.CFrame * CFrame.new(SLOT_OFFSETS[slot])).Position or Vector3.zero
+	local height = model:GetAttribute("Height")
+	local fx = {}
+	for _, x in model:GetChildren() do
+		if x:IsA("BasePart") and x:GetAttribute("FX") then
+			table.insert(fx, { part = x, base = x.Transparency })
+		end
+	end
+	applyEffects(model)
+	model:PivotTo(CFrame.new(start))
+	local pet = {
+		id = id,
+		model = model,
+		slot = slot,
+		position = start,
+		yaw = 0,
+		height = type(height) == "number" and height or 2,
+		phase = math.random() * math.pi * 2,
+		placed = root ~= nil,
+		fly = PetConfig.PetsById[id].fly == true,
+		fx = fx,
+	}
+	if animate and setScale(model, POP_START) then
+		pet.spawnAt = clock
+	end
+	model.Parent = folder
+	if animate then
+		local color = rarityColor(id)
+		FX.burst(start + Vector3.new(0, 1.5, 0), color, 18, 9)
+		FX.ring(start + Vector3.new(0, 0.3, 0), color, 3.5, 0.4)
+	end
+	return pet
+end
+
+-- Pet verabschieden: schrumpft und verschwindet (oder sofort, wenn weit weg)
+local function dismiss(entry, pet, animate: boolean)
+	if not pet.model then
+		return
+	end
+	if animate and pet.model.Parent then
+		pet.leaveAt = clock
+		pet.spawnAt = nil
+		table.insert(entry.leaving, pet)
+	else
+		pet.model:Destroy()
+		pet.model = nil
+	end
+end
+
+--[[
+	Gleicht die angezeigten Pets mit dem Attribut ab. Pets, die bleiben,
+	werden NICHT neu erzeugt (kein Flackern beim Ausruesten eines weiteren).
+	animate = true nur bei echten Ausruest-Aenderungen (nicht beim Beitreten
+	oder beim Umschalten der Sichtbarkeit).
+]]
+local function rebuild(player: Player, animate: boolean?)
 	local entry = owners[player]
 	if not entry then
 		return
@@ -111,39 +217,47 @@ local function rebuild(player: Player)
 		return
 	end
 	entry.key = wanted
-	clearPets(entry)
-	local count = 0
+	local ids = {}
 	for id in string.gmatch(wanted, "[^,]+") do
-		if PetConfig.PetsById[id] and count < #SLOT_OFFSETS then
-			local model = PetModels.build(id)
-			if model then
-				count += 1
-				model.Name = player.Name .. "_" .. id
-				local root = rootOf(player)
-				local start = root and (root.CFrame * CFrame.new(SLOT_OFFSETS[count])).Position or Vector3.zero
-				local height = model:GetAttribute("Height")
-				local fx = {}
-				for _, x in model:GetChildren() do
-					if x:IsA("BasePart") and x:GetAttribute("FX") then
-						table.insert(fx, { part = x, base = x.Transparency })
-					end
-				end
-				applyEffects(model)
-				model:PivotTo(CFrame.new(start))
-				model.Parent = folder
-				table.insert(entry.pets, {
-					id = id,
-					model = model,
-					slot = count,
-					position = start,
-					yaw = 0,
-					height = type(height) == "number" and height or 2,
-					phase = math.random() * math.pi * 2,
-					placed = root ~= nil,
-					fly = PetConfig.PetsById[id].fly == true,
-					fx = fx,
-				})
+		if PetConfig.PetsById[id] and #ids < #SLOT_OFFSETS then
+			table.insert(ids, id)
+		end
+	end
+	local root = rootOf(player)
+	local show = animate == true and root ~= nil and isNear(root.Position)
+	-- vorhandene Pets mit gleicher ID weiterverwenden
+	local pool = {}
+	for _, pet in entry.pets do
+		pool[pet.id] = pool[pet.id] or {}
+		table.insert(pool[pet.id], pet)
+	end
+	local nextPets = {}
+	local added, removed = 0, 0
+	for slot, id in ids do
+		local reuse = pool[id] and table.remove(pool[id], 1)
+		if reuse then
+			reuse.slot = slot
+			table.insert(nextPets, reuse)
+		else
+			local pet = createPet(player, id, slot, show)
+			if pet then
+				table.insert(nextPets, pet)
+				added += 1
 			end
+		end
+	end
+	for _, list in pool do
+		for _, pet in list do
+			dismiss(entry, pet, show)
+			removed += 1
+		end
+	end
+	entry.pets = nextPets
+	if show and player == localPlayer then
+		if added > 0 then
+			FX.sound("equip")
+		elseif removed > 0 then
+			FX.sound("unequip")
 		end
 	end
 end
@@ -152,10 +266,10 @@ local function track(player: Player)
 	if owners[player] then
 		return
 	end
-	local entry = { pets = {}, key = "", connections = {} }
+	local entry = { pets = {}, leaving = {}, key = "", connections = {}, lastMove = 0 }
 	owners[player] = entry
 	table.insert(entry.connections, player:GetAttributeChangedSignal("EquippedPets"):Connect(function()
-		rebuild(player)
+		rebuild(player, true)
 	end))
 	table.insert(entry.connections, player.CharacterAdded:Connect(function()
 		refreshFilter()
@@ -199,8 +313,19 @@ localPlayer:GetAttributeChangedSignal("KS_ShowPets"):Connect(function()
 		rebuild(player)
 	end
 end)
+-- Verkauf: eigene Pets machen einen Freudensprung (leicht versetzt)
+localPlayer:GetAttributeChangedSignal("KS_PetCheer"):Connect(function()
+	local entry = owners[localPlayer]
+	if not entry then
+		return
+	end
+	for _, pet in entry.pets do
+		if not pet.cheerAt or clock - pet.cheerAt > CHEER_TIME then
+			pet.cheerAt = clock + (pet.slot - 1) * 0.07
+		end
+	end
+end)
 
-local clock = 0
 RunService.RenderStepped:Connect(function(dt)
 	dt = math.min(dt, 0.1)
 	clock += dt
@@ -210,16 +335,54 @@ RunService.RenderStepped:Connect(function(dt)
 	local turnAlpha = 1 - math.exp(-TURN_SPEED * dt)
 
 	for player, entry in owners do
+		-- abgelegte Pets: schrumpfen, steigen auf, verschwinden mit Funken
+		for i = #entry.leaving, 1, -1 do
+			local pet = entry.leaving[i]
+			local model = pet.model
+			local t = (clock - pet.leaveAt) / LEAVE_TIME
+			-- dort weitermachen, wo das Pet zuletzt gezeichnet wurde (Boden, nicht Hueft-Hoehe)
+			local base = pet.drawn or pet.position
+			if not model or not model.Parent or t >= 1 then
+				if model then
+					if model.Parent then
+						FX.burst(base + Vector3.new(0, 1.2, 0), rarityColor(pet.id), 12, 7)
+					end
+					model:Destroy()
+				end
+				pet.model = nil
+				table.remove(entry.leaving, i)
+			else
+				setScale(model, math.max(1 - t * t, 0.08))
+				model:PivotTo(CFrame.new(base + Vector3.new(0, t * 1.6, 0)) * CFrame.Angles(0, pet.yaw + t * 4, 0))
+			end
+		end
+
 		local root = rootOf(player)
 		if root and #entry.pets > 0 then
 			local rootCf = root.CFrame
 			local near = (rootCf.Position - cameraPosition).Magnitude < MAX_DISTANCE
+			-- steht der Besitzer still? (dann setzen sich die Pets)
+			if entry.lastRoot == nil or (rootCf.Position - entry.lastRoot).Magnitude > 0.05 then
+				entry.lastMove = clock
+			end
+			entry.lastRoot = rootCf.Position
+			local idle = clock - entry.lastMove > IDLE_AFTER
 			-- Blickrichtung des Spielers nur um die Hochachse
 			local look = rootCf.LookVector
 			local flat = Vector3.new(look.X, 0, look.Z)
 			local facing = flat.Magnitude > 0.01 and CFrame.lookAt(rootCf.Position, rootCf.Position + flat) or CFrame.new(rootCf.Position)
 			for _, pet in entry.pets do
 				local model = pet.model
+				-- Auftauchen beim Ausruesten ("Plopp")
+				if model and pet.spawnAt then
+					local t = (clock - pet.spawnAt) / POP_TIME
+					if t >= 1 or not near then
+						setScale(model, 1)
+						pet.spawnAt = nil
+					else
+						setScale(model, POP_START + (1 - POP_START) * backOut(t))
+					end
+				end
 				if model and model.Parent then
 					local target = (facing * CFrame.new(SLOT_OFFSETS[pet.slot])).Position
 					if not pet.placed or (pet.position - target).Magnitude > TELEPORT_DISTANCE then
@@ -234,16 +397,21 @@ RunService.RenderStepped:Connect(function(dt)
 						-- weit weg: ohne Raycast/Animation, nur 2x pro Sekunde mitziehen
 						if clock - (pet.farUpdate or 0) > 0.5 then
 							pet.farUpdate = clock
-							model:PivotTo(CFrame.new(pet.position.X, rootCf.Position.Y - 3, pet.position.Z) * CFrame.Angles(0, pet.yaw, 0))
+							pet.drawn = Vector3.new(pet.position.X, rootCf.Position.Y - 3, pet.position.Z)
+							model:PivotTo(CFrame.new(pet.drawn) * CFrame.Angles(0, pet.yaw, 0))
 						end
 					else
 						local floor = groundY(pet.position, rootCf.Position.Y - 3)
 						local moving = (target - pet.position).Magnitude > 0.6
 						local hover
+						local tilt = 0
 						if pet.fly then
-							hover = 3.5 + math.sin(clock * 2.2 + pet.phase) * 0.6
+							hover = 3.5 + math.sin(clock * (idle and 1.4 or 2.2) + pet.phase) * 0.6
 						elseif moving then
 							hover = math.abs(math.sin(clock * 9 + pet.phase)) * 0.6 -- kleine Huepfer beim Laufen
+						elseif idle then
+							hover = 0 -- hingesetzt, leicht nach hinten gelehnt
+							tilt = math.rad(-7)
 						else
 							hover = math.sin(clock * 2 + pet.phase) * 0.12 + 0.12
 						end
@@ -254,10 +422,27 @@ RunService.RenderStepped:Connect(function(dt)
 							wantYaw = math.atan2(-direction.X, -direction.Z)
 						else
 							wantYaw = math.atan2(-flat.X, -flat.Z)
+							if idle then
+								-- schaut sich in Ruhe um
+								wantYaw += math.sin(clock * 0.6 + pet.phase) * 0.6
+							end
 						end
 						local diff = (wantYaw - pet.yaw + math.pi) % (2 * math.pi) - math.pi
 						pet.yaw += diff * turnAlpha
-						model:PivotTo(CFrame.new(pet.position.X, floor + hover, pet.position.Z) * CFrame.Angles(0, pet.yaw, 0))
+						-- Freudensprung mit Drehung nach einem Verkauf
+						local spin = 0
+						if pet.cheerAt and clock >= pet.cheerAt then
+							local t = (clock - pet.cheerAt) / CHEER_TIME
+							if t >= 1 then
+								pet.cheerAt = nil
+							else
+								hover += math.sin(t * math.pi) * 1.8
+								spin = t * math.pi * 2
+								tilt = 0
+							end
+						end
+						pet.drawn = Vector3.new(pet.position.X, floor + hover, pet.position.Z)
+						model:PivotTo(CFrame.new(pet.drawn) * CFrame.Angles(0, pet.yaw + spin, 0) * CFrame.Angles(tilt, 0, 0))
 						-- Aura pulsiert (Epic/Legendary)
 						for _, fx in pet.fx do
 							fx.part.Transparency = math.clamp(fx.base + math.sin(clock * 3 + pet.phase) * 0.15, 0, 1)

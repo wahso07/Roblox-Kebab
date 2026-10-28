@@ -20,6 +20,7 @@
 	  staff    Anzahl Mitarbeiter >= target
 	  pets     Anzahl verschiedener entdeckter Pet-Arten >= target
 	  hatched  Anzahl geoeffneter Eier >= target
+	  upgrades Summe aller gekauften Upgrade-Stufen >= target
 ]]
 
 local QuestConfig = {}
@@ -28,6 +29,9 @@ QuestConfig.RepeatCooldown = 5 * 60 -- Sekunden bis zur naechsten Runde einer wi
 
 QuestConfig.Milestones = {
 	{ id = "m_stand", name = "Der erste Stand", desc = "Baue deinen ersten Dönerstand.", kind = "owned", key = "stand", target = 1, money = 60, xp = 25 },
+	{ id = "m_sell5", name = "Die ersten Kunden", desc = "Verkaufe deine ersten 5 Döner.", kind = "stat", key = "Sales", target = 5, money = 50, xp = 15 },
+	{ id = "m_earn500", name = "Erste Einnahmen", desc = "Verdiene insgesamt $500.", kind = "stat", key = "TotalEarned", target = 500, money = 120, xp = 25 },
+	{ id = "m_upgrade1", name = "Besser als gestern", desc = "Kaufe deine erste Verbesserung im Upgrade-Menü.", kind = "upgrades", target = 1, money = 100, xp = 20 },
 	{ id = "m_sell25", name = "Erste Stammkunden", desc = "Verkaufe insgesamt 25 Döner.", kind = "stat", key = "Sales", target = 25, money = 150, xp = 40 },
 	{ id = "m_machine", name = "Technik-Fan", desc = "Kaufe deine erste Maschine.", kind = "category", key = "Maschinen", target = 1, money = 200, xp = 40 },
 	{ id = "m_staff1", name = "Chef sein", desc = "Stelle deinen ersten Mitarbeiter ein.", kind = "staff", target = 1, money = 300, xp = 50 },
