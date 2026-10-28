@@ -2,11 +2,17 @@
 	KebabPetModels  (ModuleScript)
 	Ort: ReplicatedStorage > KebabPetModels
 
-	Baut die Pet-Modelle aus Parts (stilisierter Roblox-Look, keine externen
-	Assets noetig). Wird vom Server (Ausstellungsstuecke an den Staenden) und
-	vom Client (Begleiter, die dem Spieler folgen) benutzt.
+	Baut die 20 Pet-Modelle und die 4 Ei-Modelle aus Parts (stilisierter
+	Roblox-Look, keine externen Assets noetig). Wird vom Server (Ei-Stationen
+	am Brunnen) und vom Client (Begleiter, Vorschauen, Hatching-Animation)
+	benutzt.
 
-	PetModels.build(petId) -> Model
+	PetModels.build(petId, options?) -> Model
+	  options.effects = false: ohne Partikel/Licht (z.B. fuer ViewportFrames)
+	  Effekte je Seltenheit: Rare = Funkeln, Epic = Aura-Ring + Partikel +
+	  Licht, Legendary = doppelte Aura, Heiligenschein, Partikel, starkes Licht.
+	  Teile mit dem Attribut "FX" koennen beim Folgen animiert werden.
+	PetModels.buildEgg(eggId, scale?) -> Model (Pivot am Boden)
 	  * Pivot (PrimaryPart "Root", unsichtbar) liegt am Boden in der Mitte,
 	    das Pet schaut in Richtung -Z (LookVector).
 	  * Alle Teile sind verankert, ohne Kollision und ohne Schatten
@@ -113,6 +119,12 @@ builders.cat = function(m: Model)
 	end
 	part(m, "Tail1", Vector3.new(0.22, 0.22, 0.9), CFrame.new(0, 1.4, 1.3) * CFrame.Angles(math.rad(-25), 0, 0), fur)
 	part(m, "Tail2", Vector3.new(0.22, 0.8, 0.22), CFrame.new(0, 2.0, 1.65), stripe)
+	-- gestreiftes Halstuch mit Zipfel
+	local cloth, dots = Color3.fromRGB(45, 110, 220), Color3.fromRGB(250, 250, 250)
+	part(m, "Bandana", Vector3.new(1.0, 0.25, 0.9), CFrame.new(0, 1.5, -0.75), cloth, Enum.Material.Fabric)
+	part(m, "BandanaTip", Vector3.new(0.5, 0.5, 0.12), CFrame.new(0, 1.3, -1.2) * CFrame.Angles(0, 0, math.rad(45)), cloth, Enum.Material.Fabric)
+	ball(m, "Dot", 0.12, Vector3.new(-0.12, 1.32, -1.27), dots)
+	ball(m, "Dot", 0.12, Vector3.new(0.12, 1.22, -1.27), dots)
 end
 
 builders.bunny = function(m: Model)
@@ -128,6 +140,11 @@ builders.bunny = function(m: Model)
 	part(m, "Teeth", Vector3.new(0.22, 0.18, 0.05), CFrame.new(0, 1.66, -1.12), WHITE)
 	eyes(m, 2.08, -1.05, 0.28, 0.22)
 	ball(m, "Tail", 0.6, Vector3.new(0, 1.0, 1.1), WHITE)
+	-- Kochmuetze (zwischen den Ohren) und Holzloeffel
+	cyl(m, "HatBand", 0.35, 0.95, Vector3.new(0, 2.55, -0.55), WHITE, Enum.Material.Fabric)
+	ball(m, "HatPuff", 1.1, Vector3.new(0, 2.95, -0.55), WHITE, Enum.Material.Fabric)
+	part(m, "Spoon", Vector3.new(0.12, 1.3, 0.12), CFrame.new(0.7, 1.15, -0.6) * CFrame.Angles(0, 0, math.rad(-25)), Color3.fromRGB(170, 120, 70), Enum.Material.Wood)
+	ball(m, "SpoonHead", 0.35, Vector3.new(0.98, 1.7, -0.6), Color3.fromRGB(170, 120, 70), Enum.Material.Wood)
 end
 
 builders.fries = function(m: Model)
@@ -157,8 +174,13 @@ builders.fox = function(m: Model)
 	eyes(m, 2.25, -1.36, 0.3, 0.22)
 	pointyEar(m, -0.38, 2.7, -0.8, 0.55, fur, dark)
 	pointyEar(m, 0.38, 2.7, -0.8, 0.55, fur, dark)
-	ball(m, "Tail", 1.0, Vector3.new(0, 1.55, 1.35), fur)
-	ball(m, "TailTip", 0.6, Vector3.new(0, 1.75, 1.8), white)
+	-- Flammenschweif (leuchtend) und Glut-Augenbrauen
+	ball(m, "Tail", 1.0, Vector3.new(0, 1.55, 1.35), Color3.fromRGB(255, 120, 30), Enum.Material.Neon)
+	ball(m, "Flame", 0.75, Vector3.new(0, 2.1, 1.75), Color3.fromRGB(255, 170, 40), Enum.Material.Neon)
+	ball(m, "Flame", 0.45, Vector3.new(0, 2.6, 1.95), Color3.fromRGB(255, 230, 90), Enum.Material.Neon)
+	for _, side in { -1, 1 } do
+		part(m, "Ember", Vector3.new(0.3, 0.08, 0.06), CFrame.new(side * 0.3, 2.45, -1.37) * CFrame.Angles(0, 0, math.rad(side * -15)), Color3.fromRGB(255, 140, 30), Enum.Material.Neon)
+	end
 end
 
 builders.kebab = function(m: Model)
@@ -194,7 +216,13 @@ builders.panda = function(m: Model)
 		ball(m, "Eye", 0.18, Vector3.new(side * 0.3, 2.45, -1.53), WHITE, Enum.Material.Neon)
 	end
 	ball(m, "Nose", 0.24, Vector3.new(0, 2.15, -1.45), black)
-	part(m, "Bamboo", Vector3.new(0.15, 1.6, 0.15), CFrame.new(0.75, 1.6, -0.95) * CFrame.Angles(0, 0, math.rad(-20)), Color3.fromRGB(110, 180, 70))
+	-- Kochmuetze und Wok mit Flammen
+	cyl(m, "HatBand", 0.4, 1.0, Vector3.new(0, 3.05, -0.75), WHITE, Enum.Material.Fabric)
+	ball(m, "HatPuff", 1.25, Vector3.new(0, 3.5, -0.75), WHITE, Enum.Material.Fabric)
+	cyl(m, "Wok", 0.3, 1.2, Vector3.new(0.95, 1.55, -1.1), Color3.fromRGB(50, 50, 55), Enum.Material.Metal)
+	part(m, "WokHandle", Vector3.new(0.9, 0.12, 0.12), CFrame.new(0.3, 1.6, -1.15), Color3.fromRGB(120, 70, 40), Enum.Material.Wood)
+	ball(m, "WokFlame", 0.6, Vector3.new(0.95, 1.95, -1.1), Color3.fromRGB(255, 150, 40), Enum.Material.Neon)
+	ball(m, "WokFlame", 0.35, Vector3.new(1.1, 2.3, -1.05), Color3.fromRGB(255, 220, 80), Enum.Material.Neon)
 end
 
 builders.ayran = function(m: Model)
@@ -236,10 +264,10 @@ builders.dragon = function(m: Model)
 end
 
 builders.luckycat = function(m: Model)
-	local gold, white, red = Color3.fromRGB(255, 205, 60), Color3.fromRGB(252, 250, 245), Color3.fromRGB(220, 30, 40)
+	local gold, white, red = Color3.fromRGB(255, 205, 60), Color3.fromRGB(255, 214, 80), Color3.fromRGB(220, 30, 40)
 	part(m, "Base", Vector3.new(1.6, 0.35, 1.3), CFrame.new(0, 0.18, 0), red)
-	ball(m, "Body", 1.7, Vector3.new(0, 1.2, 0.05), white)
-	ball(m, "Head", 1.5, Vector3.new(0, 2.35, -0.15), white)
+	ball(m, "Body", 1.7, Vector3.new(0, 1.2, 0.05), white, Enum.Material.Metal)
+	ball(m, "Head", 1.5, Vector3.new(0, 2.35, -0.15), white, Enum.Material.Metal)
 	pointyEar(m, -0.42, 3.0, -0.1, 0.5, white, PINK)
 	pointyEar(m, 0.42, 3.0, -0.1, 0.5, white, PINK)
 	eyes(m, 2.45, -0.85, 0.3, 0.24)
@@ -252,7 +280,310 @@ builders.luckycat = function(m: Model)
 	part(m, "Coin", Vector3.new(0.9, 1.1, 0.12), CFrame.new(-0.35, 1.25, -0.85), gold, Enum.Material.Metal)
 end
 
-function PetModels.build(petId: string): Model?
+
+-------------------------------------------------------------------------------
+-- Premium Egg: Soßen-Krake (Legendary)
+-------------------------------------------------------------------------------
+builders.octopus = function(m: Model)
+	local skin, spots, gold = Color3.fromRGB(170, 70, 200), Color3.fromRGB(120, 40, 160), Color3.fromRGB(255, 200, 50)
+	ball(m, "Head", 2.2, Vector3.new(0, 2.3, 0), skin)
+	for _, p in { { -0.6, 2.9, -0.7 }, { 0.5, 3.1, -0.5 }, { 0.1, 2.6, -1.0 } } do
+		ball(m, "Spot", 0.35, Vector3.new(p[1], p[2], p[3]), spots)
+	end
+	eyes(m, 2.25, -1.0, 0.42, 0.42)
+	part(m, "Smile", Vector3.new(0.5, 0.08, 0.05), CFrame.new(0, 1.82, -0.98), Color3.fromRGB(70, 20, 80))
+	-- acht Arme rundherum, nach aussen gebogen
+	for i = 0, 7 do
+		local a = i * math.pi / 4
+		local dir = Vector3.new(math.sin(a), 0, math.cos(a))
+		local upper = Vector3.new(0, 1.15, 0) + dir * 0.75
+		local lower = Vector3.new(0, 0.35, 0) + dir * 1.35
+		part(m, "Arm", Vector3.new(0.35, 1.0, 0.35), CFrame.lookAt(upper, upper + dir) * CFrame.Angles(math.rad(-25), 0, 0), skin)
+		ball(m, "ArmTip", 0.45, lower, spots)
+	end
+	-- goldene Krone mit Zacken und Edelsteinen
+	cyl(m, "Crown", 0.45, 1.3, Vector3.new(0, 3.55, 0), gold, Enum.Material.Metal)
+	for i = 0, 4 do
+		local a = i * math.pi * 2 / 5
+		part(m, "CrownSpike", Vector3.new(0.25, 0.45, 0.25), CFrame.new(math.sin(a) * 0.5, 3.95, math.cos(a) * 0.5) * CFrame.Angles(0, a, math.rad(45)), gold, Enum.Material.Metal)
+	end
+	ball(m, "Gem", 0.3, Vector3.new(0, 3.55, -0.66), Color3.fromRGB(230, 30, 60), Enum.Material.Neon)
+	-- zwei Soßenflaschen in den Armen
+	cyl(m, "SauceRed", 0.9, 0.45, Vector3.new(-1.45, 1.5, -0.6), Color3.fromRGB(220, 40, 40))
+	cyl(m, "SauceWhite", 0.9, 0.45, Vector3.new(1.45, 1.5, -0.6), Color3.fromRGB(245, 245, 240))
+end
+
+-------------------------------------------------------------------------------
+-- Elite Egg
+-------------------------------------------------------------------------------
+builders.hedgehog = function(m: Model)
+	local body, face, crystal = Color3.fromRGB(110, 80, 70), Color3.fromRGB(235, 205, 170), Color3.fromRGB(120, 230, 255)
+	ball(m, "Body", 1.9, Vector3.new(0, 1.05, 0.15), body)
+	ball(m, "Face", 1.0, Vector3.new(0, 1.05, -0.75), face)
+	ball(m, "Nose", 0.22, Vector3.new(0, 1.05, -1.27), BLACK)
+	eyes(m, 1.3, -1.05, 0.25, 0.2)
+	for _, side in { -1, 1 } do
+		ball(m, "Foot", 0.4, Vector3.new(side * 0.5, 0.18, -0.4), face)
+	end
+	-- Kristall-Stacheln
+	local rng = Random.new(7)
+	for i = 1, 12 do
+		local a = (i / 12) * math.pi * 1.6 - math.pi * 0.8
+		local y = 1.1 + rng:NextNumber(0, 0.7)
+		local pos = Vector3.new(math.sin(a) * 0.85, y, 0.35 + math.cos(a) * 0.45)
+		part(m, "Crystal", Vector3.new(0.22, 0.75, 0.22), CFrame.lookAt(pos, pos + Vector3.new(math.sin(a), 0.9, 0.6)) * CFrame.Angles(math.rad(-90), 0, 0), crystal, Enum.Material.Neon)
+	end
+end
+
+builders.penguin = function(m: Model)
+	local black, white, orange, scarf = Color3.fromRGB(30, 34, 46), Color3.fromRGB(250, 250, 252), Color3.fromRGB(255, 150, 40), Color3.fromRGB(220, 50, 70)
+	for _, side in { -1, 1 } do
+		part(m, "Foot", Vector3.new(0.5, 0.15, 0.6), CFrame.new(side * 0.35, 0.08, -0.2), orange)
+		part(m, "Wing", Vector3.new(0.2, 1.3, 0.8), CFrame.new(side * 0.95, 1.4, 0) * CFrame.Angles(0, 0, math.rad(side * 12)), black)
+	end
+	ball(m, "Body", 1.9, Vector3.new(0, 1.2, 0), black)
+	ball(m, "Belly", 1.5, Vector3.new(0, 1.15, -0.3), white)
+	ball(m, "Head", 1.35, Vector3.new(0, 2.4, -0.05), black)
+	part(m, "Beak", Vector3.new(0.35, 0.2, 0.45), CFrame.new(0, 2.3, -0.8), orange)
+	eyes(m, 2.55, -0.6, 0.27, 0.22)
+	cyl(m, "Scarf", 0.3, 1.25, Vector3.new(0, 1.92, -0.05), scarf, Enum.Material.Fabric)
+	part(m, "ScarfEnd", Vector3.new(0.3, 0.8, 0.12), CFrame.new(0.35, 1.5, -0.6) * CFrame.Angles(0, 0, math.rad(10)), scarf, Enum.Material.Fabric)
+	-- Eiskristall auf dem Kopf
+	part(m, "IceCrystal", Vector3.new(0.35, 0.6, 0.35), CFrame.new(0, 3.2, 0) * CFrame.Angles(0, math.rad(45), math.rad(45)), Color3.fromRGB(170, 230, 255), Enum.Material.Ice)
+end
+
+builders.owl = function(m: Model)
+	local feather, belly, hat, star = Color3.fromRGB(130, 95, 70), Color3.fromRGB(225, 200, 160), Color3.fromRGB(60, 50, 150), Color3.fromRGB(255, 230, 90)
+	ball(m, "Body", 1.8, Vector3.new(0, 1.2, 0), feather)
+	ball(m, "Belly", 1.3, Vector3.new(0, 1.05, -0.4), belly)
+	ball(m, "Head", 1.5, Vector3.new(0, 2.35, -0.1), feather)
+	for _, side in { -1, 1 } do
+		ball(m, "EyeRing", 0.65, Vector3.new(side * 0.33, 2.4, -0.68), WHITE)
+		ball(m, "GlowEye", 0.35, Vector3.new(side * 0.33, 2.4, -0.92), Color3.fromRGB(120, 230, 255), Enum.Material.Neon)
+		part(m, "Wing", Vector3.new(0.25, 1.3, 1.1), CFrame.new(side * 0.95, 1.35, 0.1) * CFrame.Angles(0, 0, math.rad(side * 25)), feather)
+		part(m, "Talon", Vector3.new(0.35, 0.2, 0.4), CFrame.new(side * 0.35, 0.3, -0.45), Color3.fromRGB(230, 170, 50))
+	end
+	part(m, "Beak", Vector3.new(0.25, 0.35, 0.3), CFrame.new(0, 2.15, -0.85) * CFrame.Angles(math.rad(20), 0, 0), Color3.fromRGB(230, 170, 50))
+	-- Zauberhut mit Sternen
+	cyl(m, "HatBrim", 0.12, 1.9, Vector3.new(0, 3.0, -0.1), hat)
+	part(m, "HatCone1", Vector3.new(1.0, 0.7, 1.0), CFrame.new(0, 3.4, -0.1), hat)
+	part(m, "HatCone2", Vector3.new(0.65, 0.6, 0.65), CFrame.new(0, 3.95, -0.05) * CFrame.Angles(math.rad(-10), 0, 0), hat)
+	part(m, "HatTip", Vector3.new(0.3, 0.5, 0.3), CFrame.new(0, 4.4, 0.1) * CFrame.Angles(math.rad(-25), 0, 0), hat)
+	part(m, "Star", Vector3.new(0.3, 0.3, 0.08), CFrame.new(0.2, 3.5, -0.62) * CFrame.Angles(0, 0, math.rad(45)), star, Enum.Material.Neon)
+	part(m, "Star", Vector3.new(0.22, 0.22, 0.08), CFrame.new(-0.25, 3.95, -0.4) * CFrame.Angles(0, 0, math.rad(45)), star, Enum.Material.Neon)
+end
+
+builders.unicorn = function(m: Model)
+	local body, hoof = Color3.fromRGB(250, 245, 255), Color3.fromRGB(200, 170, 230)
+	local mane = { Color3.fromRGB(255, 120, 170), Color3.fromRGB(255, 200, 90), Color3.fromRGB(120, 220, 160), Color3.fromRGB(110, 170, 255), Color3.fromRGB(190, 130, 255) }
+	for _, x in { -0.45, 0.45 } do
+		for _, z in { -0.65, 0.75 } do
+			part(m, "Leg", Vector3.new(0.35, 1.1, 0.35), CFrame.new(x, 0.65, z), body)
+			part(m, "Hoof", Vector3.new(0.38, 0.22, 0.38), CFrame.new(x, 0.11, z), hoof)
+		end
+	end
+	part(m, "Body", Vector3.new(1.3, 1.1, 2.1), CFrame.new(0, 1.65, 0.05), body)
+	part(m, "Neck", Vector3.new(0.75, 1.1, 0.7), CFrame.new(0, 2.4, -0.8) * CFrame.Angles(math.rad(-20), 0, 0), body)
+	part(m, "Head", Vector3.new(0.85, 0.8, 1.25), CFrame.new(0, 2.95, -1.2), body)
+	part(m, "Muzzle", Vector3.new(0.7, 0.55, 0.4), CFrame.new(0, 2.8, -1.85), Color3.fromRGB(255, 220, 235))
+	eyes(m, 3.1, -1.6, 0.35, 0.22)
+	-- Kristallhorn
+	part(m, "Horn", Vector3.new(0.25, 1.1, 0.25), CFrame.new(0, 3.75, -1.45) * CFrame.Angles(math.rad(-25), 0, 0), Color3.fromRGB(150, 240, 255), Enum.Material.Neon)
+	-- Regenbogenmaehne und -schweif
+	for i, color in mane do
+		part(m, "Mane", Vector3.new(0.2, 0.45, 0.35), CFrame.new(0, 3.3 - i * 0.25, -1.0 + i * 0.22), color)
+		part(m, "TailHair", Vector3.new(0.25, 0.25, 0.5), CFrame.new(0, 2.0 - i * 0.18, 1.2 + i * 0.12) * CFrame.Angles(math.rad(-35), 0, 0), color)
+	end
+	pointyEar(m, -0.22, 3.4, -1.0, 0.3, body)
+	pointyEar(m, 0.22, 3.4, -1.0, 0.3, body)
+end
+
+builders.whale = function(m: Model)
+	local deep, glow, star = Color3.fromRGB(40, 30, 110), Color3.fromRGB(120, 90, 255), Color3.fromRGB(255, 255, 220)
+	ball(m, "Body", 2.4, Vector3.new(0, 1.5, 0), deep)
+	ball(m, "BodyBack", 2.1, Vector3.new(0, 1.55, 0.9), deep)
+	ball(m, "BodyTail", 1.5, Vector3.new(0, 1.65, 1.7), deep)
+	ball(m, "Belly", 1.8, Vector3.new(0, 1.05, -0.2), glow)
+	eyes(m, 1.8, -1.12, 0.6, 0.3)
+	part(m, "Smile", Vector3.new(0.9, 0.08, 0.05), CFrame.new(0, 1.3, -1.15), Color3.fromRGB(20, 15, 60))
+	-- Schwanzflosse und Seitenflossen
+	part(m, "TailStem", Vector3.new(0.8, 0.8, 1.2), CFrame.new(0, 1.7, 2.3) * CFrame.Angles(math.rad(-15), 0, 0), deep)
+	for _, side in { -1, 1 } do
+		part(m, "Fluke", Vector3.new(1.3, 0.15, 0.7), CFrame.new(side * 0.6, 2.05, 2.9) * CFrame.Angles(0, math.rad(side * 20), math.rad(side * 15)), glow, Enum.Material.Neon)
+		part(m, "Fin", Vector3.new(0.9, 0.12, 0.5), CFrame.new(side * 1.25, 1.1, -0.2) * CFrame.Angles(0, 0, math.rad(side * -30)), glow)
+	end
+	-- Sterne auf dem Ruecken (Kosmos-Muster)
+	local rng = Random.new(11)
+	for _ = 1, 9 do
+		local a = rng:NextNumber(-1.1, 1.1)
+		local z = rng:NextNumber(-0.6, 1.6)
+		ball(m, "Star", rng:NextNumber(0.12, 0.22), Vector3.new(math.sin(a) * 1.02, 1.6 + math.cos(a) * 0.98, z), star, Enum.Material.Neon)
+	end
+	-- Wasser-/Sternenfontaene
+	part(m, "Spout", Vector3.new(0.2, 0.7, 0.2), CFrame.new(0, 3.0, -0.2), Color3.fromRGB(170, 220, 255), Enum.Material.Neon)
+	ball(m, "SpoutTop", 0.5, Vector3.new(0, 3.45, -0.2), Color3.fromRGB(200, 240, 255), Enum.Material.Neon)
+end
+
+-------------------------------------------------------------------------------
+-- Legendary Egg
+-------------------------------------------------------------------------------
+builders.turtle = function(m: Model)
+	local skin, shell, lava = Color3.fromRGB(70, 60, 55), Color3.fromRGB(40, 30, 30), Color3.fromRGB(255, 100, 20)
+	for _, x in { -0.75, 0.75 } do
+		for _, z in { -0.65, 0.65 } do
+			part(m, "Leg", Vector3.new(0.5, 0.6, 0.5), CFrame.new(x, 0.3, z), skin)
+		end
+	end
+	part(m, "ShellBase", Vector3.new(2.1, 0.5, 2.3), CFrame.new(0, 0.85, 0), shell, Enum.Material.Basalt)
+	ball(m, "Shell", 2.2, Vector3.new(0, 1.1, 0), shell, Enum.Material.Basalt)
+	-- gluehende Lavaspalten und kleine Vulkane
+	for i = 0, 5 do
+		local a = i * math.pi / 3
+		part(m, "LavaCrack", Vector3.new(0.12, 0.08, 0.9), CFrame.new(math.sin(a) * 0.65, 1.95, math.cos(a) * 0.65) * CFrame.Angles(0, a, math.rad(-35)), lava, Enum.Material.Neon)
+	end
+	part(m, "Volcano", Vector3.new(0.6, 0.5, 0.6), CFrame.new(0, 2.25, 0.1), shell, Enum.Material.Basalt)
+	ball(m, "Magma", 0.45, Vector3.new(0, 2.5, 0.1), lava, Enum.Material.Neon)
+	ball(m, "Head", 0.9, Vector3.new(0, 1.1, -1.45), skin)
+	eyes(m, 1.25, -1.85, 0.22, 0.2)
+	part(m, "Tail", Vector3.new(0.3, 0.3, 0.6), CFrame.new(0, 0.6, 1.3), skin)
+end
+
+builders.robodog = function(m: Model)
+	local chrome, dark, neon = Color3.fromRGB(190, 196, 206), Color3.fromRGB(50, 55, 66), Color3.fromRGB(60, 240, 255)
+	legs(m, dark, 0.35, 0.85, 0.55, 0.75)
+	for _, x in { -0.55, 0.55 } do
+		for _, z in { -0.75, 0.75 } do
+			ball(m, "Joint", 0.4, Vector3.new(x, 0.85, z), chrome, Enum.Material.Metal)
+		end
+	end
+	part(m, "Body", Vector3.new(1.4, 1.0, 2.1), CFrame.new(0, 1.4, 0.05), chrome, Enum.Material.Metal)
+	part(m, "Panel", Vector3.new(1.42, 0.25, 1.4), CFrame.new(0, 1.55, 0.1), dark)
+	part(m, "PowerCore", Vector3.new(0.5, 0.5, 0.06), CFrame.new(0.72, 1.4, 0.2) * CFrame.Angles(0, math.rad(90), 0), neon, Enum.Material.Neon)
+	part(m, "Head", Vector3.new(1.2, 1.0, 1.1), CFrame.new(0, 2.35, -0.95), chrome, Enum.Material.Metal)
+	part(m, "Visor", Vector3.new(1.0, 0.3, 0.1), CFrame.new(0, 2.45, -1.52), neon, Enum.Material.Neon)
+	part(m, "Jaw", Vector3.new(0.7, 0.35, 0.5), CFrame.new(0, 1.95, -1.5), dark)
+	for _, side in { -1, 1 } do
+		part(m, "Ear", Vector3.new(0.2, 0.6, 0.4), CFrame.new(side * 0.45, 3.0, -0.9) * CFrame.Angles(0, 0, math.rad(side * -15)), dark)
+	end
+	part(m, "Antenna", Vector3.new(0.08, 0.8, 0.08), CFrame.new(0.3, 3.2, -0.7), dark)
+	ball(m, "AntennaTip", 0.25, Vector3.new(0.3, 3.65, -0.7), Color3.fromRGB(255, 60, 60), Enum.Material.Neon)
+	part(m, "Tail", Vector3.new(0.15, 0.15, 0.9), CFrame.new(0, 1.9, 1.35) * CFrame.Angles(math.rad(-40), 0, 0), chrome, Enum.Material.Metal)
+	ball(m, "TailLight", 0.25, Vector3.new(0, 2.25, 1.7), neon, Enum.Material.Neon)
+end
+
+builders.phoenix = function(m: Model)
+	local red, orange, yellow = Color3.fromRGB(230, 50, 30), Color3.fromRGB(255, 130, 30), Color3.fromRGB(255, 220, 80)
+	ball(m, "Body", 1.6, Vector3.new(0, 1.5, 0), red)
+	ball(m, "Chest", 1.1, Vector3.new(0, 1.5, -0.45), orange)
+	ball(m, "Head", 1.0, Vector3.new(0, 2.4, -0.55), red)
+	part(m, "Beak", Vector3.new(0.25, 0.25, 0.45), CFrame.new(0, 2.3, -1.1) * CFrame.Angles(math.rad(20), 0, 0), yellow)
+	eyes(m, 2.5, -0.98, 0.22, 0.18)
+	-- Flammenkamm
+	for i = 0, 2 do
+		part(m, "Crest", Vector3.new(0.15, 0.6 - i * 0.12, 0.25), CFrame.new(0, 3.0 - i * 0.05, -0.55 + i * 0.25) * CFrame.Angles(math.rad(-20 - i * 15), 0, 0), i == 0 and yellow or orange, Enum.Material.Neon)
+	end
+	-- gestufte Feuerfluegel
+	for _, side in { -1, 1 } do
+		for i = 0, 2 do
+			local colors = { red, orange, yellow }
+			part(m, "Wing", Vector3.new(1.1 - i * 0.15, 0.12, 0.8 - i * 0.12), CFrame.new(side * (0.9 + i * 0.75), 1.8 + i * 0.4, 0.1 + i * 0.1) * CFrame.Angles(0, 0, math.rad(side * (20 + i * 12))), colors[i + 1], i == 0 and Enum.Material.SmoothPlastic or Enum.Material.Neon)
+		end
+	end
+	-- lange Schwanzfedern
+	for i, x in { -0.3, 0, 0.3 } do
+		part(m, "TailFeather", Vector3.new(0.18, 0.12, 1.6), CFrame.new(x, 1.1, 1.3) * CFrame.Angles(math.rad(25), math.rad(x * 40), 0), i == 2 and yellow or orange, Enum.Material.Neon)
+	end
+end
+
+builders.lion = function(m: Model)
+	local gold, mane, crown, cape = Color3.fromRGB(240, 185, 70), Color3.fromRGB(255, 140, 30), Color3.fromRGB(255, 215, 60), Color3.fromRGB(170, 20, 40)
+	legs(m, gold, 0.5, 0.9, 0.55, 0.8)
+	part(m, "Body", Vector3.new(1.5, 1.2, 2.3), CFrame.new(0, 1.5, 0.15), gold)
+	-- Umhang mit Goldsaum
+	part(m, "Cape", Vector3.new(1.7, 0.15, 2.0), CFrame.new(0, 2.15, 0.35) * CFrame.Angles(math.rad(-8), 0, 0), cape, Enum.Material.Fabric)
+	part(m, "CapeTrim", Vector3.new(1.75, 0.18, 0.2), CFrame.new(0, 2.05, 1.35), crown, Enum.Material.Metal)
+	-- Sonnenmaehne: Ring aus leuchtenden Strahlen
+	ball(m, "ManeCore", 1.9, Vector3.new(0, 2.6, -0.85), mane)
+	for i = 0, 11 do
+		local a = i * math.pi / 6
+		local pos = Vector3.new(math.cos(a) * 1.05, 2.6 + math.sin(a) * 1.05, -0.8)
+		part(m, "SunRay", Vector3.new(0.3, 0.7, 0.2), CFrame.new(pos) * CFrame.Angles(0, 0, a - math.pi / 2), i % 2 == 0 and Color3.fromRGB(255, 220, 80) or mane, Enum.Material.Neon)
+	end
+	ball(m, "Face", 1.25, Vector3.new(0, 2.55, -1.3), gold)
+	part(m, "Muzzle", Vector3.new(0.7, 0.45, 0.35), CFrame.new(0, 2.3, -1.88), Color3.fromRGB(255, 235, 190))
+	ball(m, "Nose", 0.25, Vector3.new(0, 2.5, -2.02), Color3.fromRGB(120, 60, 40))
+	eyes(m, 2.75, -1.85, 0.27, 0.22)
+	-- Krone
+	cyl(m, "Crown", 0.4, 1.0, Vector3.new(0, 3.55, -1.15), crown, Enum.Material.Metal)
+	for i = 0, 4 do
+		local a = i * math.pi * 2 / 5
+		part(m, "CrownSpike", Vector3.new(0.22, 0.4, 0.22), CFrame.new(math.sin(a) * 0.4, 3.9, -1.15 + math.cos(a) * 0.4) * CFrame.Angles(0, a, math.rad(45)), crown, Enum.Material.Metal)
+	end
+	ball(m, "CrownGem", 0.28, Vector3.new(0, 3.55, -1.66), Color3.fromRGB(60, 150, 255), Enum.Material.Neon)
+	part(m, "Tail", Vector3.new(0.2, 0.2, 1.2), CFrame.new(0, 1.8, 1.7) * CFrame.Angles(math.rad(-30), 0, 0), gold)
+	ball(m, "TailTuft", 0.45, Vector3.new(0, 2.15, 2.25), mane, Enum.Material.Neon)
+end
+
+-------------------------------------------------------------------------------
+-- Effekte je Seltenheit
+-------------------------------------------------------------------------------
+local function emitter(parent: Instance, color: Color3, rate: number, size: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "RarityParticles"
+	e.Rate = rate
+	e.Lifetime = NumberRange.new(0.8, 1.4)
+	e.Speed = NumberRange.new(0.5, 1.5)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 0.8
+	e.Parent = parent
+	return e
+end
+
+local function addEffects(m: Model, root: BasePart, rarity: string, color: Color3, height: number)
+	if rarity == "Rare" then
+		emitter(root, color, 2, 0.25)
+	elseif rarity == "Epic" or rarity == "Legendary" then
+		local legendary = rarity == "Legendary"
+		-- Aura-Ring am Boden (dreht sich beim Folgen)
+		local ring = part(m, "AuraRing", Vector3.new(0.08, 3.6, 3.6), CFrame.new(0, 0.06, 0) * CFrame.Angles(0, 0, math.rad(90)), color, Enum.Material.Neon, Enum.PartType.Cylinder)
+		ring.Transparency = 0.55
+		ring:SetAttribute("FX", "spin")
+		if legendary then
+			local outer = part(m, "AuraRing2", Vector3.new(0.06, 4.6, 4.6), CFrame.new(0, 0.04, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(255, 245, 200), Enum.Material.Neon, Enum.PartType.Cylinder)
+			outer.Transparency = 0.75
+			outer:SetAttribute("FX", "spin")
+			-- Heiligenschein ueber dem Kopf
+			local halo = part(m, "Halo", Vector3.new(0.1, 1.3, 1.3), CFrame.new(0, height + 0.5, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(255, 230, 120), Enum.Material.Neon, Enum.PartType.Cylinder)
+			halo.Transparency = 0.25
+			halo:SetAttribute("FX", "bob")
+			local holeCover = part(m, "HaloInner", Vector3.new(0.12, 0.9, 0.9), halo.CFrame, Color3.fromRGB(255, 255, 255), Enum.Material.Neon, Enum.PartType.Cylinder)
+			holeCover.Transparency = 0.8
+			holeCover:SetAttribute("FX", "bob")
+		end
+		emitter(root, color, legendary and 9 or 5, legendary and 0.45 or 0.32)
+		local light = Instance.new("PointLight")
+		light.Name = "RarityLight"
+		light.Color = color
+		light.Range = legendary and 12 or 8
+		light.Brightness = legendary and 2 or 1
+		light.Shadows = false
+		light.Parent = root
+	end
+end
+
+-- PetConfig wird erst beim Bauen gelesen (vermeidet Lade-Reihenfolgeprobleme)
+local PetConfig
+local function config()
+	if not PetConfig then
+		PetConfig = require(script.Parent:WaitForChild("KebabPetConfig"))
+	end
+	return PetConfig
+end
+
+function PetModels.build(petId: string, options: { [string]: any }?): Model?
 	local builder = builders[petId]
 	if not builder then
 		return nil
@@ -269,8 +600,129 @@ function PetModels.build(petId: string): Model?
 			height = math.max(height, p.Position.Y + p.Size.Y / 2)
 		end
 	end
+	local pet = config().PetsById[petId]
+	local rarity = pet and pet.rarity or "Common"
+	if not (options and options.effects == false) then
+		addEffects(model, root, rarity, config().Rarities[rarity].color, height)
+	end
 	model:SetAttribute("Height", height)
 	model:SetAttribute("PetId", petId)
+	model:SetAttribute("Rarity", rarity)
+	return model
+end
+
+-------------------------------------------------------------------------------
+-- Eier: Ellipsoid (SpecialMesh "Sphere") mit eigener Dekoration je Ei
+-------------------------------------------------------------------------------
+local function shell(m: Model, a: number, b: number, color: Color3, material: Enum.Material?): Part
+	local p = part(m, "Shell", Vector3.new(a * 2, b * 2, a * 2), CFrame.new(0, b, 0), color, material)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+-- Punkt auf der Ei-Oberflaeche (Hoehe y ueber Boden, Winkel a)
+local function surface(a: number, b: number, y: number, angle: number, inset: number?): (Vector3, Vector3)
+	local rel = math.clamp((y - b) / b, -0.98, 0.98)
+	local r = a * math.sqrt(1 - rel * rel) - (inset or 0)
+	local dir = Vector3.new(math.sin(angle), 0, -math.cos(angle))
+	return Vector3.new(0, y, 0) + dir * r, dir
+end
+
+local eggBuilders = {}
+
+eggBuilders.basic = function(m: Model, a: number, b: number)
+	shell(m, a, b, Color3.fromRGB(250, 248, 238))
+	local spot = Color3.fromRGB(110, 200, 90)
+	for _, s in { { 0.5, 0, 0.5 }, { 0.9, 1.2, 0.38 }, { 1.35, 2.4, 0.42 }, { 0.7, 3.4, 0.32 }, { 1.2, 4.6, 0.36 }, { 0.45, 5.4, 0.3 } } do
+		local pos = surface(a, b, b * s[1], s[2], s[3] * a * 0.25)
+		ball(m, "Spot", s[3] * a * 0.9, pos, spot)
+	end
+	-- Grasnest am Boden
+	for i = 0, 15 do
+		local ang = i * math.pi / 8
+		part(m, "Grass", Vector3.new(0.15 * a, 0.5 * a, 0.15 * a), CFrame.new(math.sin(ang) * a * 0.85, 0.2 * a, math.cos(ang) * a * 0.85) * CFrame.Angles(math.rad(math.sin(ang * 3) * 20), ang, math.rad(15)), Color3.fromRGB(90, 170, 70), Enum.Material.Grass)
+	end
+end
+
+eggBuilders.premium = function(m: Model, a: number, b: number)
+	shell(m, a, b, Color3.fromRGB(60, 120, 230), Enum.Material.SmoothPlastic)
+	local gold = Color3.fromRGB(255, 200, 60)
+	for _, y in { 0.75, 1.25 } do
+		local h = b * y
+		local rel = (h - b) / b
+		local r = a * math.sqrt(1 - rel * rel)
+		cyl(m, "Band", 0.12 * b, r * 2 + 0.06, Vector3.new(0, h, 0), gold, Enum.Material.Metal)
+	end
+	-- goldener Stern vorne
+	local pos = surface(a, b, b * 1.0, 0, -0.05)
+	for _, rot in { 0, 45 } do
+		part(m, "Star", Vector3.new(a * 0.45, a * 0.45, 0.08), CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(rot)), gold, Enum.Material.Neon)
+	end
+	ball(m, "TopGem", a * 0.25, Vector3.new(0, b * 2 - a * 0.05, 0), gold, Enum.Material.Metal)
+end
+
+eggBuilders.elite = function(m: Model, a: number, b: number)
+	local s = shell(m, a, b, Color3.fromRGB(150, 80, 230), Enum.Material.Glass)
+	s.Transparency = 0.25
+	ball(m, "Core", a * 0.9, Vector3.new(0, b, 0), Color3.fromRGB(200, 150, 255), Enum.Material.Neon)
+	-- Kristallsplitter am Fuss und oben
+	local crystal = Color3.fromRGB(120, 240, 255)
+	for i = 0, 6 do
+		local ang = i * math.pi * 2 / 7
+		local base = Vector3.new(math.sin(ang) * a * 0.85, a * 0.25, math.cos(ang) * a * 0.85)
+		part(m, "Crystal", Vector3.new(a * 0.22, a * (0.6 + (i % 3) * 0.2), a * 0.22), CFrame.lookAt(base, base + Vector3.new(math.sin(ang), 1.6, math.cos(ang))) * CFrame.Angles(math.rad(-90), 0, 0), crystal, Enum.Material.Neon)
+	end
+	part(m, "TopCrystal", Vector3.new(a * 0.3, a * 0.7, a * 0.3), CFrame.new(0, b * 2 + a * 0.15, 0) * CFrame.Angles(0, math.rad(45), 0), crystal, Enum.Material.Neon)
+end
+
+eggBuilders.legendary = function(m: Model, a: number, b: number)
+	shell(m, a, b, Color3.fromRGB(30, 26, 40), Enum.Material.SmoothPlastic)
+	local gold = Color3.fromRGB(255, 200, 50)
+	-- leuchtende Goldrisse (Zickzack) rundherum
+	for k = 0, 3 do
+		local ang0 = k * math.pi / 2
+		for i = 0, 4 do
+			local y = b * (0.45 + i * 0.28)
+			local ang = ang0 + (i % 2 == 0 and 0.12 or -0.12)
+			local pos = surface(a, b, y, ang, -0.02)
+			part(m, "GoldCrack", Vector3.new(0.12 * a, b * 0.32, 0.06), CFrame.lookAt(pos, pos + Vector3.new(math.sin(ang), 0, -math.cos(ang))) * CFrame.Angles(0, 0, math.rad(i % 2 == 0 and 25 or -25)), gold, Enum.Material.Neon)
+		end
+	end
+	-- Krone oben
+	local top = b * 2
+	cyl(m, "Crown", a * 0.3, a * 0.8, Vector3.new(0, top - a * 0.05, 0), gold, Enum.Material.Metal)
+	for i = 0, 4 do
+		local ang = i * math.pi * 2 / 5
+		part(m, "CrownSpike", Vector3.new(a * 0.14, a * 0.3, a * 0.14), CFrame.new(math.sin(ang) * a * 0.3, top + a * 0.2, math.cos(ang) * a * 0.3) * CFrame.Angles(0, ang, math.rad(45)), gold, Enum.Material.Metal)
+	end
+	-- schwebender Sternenring
+	local ring = Instance.new("Model")
+	ring.Name = "OrbitRing"
+	ring.Parent = m
+	for i = 0, 17 do
+		local ang = i * math.pi / 9
+		ball(ring :: any, "Orbit", a * 0.16, Vector3.new(math.sin(ang) * a * 1.45, b * 1.1, math.cos(ang) * a * 1.45), i % 3 == 0 and Color3.fromRGB(255, 255, 230) or gold, Enum.Material.Neon)
+	end
+end
+
+-- scale 1 = ca. 4 x 5 Studs
+function PetModels.buildEgg(eggId: string, scale: number?): Model?
+	local builder = eggBuilders[eggId]
+	if not builder then
+		return nil
+	end
+	scale = scale or 1
+	local a, b = 2 * scale, 2.5 * scale
+	local model = Instance.new("Model")
+	model.Name = "Egg_" .. eggId
+	local root = part(model, "Root", Vector3.new(1, 1, 1), CFrame.new(0, 0, 0), WHITE)
+	root.Transparency = 1
+	builder(model, a, b)
+	model.PrimaryPart = root
+	model:SetAttribute("EggId", eggId)
+	model:SetAttribute("Height", b * 2)
 	return model
 end
 
@@ -278,6 +730,14 @@ end
 function PetModels.ids(): { string }
 	local list = {}
 	for id in builders do
+		table.insert(list, id)
+	end
+	return list
+end
+
+function PetModels.eggIds(): { string }
+	local list = {}
+	for id in eggBuilders do
 		table.insert(list, id)
 	end
 	return list

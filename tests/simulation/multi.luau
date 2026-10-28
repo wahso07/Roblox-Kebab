@@ -9,6 +9,11 @@ local alice = Sim.alice
 local ownedBefore = 0
 for _ in Data.get(alice).Owned do ownedBefore += 1 end
 local petsBefore = table.concat(Data.get(alice).Pets.Equipped, ",")
+local petAttrBefore = alice:GetAttribute("EquippedPets")
+local invBefore = {}
+for uid, e in Data.get(alice).Pets.Inventory do invBefore[uid] = e.Id end
+local hatchedBefore = Data.get(alice).Pets.Hatched
+local slotsBefore = Data.get(alice).Pets.SlotUpgrades
 local claimedBefore = 0
 for _ in Data.get(alice).Quests.Claimed do claimedBefore += 1 end
 local quizBefore = 0
@@ -82,8 +87,17 @@ local m = 0
 for _ in d.Owned do m += 1 end
 check(m == ownedBefore, "progress restored " .. m)
 check(d.Tutorial.Step == 5, "tutorial not shown again")
-check(table.concat(d.Pets.Equipped, ",") == petsBefore and d.Pets.Owned.dragon, "pets restored after rejoin")
-check(alice2:GetAttribute("EquippedPets") == petsBefore, "equipped pets attribute restored")
+local invSame, invN = true, 0
+for uid, id in invBefore do
+	invN += 1
+	if not d.Pets.Inventory[uid] or d.Pets.Inventory[uid].Id ~= id then invSame = false end
+end
+check(invSame and invN > 20, "every pet instance restored after rejoin (" .. invN .. ")")
+check(table.concat(d.Pets.Equipped, ",") == petsBefore and #d.Pets.Equipped == 5, "equipped pets restored")
+check(alice2:GetAttribute("EquippedPets") == petAttrBefore, "equipped pets attribute restored")
+check(d.Pets.Hatched == hatchedBefore and d.Pets.SlotUpgrades == slotsBefore and d.Pets.Unlocked.legendary and d.Pets.Discovered.lion, "egg progress restored")
+local nextUid = "p" .. (d.Pets.NextId + 1)
+check(d.Pets.Inventory[nextUid] == nil, "next pet id is free after reload")
 local claimedAfter, quizAfter = 0, 0
 for _ in d.Quests.Claimed do claimedAfter += 1 end
 for _ in d.Quiz.Rewarded do quizAfter += 1 end
@@ -154,6 +168,18 @@ check(Data.getProfile(erin) == nil or Data.getProfile(erin).status ~= "loaded", 
 Sim.advance(40)
 local pe = Data.getProfile(erin)
 check(pe and pe.status == "loaded" and pe.data.Money == 777, "lock eventually taken over, data kept")
+-- Alter Spielstand (Pets direkt gekauft) wird in Exemplare umgewandelt
+Sim.data[store].storeData["player_4101"] = { Money = 5, Owned = { stand = true }, Pets = { Owned = { dog = true, dragon = true, bogus = true }, Equipped = { "dragon", "bogus" } } }
+local legacy = Sim.addPlayer("Lea", 4101)
+Sim.advance(4)
+local ld = Data.get(legacy)
+local legacyIds = {}
+for _, e in ld.Pets.Inventory do legacyIds[e.Id] = true end
+check(legacyIds.dog and legacyIds.dragon and not legacyIds.bogus, "legacy pets migrated")
+check(#ld.Pets.Equipped == 1 and ld.Pets.Inventory[ld.Pets.Equipped[1]].Id == "dragon", "legacy equipped migrated")
+check(legacy:GetAttribute("EquippedPets") == "dragon", "legacy pet visible")
+Sim.removePlayer(legacy)
+Sim.advance(2)
 -- 9) Shutdown speichert alle
 local p1 = players[1]
 Data.get(p1).Money = 4242

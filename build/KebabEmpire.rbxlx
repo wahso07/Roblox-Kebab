@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX27"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">KebabConfig</string><ProtectedString name="Source"><![CDATA[--[[
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX28"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">KebabConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabConfig
 
@@ -498,14 +498,17 @@ end
 	upgrades = { [upgradeId] = level }
 	passes   = { [passKey] = true }
 	mods     = optionale Zusatzwerte (vom Server berechnet):
-	           incomePct    +% auf alle Einnahmen (Pets + Level, bereits gedeckelt)
+	           incomePct    +% auf alle Einnahmen (Level-Bonus, gedeckelt)
+	           petMultiplier Pet-Multiplikator (additiv berechnet und gedeckelt in
+	                        KebabPetConfig.totalMultiplier), wirkt einmal zusaetzlich
 	           counterStaff wie viele Mitarbeiter an der Theke arbeiten sollen
 	                        (Rest arbeitet in der Produktion), nil = automatisch
 ]]
 function Config.computeStats(owned: { [string]: boolean }, upgrades: { [string]: number }, passes: { [string]: boolean }?, mods: { [string]: any }?)
 	passes = passes or {}
 	mods = mods or {}
-	local incomeMultiplier = 1 + math.clamp(tonumber(mods.incomePct) or 0, 0, Config.MaxIncomeBonusPct) / 100
+	local petMultiplier = math.clamp(tonumber(mods.petMultiplier) or 1, 1, 50)
+	local incomeMultiplier = (1 + math.clamp(tonumber(mods.incomePct) or 0, 0, Config.MaxIncomeBonusPct) / 100) * petMultiplier
 	local tier, stage = 0, 0
 	local salePct, ratePct, prepPct, passive, staff = 0, 0, 0, 0, 0
 
@@ -545,6 +548,7 @@ function Config.computeStats(owned: { [string]: boolean }, upgrades: { [string]:
 		extraStaff = 0,
 		estimatedIncome = 0,
 		incomeBonusPct = (incomeMultiplier - 1) * 100,
+		petMultiplier = petMultiplier,
 	}
 
 	local tierInfo = Config.SalesTiers[tier]
@@ -598,8 +602,7 @@ end
 -------------------------------------------------------------------------------
 -- Erfahrung (XP) und Level
 -------------------------------------------------------------------------------
-Config.MaxIncomeBonusPct = 45 -- Obergrenze aller Einnahmen-Boni (Pets + Level)
-Config.MaxPetBonusPct = 25 -- Obergrenze der Pet-Boni
+Config.MaxIncomeBonusPct = 20 -- Obergrenze des prozentualen Einnahmen-Bonus (Level)
 Config.LevelBonusPct = 1 -- +1% Einnahmen pro Level ab Level 2 ...
 Config.MaxLevelBonusPct = 20 -- ... hoechstens +20%
 Config.XP = { sale = 1, quizEasy = 15, quizMedium = 25, quizHard = 40 }
@@ -662,144 +665,205 @@ function Config.stageProgress(owned: { [string]: boolean }, stage: number): (num
 end
 
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">KebabPetConfig</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">KebabPetConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPetConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabPetConfig
 
-	Alle Haustiere (Pets). Server UND Client lesen diese Daten; ueber Kauf,
-	Besitz und Boni entscheidet ausschliesslich der Server (KebabPets).
+	ZENTRALE Konfiguration des Egg-/Pet-Systems: Eier, Preise, Freischaltung,
+	Drop-Tabellen, Pets, Multiplikatoren, Pet-Plaetze.
 
-	Felder:
-	  id            gespeicherte ID (NIE umbenennen)
-	  rarity        Common | Uncommon | Rare | Epic | Legendary
-	  price         Preis in Spielgeld
-	  requiresStage Unternehmensstufe, ab der das Pet kaufbar ist
-	  incomePct     +% auf alle Einnahmen
-	  xpPct         +% auf erhaltene Erfahrungspunkte
-	  questPct      +% auf Quest-Belohnungen
-	  stall         an welchem Stand am Brunnen das Pet steht
+	Server UND Client lesen diese Daten (der Client nur zur Anzeige). Gezogen
+	wird ausschliesslich auf dem Server (KebabPets) mit der Server-Kopie
+	dieses Moduls – Aenderungen auf einem Client haben keine Wirkung.
+
+	Drop-Chancen: Gewichte in Zehntausendsteln (exakt, keine Rundungsfehler)
+	  Common 7000 = 70 %, Uncommon 2000 = 20 %, Rare 700 = 7 %,
+	  Epic 290 = 2,9 %, Legendary 10 = 0,1 %   -> Summe 10000 = 100 %
+	Jedes Ei enthaelt genau ein Pet pro Seltenheit (5 Pets).
+
+	Multiplikatoren (Einnahmen):
+	  Jedes Pet hat einen Multiplikator m (z.B. x1,35). Mehrere ausgeruestete
+	  Pets werden ADDITIV verrechnet, nicht multipliziert:
+	      Pet-Multiplikator = 1 + Summe(m - 1)   (gedeckelt auf MaxMultiplier)
+	  Beispiel: x1,5 + x1,2 + x1,1  ->  1 + 0,5 + 0,2 + 0,1 = x1,8 (nicht x1,98)
+	  Der Pet-Multiplikator wirkt einmal auf alle Geschaeftseinnahmen
+	  (Verkaeufe + Produktion), zusaetzlich zum Level-Bonus:
+	      Einnahmen = Basis x (1 + Level-Bonus) x Pet-Multiplikator
+	  Belohnungen aus Quests/Quiz/Robux-Paketen werden NICHT multipliziert.
+
+	IDs ("dog", "basic" ...) werden gespeichert: NIE umbenennen.
 ]]
 
 local PetConfig = {}
 
-PetConfig.MaxEquipped = 3
-
+PetConfig.TotalWeight = 10000
+PetConfig.RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 PetConfig.Rarities = {
-	Common = { order = 1, name = "Gewöhnlich", color = Color3.fromRGB(180, 186, 196) },
-	Uncommon = { order = 2, name = "Ungewöhnlich", color = Color3.fromRGB(90, 200, 100) },
-	Rare = { order = 3, name = "Selten", color = Color3.fromRGB(70, 150, 255) },
-	Epic = { order = 4, name = "Episch", color = Color3.fromRGB(180, 90, 240) },
-	Legendary = { order = 5, name = "Legendär", color = Color3.fromRGB(255, 190, 40) },
+	Common = { order = 1, name = "Gewöhnlich", weight = 7000, color = Color3.fromRGB(190, 196, 206) },
+	Uncommon = { order = 2, name = "Ungewöhnlich", weight = 2000, color = Color3.fromRGB(90, 210, 100) },
+	Rare = { order = 3, name = "Selten", weight = 700, color = Color3.fromRGB(70, 150, 255) },
+	Epic = { order = 4, name = "Episch", weight = 290, color = Color3.fromRGB(185, 90, 245) },
+	Legendary = { order = 5, name = "Legendär", weight = 10, color = Color3.fromRGB(255, 195, 40) },
 }
 
-PetConfig.Stalls = {
-	{ id = "tiere", name = "Tierfreunde", angle = 45, color = Color3.fromRGB(80, 170, 230) },
-	{ id = "wild", name = "Wilde Gefährten", angle = 135, color = Color3.fromRGB(110, 180, 80) },
-	{ id = "food", name = "Food-Pets", angle = 225, color = Color3.fromRGB(240, 140, 50) },
-	{ id = "legend", name = "Legenden", angle = 315, color = Color3.fromRGB(240, 190, 40) },
+-- Pet-Plaetze: 3 frei, weitere fuer Spielgeld (serverseitig geprueft)
+PetConfig.BaseSlots = 3
+PetConfig.SlotUpgrades = {
+	{ slots = 4, price = 1500000, requiresStage = 6 },
+	{ slots = 5, price = 60000000, requiresStage = 8 },
+}
+PetConfig.MaxMultiplier = 12 -- Obergrenze des Pet-Multiplikators
+PetConfig.MaxInventory = 150 -- Exemplare pro Spieler (DataStore-Groesse)
+
+--[[
+	Eier. angle = Platz am Brunnen (Grad), stage = noetige Unternehmensstufe.
+	Preise sind auf die Wirtschaft abgestimmt (ein Ei kostet beim Freischalten
+	etwa 5–20 Minuten Einnahmen; siehe README "Balancing").
+]]
+PetConfig.Eggs = {
+	{
+		id = "basic", name = "Basic Egg", subtitle = "Wiesen-Ei", price = 15000, requiresStage = 3, angle = 45,
+		color = Color3.fromRGB(245, 245, 235), accent = Color3.fromRGB(110, 200, 90),
+		pets = { "dog", "cat", "bunny", "fox", "luckycat" },
+	},
+	{
+		id = "premium", name = "Premium Egg", subtitle = "Imbiss-Ei", price = 500000, requiresStage = 6, angle = 135,
+		color = Color3.fromRGB(60, 120, 230), accent = Color3.fromRGB(255, 200, 60),
+		pets = { "fries", "ayran", "kebab", "panda", "octopus" },
+	},
+	{
+		id = "elite", name = "Elite Egg", subtitle = "Kristall-Ei", price = 8000000, requiresStage = 8, angle = 225,
+		color = Color3.fromRGB(150, 80, 230), accent = Color3.fromRGB(120, 240, 255),
+		pets = { "hedgehog", "penguin", "owl", "unicorn", "whale" },
+	},
+	{
+		id = "legendary", name = "Legendary Egg", subtitle = "Kosmos-Ei", price = 250000000, requiresStage = 9, angle = 315,
+		color = Color3.fromRGB(30, 26, 40), accent = Color3.fromRGB(255, 200, 50),
+		pets = { "turtle", "robodog", "phoenix", "dragon", "lion" },
+	},
 }
 
+--[[
+	Pets. egg + rarity bestimmen die Drop-Chance, multiplier die Staerke.
+	Innerhalb eines Eis ist das seltenste Pet immer das staerkste.
+	fly = schwebt beim Folgen (statt zu laufen)
+]]
 PetConfig.Pets = {
-	{
-		id = "dog", name = "Bello der Hund", rarity = "Common", price = 750, requiresStage = 1,
-		incomePct = 2, xpPct = 0, questPct = 0, stall = "tiere",
-		desc = "Treuer Begleiter, der jeden Kunden freundlich begrüßt.",
-	},
-	{
-		id = "cat", name = "Mimi die Katze", rarity = "Common", price = 900, requiresStage = 1,
-		incomePct = 2, xpPct = 3, questPct = 0, stall = "tiere",
-		desc = "Neugierig und clever – du lernst schneller dazu.",
-	},
-	{
-		id = "bunny", name = "Hoppel der Hase", rarity = "Uncommon", price = 3500, requiresStage = 2,
-		incomePct = 3, xpPct = 5, questPct = 0, stall = "tiere",
-		desc = "Flink wie der Wind. Bringt Glück beim Lernen.",
-	},
-	{
-		id = "fries", name = "Pommi die Pommes", rarity = "Uncommon", price = 4500, requiresStage = 2,
-		incomePct = 4, xpPct = 0, questPct = 5, stall = "food",
-		desc = "Eine knusprige Pommes-Tüte mit Persönlichkeit.",
-	},
-	{
-		id = "fox", name = "Fuchsi der Fuchs", rarity = "Rare", price = 20000, requiresStage = 3,
-		incomePct = 5, xpPct = 5, questPct = 0, stall = "wild",
-		desc = "Schlau und geschäftstüchtig.",
-	},
-	{
-		id = "kebab", name = "Döni der Spieß", rarity = "Rare", price = 30000, requiresStage = 4,
-		incomePct = 6, xpPct = 0, questPct = 10, stall = "food",
-		desc = "Ein kleiner, drehender Dönerspieß – das Maskottchen jedes Imperiums.",
-	},
-	{
-		id = "panda", name = "Bambus der Panda", rarity = "Epic", price = 250000, requiresStage = 5,
-		incomePct = 8, xpPct = 10, questPct = 0, stall = "wild",
-		desc = "Gemütlich, aber erstaunlich produktiv.",
-	},
-	{
-		id = "ayran", name = "Ayri die Ayran-Flasche", rarity = "Epic", price = 600000, requiresStage = 6,
-		incomePct = 9, xpPct = 0, questPct = 15, stall = "food",
-		desc = "Erfrischt dein ganzes Team.",
-	},
-	{
-		id = "dragon", name = "Goldener Döner-Drache", rarity = "Legendary", price = 8000000, requiresStage = 8,
-		incomePct = 12, xpPct = 15, questPct = 20, stall = "legend",
-		desc = "Ein legendärer Drache aus purem Gold. Hütet dein Imperium.",
-	},
-	{
-		id = "luckycat", name = "Goldene Glückskatze", rarity = "Legendary", price = 15000000, requiresStage = 9,
-		incomePct = 12, xpPct = 10, questPct = 25, stall = "legend",
-		desc = "Winkt dir Reichtum herbei. Nur für echte Dönerkaiser.",
-	},
+	-- Basic Egg
+	{ id = "dog", egg = "basic", rarity = "Common", multiplier = 1.05, name = "Bello der Welpe", desc = "Treuer Begleiter mit Schlappohren und rotem Halsband." },
+	{ id = "cat", egg = "basic", rarity = "Uncommon", multiplier = 1.10, name = "Mimi die Halstuch-Katze", desc = "Neugierige Katze mit gestreiftem Halstuch." },
+	{ id = "bunny", egg = "basic", rarity = "Rare", multiplier = 1.20, name = "Koch-Hoppel", desc = "Hase mit Kochmütze und Holzlöffel – probiert jede Soße." },
+	{ id = "fox", egg = "basic", rarity = "Epic", multiplier = 1.35, name = "Flammenfuchs", desc = "Sein Schweif brennt wie der Dönergrill. Mit Feuer-Aura." },
+	{ id = "luckycat", egg = "basic", rarity = "Legendary", multiplier = 1.60, name = "Goldene Glückskatze", desc = "Winkt das Glück herbei. Aus purem Gold mit Glücksmünze." },
+	-- Premium Egg
+	{ id = "fries", egg = "premium", rarity = "Common", multiplier = 1.15, name = "Pommi die Pommes", desc = "Knusprige Pommes-Tüte auf kleinen Füßen." },
+	{ id = "ayran", egg = "premium", rarity = "Uncommon", multiplier = 1.25, name = "Ayri die Ayran-Flasche", desc = "Erfrischend, immer gut gekühlt." },
+	{ id = "kebab", egg = "premium", rarity = "Rare", multiplier = 1.40, name = "Döni der Spieß", desc = "Ein kleiner Drehspieß mit großem Appetit." },
+	{ id = "panda", egg = "premium", rarity = "Epic", multiplier = 1.70, name = "Wok-Meister Panda", desc = "Panda mit Kochmütze und flammendem Wok." },
+	{ id = "octopus", egg = "premium", rarity = "Legendary", multiplier = 2.20, name = "Soßen-Krake Sultan", desc = "Acht Arme, acht Soßen und eine goldene Krone.", fly = true },
+	-- Elite Egg
+	{ id = "hedgehog", egg = "elite", rarity = "Common", multiplier = 1.30, name = "Kristall-Igel", desc = "Statt Stacheln trägt er leuchtende Kristalle." },
+	{ id = "penguin", egg = "elite", rarity = "Uncommon", multiplier = 1.50, name = "Frost-Pinguin", desc = "Mit Schal und Eiskristall – immer cool." },
+	{ id = "owl", egg = "elite", rarity = "Rare", multiplier = 1.80, name = "Eulen-Magier", desc = "Weise Eule mit Zauberhut und leuchtenden Augen.", fly = true },
+	{ id = "unicorn", egg = "elite", rarity = "Epic", multiplier = 2.30, name = "Kristall-Einhorn", desc = "Glitzerndes Horn, Regenbogenmähne, Kristall-Aura." },
+	{ id = "whale", egg = "elite", rarity = "Legendary", multiplier = 3.20, name = "Sternenwal", desc = "Schwimmt durch die Luft wie durch das Weltall.", fly = true },
+	-- Legendary Egg
+	{ id = "turtle", egg = "legendary", rarity = "Common", multiplier = 1.60, name = "Lava-Schildkröte", desc = "Ihr Panzer glüht wie ein Vulkan." },
+	{ id = "robodog", egg = "legendary", rarity = "Uncommon", multiplier = 2.00, name = "Robo-Wachhund", desc = "Chrom, Neon-Visier und Antenne – Baujahr 3000." },
+	{ id = "phoenix", egg = "legendary", rarity = "Rare", multiplier = 2.60, name = "Phönix", desc = "Ein Vogel aus Feuer, der niemals erlischt.", fly = true },
+	{ id = "dragon", egg = "legendary", rarity = "Epic", multiplier = 3.50, name = "Goldener Döner-Drache", desc = "Hütet einen goldenen Dönerspieß.", fly = true },
+	{ id = "lion", egg = "legendary", rarity = "Legendary", multiplier = 5.00, name = "Sonnenkaiser Leo", desc = "Löwe mit Sonnenmähne, Krone und Umhang – der Herrscher des Imperiums." },
 }
 
 PetConfig.PetsById = {}
+PetConfig.EggsById = {}
 for index, pet in PetConfig.Pets do
 	assert(PetConfig.PetsById[pet.id] == nil, "Doppelte Pet-ID " .. pet.id)
-	assert(PetConfig.Rarities[pet.rarity], "Unbekannte Seltenheit " .. pet.rarity)
+	assert(PetConfig.Rarities[pet.rarity], "Unbekannte Seltenheit bei " .. pet.id)
 	pet.order = index
 	PetConfig.PetsById[pet.id] = pet
 end
-
--- Summe der Boni der ausgeruesteten Pets (Einnahmen gedeckelt)
-function PetConfig.bonusFor(equipped: { string }, maxIncomePct: number)
-	local income, xp, quest = 0, 0, 0
-	local seen = {}
-	for _, id in equipped do
-		local pet = PetConfig.PetsById[id]
-		if pet and not seen[id] then
-			seen[id] = true
-			income += pet.incomePct
-			xp += pet.xpPct
-			quest += pet.questPct
-		end
+for index, egg in PetConfig.Eggs do
+	assert(PetConfig.EggsById[egg.id] == nil, "Doppelte Ei-ID " .. egg.id)
+	egg.order = index
+	PetConfig.EggsById[egg.id] = egg
+	-- Pruefung: genau 5 Pets, je eine Seltenheit, Summe 100 %, seltener = staerker
+	assert(#egg.pets == 5, "Ei " .. egg.id .. " braucht genau 5 Pets")
+	local total, lastMultiplier = 0, 0
+	for i, petId in egg.pets do
+		local pet = PetConfig.PetsById[petId]
+		assert(pet and pet.egg == egg.id, "Pet " .. tostring(petId) .. " gehoert nicht zu Ei " .. egg.id)
+		assert(pet.rarity == PetConfig.RarityOrder[i], "Seltenheiten im Ei " .. egg.id .. " in falscher Reihenfolge")
+		assert(pet.multiplier > lastMultiplier, "Seltenere Pets muessen staerker sein (" .. pet.id .. ")")
+		lastMultiplier = pet.multiplier
+		total += PetConfig.Rarities[pet.rarity].weight
 	end
-	return {
-		incomePct = math.min(income, maxIncomePct),
-		xpPct = math.min(xp, 40),
-		questPct = math.min(quest, 50),
-	}
+	assert(total == PetConfig.TotalWeight, "Drop-Tabelle von " .. egg.id .. " ergibt nicht 100 %")
 end
 
--- "locked" (Stufe fehlt) | "owned" | "available"
-function PetConfig.status(pet, stage: number, owned: { [string]: boolean }): string
-	if owned[pet.id] then
-		return "owned"
-	elseif stage < pet.requiresStage then
-		return "locked"
+-- Drop-Chance eines Pets in Prozent (fuer die Anzeige)
+function PetConfig.chancePct(petId: string): number
+	local pet = PetConfig.PetsById[petId]
+	return pet and PetConfig.Rarities[pet.rarity].weight / PetConfig.TotalWeight * 100 or 0
+end
+
+-- "70 %", "2,9 %", "0,1 %"
+function PetConfig.chanceText(petId: string): string
+	local pct = PetConfig.chancePct(petId)
+	local text = pct == math.floor(pct) and string.format("%d", pct) or string.format("%.1f", pct)
+	return (string.gsub(text, "%.", ",")) .. " %"
+end
+
+-- "x1,35"
+function PetConfig.multiplierText(multiplier: number): string
+	local text = string.format("%.2f", multiplier)
+	text = string.gsub(text, "0$", "")
+	text = string.gsub(text, "%.$", "")
+	return "×" .. (string.gsub(text, "%.", ","))
+end
+
+-- Gesamt-Multiplikator fuer eine Liste von Pet-IDs (additiv, gedeckelt)
+function PetConfig.totalMultiplier(petIds: { string }): number
+	local sum = 0
+	for _, id in petIds do
+		local pet = PetConfig.PetsById[id]
+		if pet then
+			sum += pet.multiplier - 1
+		end
 	end
-	return "available"
+	return math.min(PetConfig.MaxMultiplier, 1 + sum)
+end
+
+-- Anzahl Pet-Plaetze nach gekauften Upgrades
+function PetConfig.slotsFor(boughtUpgrades: number): number
+	local slots = PetConfig.BaseSlots
+	for i = 1, math.min(boughtUpgrades, #PetConfig.SlotUpgrades) do
+		slots = PetConfig.SlotUpgrades[i].slots
+	end
+	return slots
+end
+
+-- "locked" | "available"
+function PetConfig.eggStatus(egg, stage: number): string
+	return stage >= egg.requiresStage and "available" or "locked"
 end
 
 return PetConfig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">KebabPetModels</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">KebabPetModels</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPetModels  (ModuleScript)
 	Ort: ReplicatedStorage > KebabPetModels
 
-	Baut die Pet-Modelle aus Parts (stilisierter Roblox-Look, keine externen
-	Assets noetig). Wird vom Server (Ausstellungsstuecke an den Staenden) und
-	vom Client (Begleiter, die dem Spieler folgen) benutzt.
+	Baut die 20 Pet-Modelle und die 4 Ei-Modelle aus Parts (stilisierter
+	Roblox-Look, keine externen Assets noetig). Wird vom Server (Ei-Stationen
+	am Brunnen) und vom Client (Begleiter, Vorschauen, Hatching-Animation)
+	benutzt.
 
-	PetModels.build(petId) -> Model
+	PetModels.build(petId, options?) -> Model
+	  options.effects = false: ohne Partikel/Licht (z.B. fuer ViewportFrames)
+	  Effekte je Seltenheit: Rare = Funkeln, Epic = Aura-Ring + Partikel +
+	  Licht, Legendary = doppelte Aura, Heiligenschein, Partikel, starkes Licht.
+	  Teile mit dem Attribut "FX" koennen beim Folgen animiert werden.
+	PetModels.buildEgg(eggId, scale?) -> Model (Pivot am Boden)
 	  * Pivot (PrimaryPart "Root", unsichtbar) liegt am Boden in der Mitte,
 	    das Pet schaut in Richtung -Z (LookVector).
 	  * Alle Teile sind verankert, ohne Kollision und ohne Schatten
@@ -906,6 +970,12 @@ builders.cat = function(m: Model)
 	end
 	part(m, "Tail1", Vector3.new(0.22, 0.22, 0.9), CFrame.new(0, 1.4, 1.3) * CFrame.Angles(math.rad(-25), 0, 0), fur)
 	part(m, "Tail2", Vector3.new(0.22, 0.8, 0.22), CFrame.new(0, 2.0, 1.65), stripe)
+	-- gestreiftes Halstuch mit Zipfel
+	local cloth, dots = Color3.fromRGB(45, 110, 220), Color3.fromRGB(250, 250, 250)
+	part(m, "Bandana", Vector3.new(1.0, 0.25, 0.9), CFrame.new(0, 1.5, -0.75), cloth, Enum.Material.Fabric)
+	part(m, "BandanaTip", Vector3.new(0.5, 0.5, 0.12), CFrame.new(0, 1.3, -1.2) * CFrame.Angles(0, 0, math.rad(45)), cloth, Enum.Material.Fabric)
+	ball(m, "Dot", 0.12, Vector3.new(-0.12, 1.32, -1.27), dots)
+	ball(m, "Dot", 0.12, Vector3.new(0.12, 1.22, -1.27), dots)
 end
 
 builders.bunny = function(m: Model)
@@ -921,6 +991,11 @@ builders.bunny = function(m: Model)
 	part(m, "Teeth", Vector3.new(0.22, 0.18, 0.05), CFrame.new(0, 1.66, -1.12), WHITE)
 	eyes(m, 2.08, -1.05, 0.28, 0.22)
 	ball(m, "Tail", 0.6, Vector3.new(0, 1.0, 1.1), WHITE)
+	-- Kochmuetze (zwischen den Ohren) und Holzloeffel
+	cyl(m, "HatBand", 0.35, 0.95, Vector3.new(0, 2.55, -0.55), WHITE, Enum.Material.Fabric)
+	ball(m, "HatPuff", 1.1, Vector3.new(0, 2.95, -0.55), WHITE, Enum.Material.Fabric)
+	part(m, "Spoon", Vector3.new(0.12, 1.3, 0.12), CFrame.new(0.7, 1.15, -0.6) * CFrame.Angles(0, 0, math.rad(-25)), Color3.fromRGB(170, 120, 70), Enum.Material.Wood)
+	ball(m, "SpoonHead", 0.35, Vector3.new(0.98, 1.7, -0.6), Color3.fromRGB(170, 120, 70), Enum.Material.Wood)
 end
 
 builders.fries = function(m: Model)
@@ -950,8 +1025,13 @@ builders.fox = function(m: Model)
 	eyes(m, 2.25, -1.36, 0.3, 0.22)
 	pointyEar(m, -0.38, 2.7, -0.8, 0.55, fur, dark)
 	pointyEar(m, 0.38, 2.7, -0.8, 0.55, fur, dark)
-	ball(m, "Tail", 1.0, Vector3.new(0, 1.55, 1.35), fur)
-	ball(m, "TailTip", 0.6, Vector3.new(0, 1.75, 1.8), white)
+	-- Flammenschweif (leuchtend) und Glut-Augenbrauen
+	ball(m, "Tail", 1.0, Vector3.new(0, 1.55, 1.35), Color3.fromRGB(255, 120, 30), Enum.Material.Neon)
+	ball(m, "Flame", 0.75, Vector3.new(0, 2.1, 1.75), Color3.fromRGB(255, 170, 40), Enum.Material.Neon)
+	ball(m, "Flame", 0.45, Vector3.new(0, 2.6, 1.95), Color3.fromRGB(255, 230, 90), Enum.Material.Neon)
+	for _, side in { -1, 1 } do
+		part(m, "Ember", Vector3.new(0.3, 0.08, 0.06), CFrame.new(side * 0.3, 2.45, -1.37) * CFrame.Angles(0, 0, math.rad(side * -15)), Color3.fromRGB(255, 140, 30), Enum.Material.Neon)
+	end
 end
 
 builders.kebab = function(m: Model)
@@ -987,7 +1067,13 @@ builders.panda = function(m: Model)
 		ball(m, "Eye", 0.18, Vector3.new(side * 0.3, 2.45, -1.53), WHITE, Enum.Material.Neon)
 	end
 	ball(m, "Nose", 0.24, Vector3.new(0, 2.15, -1.45), black)
-	part(m, "Bamboo", Vector3.new(0.15, 1.6, 0.15), CFrame.new(0.75, 1.6, -0.95) * CFrame.Angles(0, 0, math.rad(-20)), Color3.fromRGB(110, 180, 70))
+	-- Kochmuetze und Wok mit Flammen
+	cyl(m, "HatBand", 0.4, 1.0, Vector3.new(0, 3.05, -0.75), WHITE, Enum.Material.Fabric)
+	ball(m, "HatPuff", 1.25, Vector3.new(0, 3.5, -0.75), WHITE, Enum.Material.Fabric)
+	cyl(m, "Wok", 0.3, 1.2, Vector3.new(0.95, 1.55, -1.1), Color3.fromRGB(50, 50, 55), Enum.Material.Metal)
+	part(m, "WokHandle", Vector3.new(0.9, 0.12, 0.12), CFrame.new(0.3, 1.6, -1.15), Color3.fromRGB(120, 70, 40), Enum.Material.Wood)
+	ball(m, "WokFlame", 0.6, Vector3.new(0.95, 1.95, -1.1), Color3.fromRGB(255, 150, 40), Enum.Material.Neon)
+	ball(m, "WokFlame", 0.35, Vector3.new(1.1, 2.3, -1.05), Color3.fromRGB(255, 220, 80), Enum.Material.Neon)
 end
 
 builders.ayran = function(m: Model)
@@ -1029,10 +1115,10 @@ builders.dragon = function(m: Model)
 end
 
 builders.luckycat = function(m: Model)
-	local gold, white, red = Color3.fromRGB(255, 205, 60), Color3.fromRGB(252, 250, 245), Color3.fromRGB(220, 30, 40)
+	local gold, white, red = Color3.fromRGB(255, 205, 60), Color3.fromRGB(255, 214, 80), Color3.fromRGB(220, 30, 40)
 	part(m, "Base", Vector3.new(1.6, 0.35, 1.3), CFrame.new(0, 0.18, 0), red)
-	ball(m, "Body", 1.7, Vector3.new(0, 1.2, 0.05), white)
-	ball(m, "Head", 1.5, Vector3.new(0, 2.35, -0.15), white)
+	ball(m, "Body", 1.7, Vector3.new(0, 1.2, 0.05), white, Enum.Material.Metal)
+	ball(m, "Head", 1.5, Vector3.new(0, 2.35, -0.15), white, Enum.Material.Metal)
 	pointyEar(m, -0.42, 3.0, -0.1, 0.5, white, PINK)
 	pointyEar(m, 0.42, 3.0, -0.1, 0.5, white, PINK)
 	eyes(m, 2.45, -0.85, 0.3, 0.24)
@@ -1045,7 +1131,310 @@ builders.luckycat = function(m: Model)
 	part(m, "Coin", Vector3.new(0.9, 1.1, 0.12), CFrame.new(-0.35, 1.25, -0.85), gold, Enum.Material.Metal)
 end
 
-function PetModels.build(petId: string): Model?
+
+-------------------------------------------------------------------------------
+-- Premium Egg: Soßen-Krake (Legendary)
+-------------------------------------------------------------------------------
+builders.octopus = function(m: Model)
+	local skin, spots, gold = Color3.fromRGB(170, 70, 200), Color3.fromRGB(120, 40, 160), Color3.fromRGB(255, 200, 50)
+	ball(m, "Head", 2.2, Vector3.new(0, 2.3, 0), skin)
+	for _, p in { { -0.6, 2.9, -0.7 }, { 0.5, 3.1, -0.5 }, { 0.1, 2.6, -1.0 } } do
+		ball(m, "Spot", 0.35, Vector3.new(p[1], p[2], p[3]), spots)
+	end
+	eyes(m, 2.25, -1.0, 0.42, 0.42)
+	part(m, "Smile", Vector3.new(0.5, 0.08, 0.05), CFrame.new(0, 1.82, -0.98), Color3.fromRGB(70, 20, 80))
+	-- acht Arme rundherum, nach aussen gebogen
+	for i = 0, 7 do
+		local a = i * math.pi / 4
+		local dir = Vector3.new(math.sin(a), 0, math.cos(a))
+		local upper = Vector3.new(0, 1.15, 0) + dir * 0.75
+		local lower = Vector3.new(0, 0.35, 0) + dir * 1.35
+		part(m, "Arm", Vector3.new(0.35, 1.0, 0.35), CFrame.lookAt(upper, upper + dir) * CFrame.Angles(math.rad(-25), 0, 0), skin)
+		ball(m, "ArmTip", 0.45, lower, spots)
+	end
+	-- goldene Krone mit Zacken und Edelsteinen
+	cyl(m, "Crown", 0.45, 1.3, Vector3.new(0, 3.55, 0), gold, Enum.Material.Metal)
+	for i = 0, 4 do
+		local a = i * math.pi * 2 / 5
+		part(m, "CrownSpike", Vector3.new(0.25, 0.45, 0.25), CFrame.new(math.sin(a) * 0.5, 3.95, math.cos(a) * 0.5) * CFrame.Angles(0, a, math.rad(45)), gold, Enum.Material.Metal)
+	end
+	ball(m, "Gem", 0.3, Vector3.new(0, 3.55, -0.66), Color3.fromRGB(230, 30, 60), Enum.Material.Neon)
+	-- zwei Soßenflaschen in den Armen
+	cyl(m, "SauceRed", 0.9, 0.45, Vector3.new(-1.45, 1.5, -0.6), Color3.fromRGB(220, 40, 40))
+	cyl(m, "SauceWhite", 0.9, 0.45, Vector3.new(1.45, 1.5, -0.6), Color3.fromRGB(245, 245, 240))
+end
+
+-------------------------------------------------------------------------------
+-- Elite Egg
+-------------------------------------------------------------------------------
+builders.hedgehog = function(m: Model)
+	local body, face, crystal = Color3.fromRGB(110, 80, 70), Color3.fromRGB(235, 205, 170), Color3.fromRGB(120, 230, 255)
+	ball(m, "Body", 1.9, Vector3.new(0, 1.05, 0.15), body)
+	ball(m, "Face", 1.0, Vector3.new(0, 1.05, -0.75), face)
+	ball(m, "Nose", 0.22, Vector3.new(0, 1.05, -1.27), BLACK)
+	eyes(m, 1.3, -1.05, 0.25, 0.2)
+	for _, side in { -1, 1 } do
+		ball(m, "Foot", 0.4, Vector3.new(side * 0.5, 0.18, -0.4), face)
+	end
+	-- Kristall-Stacheln
+	local rng = Random.new(7)
+	for i = 1, 12 do
+		local a = (i / 12) * math.pi * 1.6 - math.pi * 0.8
+		local y = 1.1 + rng:NextNumber(0, 0.7)
+		local pos = Vector3.new(math.sin(a) * 0.85, y, 0.35 + math.cos(a) * 0.45)
+		part(m, "Crystal", Vector3.new(0.22, 0.75, 0.22), CFrame.lookAt(pos, pos + Vector3.new(math.sin(a), 0.9, 0.6)) * CFrame.Angles(math.rad(-90), 0, 0), crystal, Enum.Material.Neon)
+	end
+end
+
+builders.penguin = function(m: Model)
+	local black, white, orange, scarf = Color3.fromRGB(30, 34, 46), Color3.fromRGB(250, 250, 252), Color3.fromRGB(255, 150, 40), Color3.fromRGB(220, 50, 70)
+	for _, side in { -1, 1 } do
+		part(m, "Foot", Vector3.new(0.5, 0.15, 0.6), CFrame.new(side * 0.35, 0.08, -0.2), orange)
+		part(m, "Wing", Vector3.new(0.2, 1.3, 0.8), CFrame.new(side * 0.95, 1.4, 0) * CFrame.Angles(0, 0, math.rad(side * 12)), black)
+	end
+	ball(m, "Body", 1.9, Vector3.new(0, 1.2, 0), black)
+	ball(m, "Belly", 1.5, Vector3.new(0, 1.15, -0.3), white)
+	ball(m, "Head", 1.35, Vector3.new(0, 2.4, -0.05), black)
+	part(m, "Beak", Vector3.new(0.35, 0.2, 0.45), CFrame.new(0, 2.3, -0.8), orange)
+	eyes(m, 2.55, -0.6, 0.27, 0.22)
+	cyl(m, "Scarf", 0.3, 1.25, Vector3.new(0, 1.92, -0.05), scarf, Enum.Material.Fabric)
+	part(m, "ScarfEnd", Vector3.new(0.3, 0.8, 0.12), CFrame.new(0.35, 1.5, -0.6) * CFrame.Angles(0, 0, math.rad(10)), scarf, Enum.Material.Fabric)
+	-- Eiskristall auf dem Kopf
+	part(m, "IceCrystal", Vector3.new(0.35, 0.6, 0.35), CFrame.new(0, 3.2, 0) * CFrame.Angles(0, math.rad(45), math.rad(45)), Color3.fromRGB(170, 230, 255), Enum.Material.Ice)
+end
+
+builders.owl = function(m: Model)
+	local feather, belly, hat, star = Color3.fromRGB(130, 95, 70), Color3.fromRGB(225, 200, 160), Color3.fromRGB(60, 50, 150), Color3.fromRGB(255, 230, 90)
+	ball(m, "Body", 1.8, Vector3.new(0, 1.2, 0), feather)
+	ball(m, "Belly", 1.3, Vector3.new(0, 1.05, -0.4), belly)
+	ball(m, "Head", 1.5, Vector3.new(0, 2.35, -0.1), feather)
+	for _, side in { -1, 1 } do
+		ball(m, "EyeRing", 0.65, Vector3.new(side * 0.33, 2.4, -0.68), WHITE)
+		ball(m, "GlowEye", 0.35, Vector3.new(side * 0.33, 2.4, -0.92), Color3.fromRGB(120, 230, 255), Enum.Material.Neon)
+		part(m, "Wing", Vector3.new(0.25, 1.3, 1.1), CFrame.new(side * 0.95, 1.35, 0.1) * CFrame.Angles(0, 0, math.rad(side * 25)), feather)
+		part(m, "Talon", Vector3.new(0.35, 0.2, 0.4), CFrame.new(side * 0.35, 0.3, -0.45), Color3.fromRGB(230, 170, 50))
+	end
+	part(m, "Beak", Vector3.new(0.25, 0.35, 0.3), CFrame.new(0, 2.15, -0.85) * CFrame.Angles(math.rad(20), 0, 0), Color3.fromRGB(230, 170, 50))
+	-- Zauberhut mit Sternen
+	cyl(m, "HatBrim", 0.12, 1.9, Vector3.new(0, 3.0, -0.1), hat)
+	part(m, "HatCone1", Vector3.new(1.0, 0.7, 1.0), CFrame.new(0, 3.4, -0.1), hat)
+	part(m, "HatCone2", Vector3.new(0.65, 0.6, 0.65), CFrame.new(0, 3.95, -0.05) * CFrame.Angles(math.rad(-10), 0, 0), hat)
+	part(m, "HatTip", Vector3.new(0.3, 0.5, 0.3), CFrame.new(0, 4.4, 0.1) * CFrame.Angles(math.rad(-25), 0, 0), hat)
+	part(m, "Star", Vector3.new(0.3, 0.3, 0.08), CFrame.new(0.2, 3.5, -0.62) * CFrame.Angles(0, 0, math.rad(45)), star, Enum.Material.Neon)
+	part(m, "Star", Vector3.new(0.22, 0.22, 0.08), CFrame.new(-0.25, 3.95, -0.4) * CFrame.Angles(0, 0, math.rad(45)), star, Enum.Material.Neon)
+end
+
+builders.unicorn = function(m: Model)
+	local body, hoof = Color3.fromRGB(250, 245, 255), Color3.fromRGB(200, 170, 230)
+	local mane = { Color3.fromRGB(255, 120, 170), Color3.fromRGB(255, 200, 90), Color3.fromRGB(120, 220, 160), Color3.fromRGB(110, 170, 255), Color3.fromRGB(190, 130, 255) }
+	for _, x in { -0.45, 0.45 } do
+		for _, z in { -0.65, 0.75 } do
+			part(m, "Leg", Vector3.new(0.35, 1.1, 0.35), CFrame.new(x, 0.65, z), body)
+			part(m, "Hoof", Vector3.new(0.38, 0.22, 0.38), CFrame.new(x, 0.11, z), hoof)
+		end
+	end
+	part(m, "Body", Vector3.new(1.3, 1.1, 2.1), CFrame.new(0, 1.65, 0.05), body)
+	part(m, "Neck", Vector3.new(0.75, 1.1, 0.7), CFrame.new(0, 2.4, -0.8) * CFrame.Angles(math.rad(-20), 0, 0), body)
+	part(m, "Head", Vector3.new(0.85, 0.8, 1.25), CFrame.new(0, 2.95, -1.2), body)
+	part(m, "Muzzle", Vector3.new(0.7, 0.55, 0.4), CFrame.new(0, 2.8, -1.85), Color3.fromRGB(255, 220, 235))
+	eyes(m, 3.1, -1.6, 0.35, 0.22)
+	-- Kristallhorn
+	part(m, "Horn", Vector3.new(0.25, 1.1, 0.25), CFrame.new(0, 3.75, -1.45) * CFrame.Angles(math.rad(-25), 0, 0), Color3.fromRGB(150, 240, 255), Enum.Material.Neon)
+	-- Regenbogenmaehne und -schweif
+	for i, color in mane do
+		part(m, "Mane", Vector3.new(0.2, 0.45, 0.35), CFrame.new(0, 3.3 - i * 0.25, -1.0 + i * 0.22), color)
+		part(m, "TailHair", Vector3.new(0.25, 0.25, 0.5), CFrame.new(0, 2.0 - i * 0.18, 1.2 + i * 0.12) * CFrame.Angles(math.rad(-35), 0, 0), color)
+	end
+	pointyEar(m, -0.22, 3.4, -1.0, 0.3, body)
+	pointyEar(m, 0.22, 3.4, -1.0, 0.3, body)
+end
+
+builders.whale = function(m: Model)
+	local deep, glow, star = Color3.fromRGB(40, 30, 110), Color3.fromRGB(120, 90, 255), Color3.fromRGB(255, 255, 220)
+	ball(m, "Body", 2.4, Vector3.new(0, 1.5, 0), deep)
+	ball(m, "BodyBack", 2.1, Vector3.new(0, 1.55, 0.9), deep)
+	ball(m, "BodyTail", 1.5, Vector3.new(0, 1.65, 1.7), deep)
+	ball(m, "Belly", 1.8, Vector3.new(0, 1.05, -0.2), glow)
+	eyes(m, 1.8, -1.12, 0.6, 0.3)
+	part(m, "Smile", Vector3.new(0.9, 0.08, 0.05), CFrame.new(0, 1.3, -1.15), Color3.fromRGB(20, 15, 60))
+	-- Schwanzflosse und Seitenflossen
+	part(m, "TailStem", Vector3.new(0.8, 0.8, 1.2), CFrame.new(0, 1.7, 2.3) * CFrame.Angles(math.rad(-15), 0, 0), deep)
+	for _, side in { -1, 1 } do
+		part(m, "Fluke", Vector3.new(1.3, 0.15, 0.7), CFrame.new(side * 0.6, 2.05, 2.9) * CFrame.Angles(0, math.rad(side * 20), math.rad(side * 15)), glow, Enum.Material.Neon)
+		part(m, "Fin", Vector3.new(0.9, 0.12, 0.5), CFrame.new(side * 1.25, 1.1, -0.2) * CFrame.Angles(0, 0, math.rad(side * -30)), glow)
+	end
+	-- Sterne auf dem Ruecken (Kosmos-Muster)
+	local rng = Random.new(11)
+	for _ = 1, 9 do
+		local a = rng:NextNumber(-1.1, 1.1)
+		local z = rng:NextNumber(-0.6, 1.6)
+		ball(m, "Star", rng:NextNumber(0.12, 0.22), Vector3.new(math.sin(a) * 1.02, 1.6 + math.cos(a) * 0.98, z), star, Enum.Material.Neon)
+	end
+	-- Wasser-/Sternenfontaene
+	part(m, "Spout", Vector3.new(0.2, 0.7, 0.2), CFrame.new(0, 3.0, -0.2), Color3.fromRGB(170, 220, 255), Enum.Material.Neon)
+	ball(m, "SpoutTop", 0.5, Vector3.new(0, 3.45, -0.2), Color3.fromRGB(200, 240, 255), Enum.Material.Neon)
+end
+
+-------------------------------------------------------------------------------
+-- Legendary Egg
+-------------------------------------------------------------------------------
+builders.turtle = function(m: Model)
+	local skin, shell, lava = Color3.fromRGB(70, 60, 55), Color3.fromRGB(40, 30, 30), Color3.fromRGB(255, 100, 20)
+	for _, x in { -0.75, 0.75 } do
+		for _, z in { -0.65, 0.65 } do
+			part(m, "Leg", Vector3.new(0.5, 0.6, 0.5), CFrame.new(x, 0.3, z), skin)
+		end
+	end
+	part(m, "ShellBase", Vector3.new(2.1, 0.5, 2.3), CFrame.new(0, 0.85, 0), shell, Enum.Material.Basalt)
+	ball(m, "Shell", 2.2, Vector3.new(0, 1.1, 0), shell, Enum.Material.Basalt)
+	-- gluehende Lavaspalten und kleine Vulkane
+	for i = 0, 5 do
+		local a = i * math.pi / 3
+		part(m, "LavaCrack", Vector3.new(0.12, 0.08, 0.9), CFrame.new(math.sin(a) * 0.65, 1.95, math.cos(a) * 0.65) * CFrame.Angles(0, a, math.rad(-35)), lava, Enum.Material.Neon)
+	end
+	part(m, "Volcano", Vector3.new(0.6, 0.5, 0.6), CFrame.new(0, 2.25, 0.1), shell, Enum.Material.Basalt)
+	ball(m, "Magma", 0.45, Vector3.new(0, 2.5, 0.1), lava, Enum.Material.Neon)
+	ball(m, "Head", 0.9, Vector3.new(0, 1.1, -1.45), skin)
+	eyes(m, 1.25, -1.85, 0.22, 0.2)
+	part(m, "Tail", Vector3.new(0.3, 0.3, 0.6), CFrame.new(0, 0.6, 1.3), skin)
+end
+
+builders.robodog = function(m: Model)
+	local chrome, dark, neon = Color3.fromRGB(190, 196, 206), Color3.fromRGB(50, 55, 66), Color3.fromRGB(60, 240, 255)
+	legs(m, dark, 0.35, 0.85, 0.55, 0.75)
+	for _, x in { -0.55, 0.55 } do
+		for _, z in { -0.75, 0.75 } do
+			ball(m, "Joint", 0.4, Vector3.new(x, 0.85, z), chrome, Enum.Material.Metal)
+		end
+	end
+	part(m, "Body", Vector3.new(1.4, 1.0, 2.1), CFrame.new(0, 1.4, 0.05), chrome, Enum.Material.Metal)
+	part(m, "Panel", Vector3.new(1.42, 0.25, 1.4), CFrame.new(0, 1.55, 0.1), dark)
+	part(m, "PowerCore", Vector3.new(0.5, 0.5, 0.06), CFrame.new(0.72, 1.4, 0.2) * CFrame.Angles(0, math.rad(90), 0), neon, Enum.Material.Neon)
+	part(m, "Head", Vector3.new(1.2, 1.0, 1.1), CFrame.new(0, 2.35, -0.95), chrome, Enum.Material.Metal)
+	part(m, "Visor", Vector3.new(1.0, 0.3, 0.1), CFrame.new(0, 2.45, -1.52), neon, Enum.Material.Neon)
+	part(m, "Jaw", Vector3.new(0.7, 0.35, 0.5), CFrame.new(0, 1.95, -1.5), dark)
+	for _, side in { -1, 1 } do
+		part(m, "Ear", Vector3.new(0.2, 0.6, 0.4), CFrame.new(side * 0.45, 3.0, -0.9) * CFrame.Angles(0, 0, math.rad(side * -15)), dark)
+	end
+	part(m, "Antenna", Vector3.new(0.08, 0.8, 0.08), CFrame.new(0.3, 3.2, -0.7), dark)
+	ball(m, "AntennaTip", 0.25, Vector3.new(0.3, 3.65, -0.7), Color3.fromRGB(255, 60, 60), Enum.Material.Neon)
+	part(m, "Tail", Vector3.new(0.15, 0.15, 0.9), CFrame.new(0, 1.9, 1.35) * CFrame.Angles(math.rad(-40), 0, 0), chrome, Enum.Material.Metal)
+	ball(m, "TailLight", 0.25, Vector3.new(0, 2.25, 1.7), neon, Enum.Material.Neon)
+end
+
+builders.phoenix = function(m: Model)
+	local red, orange, yellow = Color3.fromRGB(230, 50, 30), Color3.fromRGB(255, 130, 30), Color3.fromRGB(255, 220, 80)
+	ball(m, "Body", 1.6, Vector3.new(0, 1.5, 0), red)
+	ball(m, "Chest", 1.1, Vector3.new(0, 1.5, -0.45), orange)
+	ball(m, "Head", 1.0, Vector3.new(0, 2.4, -0.55), red)
+	part(m, "Beak", Vector3.new(0.25, 0.25, 0.45), CFrame.new(0, 2.3, -1.1) * CFrame.Angles(math.rad(20), 0, 0), yellow)
+	eyes(m, 2.5, -0.98, 0.22, 0.18)
+	-- Flammenkamm
+	for i = 0, 2 do
+		part(m, "Crest", Vector3.new(0.15, 0.6 - i * 0.12, 0.25), CFrame.new(0, 3.0 - i * 0.05, -0.55 + i * 0.25) * CFrame.Angles(math.rad(-20 - i * 15), 0, 0), i == 0 and yellow or orange, Enum.Material.Neon)
+	end
+	-- gestufte Feuerfluegel
+	for _, side in { -1, 1 } do
+		for i = 0, 2 do
+			local colors = { red, orange, yellow }
+			part(m, "Wing", Vector3.new(1.1 - i * 0.15, 0.12, 0.8 - i * 0.12), CFrame.new(side * (0.9 + i * 0.75), 1.8 + i * 0.4, 0.1 + i * 0.1) * CFrame.Angles(0, 0, math.rad(side * (20 + i * 12))), colors[i + 1], i == 0 and Enum.Material.SmoothPlastic or Enum.Material.Neon)
+		end
+	end
+	-- lange Schwanzfedern
+	for i, x in { -0.3, 0, 0.3 } do
+		part(m, "TailFeather", Vector3.new(0.18, 0.12, 1.6), CFrame.new(x, 1.1, 1.3) * CFrame.Angles(math.rad(25), math.rad(x * 40), 0), i == 2 and yellow or orange, Enum.Material.Neon)
+	end
+end
+
+builders.lion = function(m: Model)
+	local gold, mane, crown, cape = Color3.fromRGB(240, 185, 70), Color3.fromRGB(255, 140, 30), Color3.fromRGB(255, 215, 60), Color3.fromRGB(170, 20, 40)
+	legs(m, gold, 0.5, 0.9, 0.55, 0.8)
+	part(m, "Body", Vector3.new(1.5, 1.2, 2.3), CFrame.new(0, 1.5, 0.15), gold)
+	-- Umhang mit Goldsaum
+	part(m, "Cape", Vector3.new(1.7, 0.15, 2.0), CFrame.new(0, 2.15, 0.35) * CFrame.Angles(math.rad(-8), 0, 0), cape, Enum.Material.Fabric)
+	part(m, "CapeTrim", Vector3.new(1.75, 0.18, 0.2), CFrame.new(0, 2.05, 1.35), crown, Enum.Material.Metal)
+	-- Sonnenmaehne: Ring aus leuchtenden Strahlen
+	ball(m, "ManeCore", 1.9, Vector3.new(0, 2.6, -0.85), mane)
+	for i = 0, 11 do
+		local a = i * math.pi / 6
+		local pos = Vector3.new(math.cos(a) * 1.05, 2.6 + math.sin(a) * 1.05, -0.8)
+		part(m, "SunRay", Vector3.new(0.3, 0.7, 0.2), CFrame.new(pos) * CFrame.Angles(0, 0, a - math.pi / 2), i % 2 == 0 and Color3.fromRGB(255, 220, 80) or mane, Enum.Material.Neon)
+	end
+	ball(m, "Face", 1.25, Vector3.new(0, 2.55, -1.3), gold)
+	part(m, "Muzzle", Vector3.new(0.7, 0.45, 0.35), CFrame.new(0, 2.3, -1.88), Color3.fromRGB(255, 235, 190))
+	ball(m, "Nose", 0.25, Vector3.new(0, 2.5, -2.02), Color3.fromRGB(120, 60, 40))
+	eyes(m, 2.75, -1.85, 0.27, 0.22)
+	-- Krone
+	cyl(m, "Crown", 0.4, 1.0, Vector3.new(0, 3.55, -1.15), crown, Enum.Material.Metal)
+	for i = 0, 4 do
+		local a = i * math.pi * 2 / 5
+		part(m, "CrownSpike", Vector3.new(0.22, 0.4, 0.22), CFrame.new(math.sin(a) * 0.4, 3.9, -1.15 + math.cos(a) * 0.4) * CFrame.Angles(0, a, math.rad(45)), crown, Enum.Material.Metal)
+	end
+	ball(m, "CrownGem", 0.28, Vector3.new(0, 3.55, -1.66), Color3.fromRGB(60, 150, 255), Enum.Material.Neon)
+	part(m, "Tail", Vector3.new(0.2, 0.2, 1.2), CFrame.new(0, 1.8, 1.7) * CFrame.Angles(math.rad(-30), 0, 0), gold)
+	ball(m, "TailTuft", 0.45, Vector3.new(0, 2.15, 2.25), mane, Enum.Material.Neon)
+end
+
+-------------------------------------------------------------------------------
+-- Effekte je Seltenheit
+-------------------------------------------------------------------------------
+local function emitter(parent: Instance, color: Color3, rate: number, size: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "RarityParticles"
+	e.Rate = rate
+	e.Lifetime = NumberRange.new(0.8, 1.4)
+	e.Speed = NumberRange.new(0.5, 1.5)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 0.8
+	e.Parent = parent
+	return e
+end
+
+local function addEffects(m: Model, root: BasePart, rarity: string, color: Color3, height: number)
+	if rarity == "Rare" then
+		emitter(root, color, 2, 0.25)
+	elseif rarity == "Epic" or rarity == "Legendary" then
+		local legendary = rarity == "Legendary"
+		-- Aura-Ring am Boden (dreht sich beim Folgen)
+		local ring = part(m, "AuraRing", Vector3.new(0.08, 3.6, 3.6), CFrame.new(0, 0.06, 0) * CFrame.Angles(0, 0, math.rad(90)), color, Enum.Material.Neon, Enum.PartType.Cylinder)
+		ring.Transparency = 0.55
+		ring:SetAttribute("FX", "spin")
+		if legendary then
+			local outer = part(m, "AuraRing2", Vector3.new(0.06, 4.6, 4.6), CFrame.new(0, 0.04, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(255, 245, 200), Enum.Material.Neon, Enum.PartType.Cylinder)
+			outer.Transparency = 0.75
+			outer:SetAttribute("FX", "spin")
+			-- Heiligenschein ueber dem Kopf
+			local halo = part(m, "Halo", Vector3.new(0.1, 1.3, 1.3), CFrame.new(0, height + 0.5, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(255, 230, 120), Enum.Material.Neon, Enum.PartType.Cylinder)
+			halo.Transparency = 0.25
+			halo:SetAttribute("FX", "bob")
+			local holeCover = part(m, "HaloInner", Vector3.new(0.12, 0.9, 0.9), halo.CFrame, Color3.fromRGB(255, 255, 255), Enum.Material.Neon, Enum.PartType.Cylinder)
+			holeCover.Transparency = 0.8
+			holeCover:SetAttribute("FX", "bob")
+		end
+		emitter(root, color, legendary and 9 or 5, legendary and 0.45 or 0.32)
+		local light = Instance.new("PointLight")
+		light.Name = "RarityLight"
+		light.Color = color
+		light.Range = legendary and 12 or 8
+		light.Brightness = legendary and 2 or 1
+		light.Shadows = false
+		light.Parent = root
+	end
+end
+
+-- PetConfig wird erst beim Bauen gelesen (vermeidet Lade-Reihenfolgeprobleme)
+local PetConfig
+local function config()
+	if not PetConfig then
+		PetConfig = require(script.Parent:WaitForChild("KebabPetConfig"))
+	end
+	return PetConfig
+end
+
+function PetModels.build(petId: string, options: { [string]: any }?): Model?
 	local builder = builders[petId]
 	if not builder then
 		return nil
@@ -1062,8 +1451,129 @@ function PetModels.build(petId: string): Model?
 			height = math.max(height, p.Position.Y + p.Size.Y / 2)
 		end
 	end
+	local pet = config().PetsById[petId]
+	local rarity = pet and pet.rarity or "Common"
+	if not (options and options.effects == false) then
+		addEffects(model, root, rarity, config().Rarities[rarity].color, height)
+	end
 	model:SetAttribute("Height", height)
 	model:SetAttribute("PetId", petId)
+	model:SetAttribute("Rarity", rarity)
+	return model
+end
+
+-------------------------------------------------------------------------------
+-- Eier: Ellipsoid (SpecialMesh "Sphere") mit eigener Dekoration je Ei
+-------------------------------------------------------------------------------
+local function shell(m: Model, a: number, b: number, color: Color3, material: Enum.Material?): Part
+	local p = part(m, "Shell", Vector3.new(a * 2, b * 2, a * 2), CFrame.new(0, b, 0), color, material)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+-- Punkt auf der Ei-Oberflaeche (Hoehe y ueber Boden, Winkel a)
+local function surface(a: number, b: number, y: number, angle: number, inset: number?): (Vector3, Vector3)
+	local rel = math.clamp((y - b) / b, -0.98, 0.98)
+	local r = a * math.sqrt(1 - rel * rel) - (inset or 0)
+	local dir = Vector3.new(math.sin(angle), 0, -math.cos(angle))
+	return Vector3.new(0, y, 0) + dir * r, dir
+end
+
+local eggBuilders = {}
+
+eggBuilders.basic = function(m: Model, a: number, b: number)
+	shell(m, a, b, Color3.fromRGB(250, 248, 238))
+	local spot = Color3.fromRGB(110, 200, 90)
+	for _, s in { { 0.5, 0, 0.5 }, { 0.9, 1.2, 0.38 }, { 1.35, 2.4, 0.42 }, { 0.7, 3.4, 0.32 }, { 1.2, 4.6, 0.36 }, { 0.45, 5.4, 0.3 } } do
+		local pos = surface(a, b, b * s[1], s[2], s[3] * a * 0.25)
+		ball(m, "Spot", s[3] * a * 0.9, pos, spot)
+	end
+	-- Grasnest am Boden
+	for i = 0, 15 do
+		local ang = i * math.pi / 8
+		part(m, "Grass", Vector3.new(0.15 * a, 0.5 * a, 0.15 * a), CFrame.new(math.sin(ang) * a * 0.85, 0.2 * a, math.cos(ang) * a * 0.85) * CFrame.Angles(math.rad(math.sin(ang * 3) * 20), ang, math.rad(15)), Color3.fromRGB(90, 170, 70), Enum.Material.Grass)
+	end
+end
+
+eggBuilders.premium = function(m: Model, a: number, b: number)
+	shell(m, a, b, Color3.fromRGB(60, 120, 230), Enum.Material.SmoothPlastic)
+	local gold = Color3.fromRGB(255, 200, 60)
+	for _, y in { 0.75, 1.25 } do
+		local h = b * y
+		local rel = (h - b) / b
+		local r = a * math.sqrt(1 - rel * rel)
+		cyl(m, "Band", 0.12 * b, r * 2 + 0.06, Vector3.new(0, h, 0), gold, Enum.Material.Metal)
+	end
+	-- goldener Stern vorne
+	local pos = surface(a, b, b * 1.0, 0, -0.05)
+	for _, rot in { 0, 45 } do
+		part(m, "Star", Vector3.new(a * 0.45, a * 0.45, 0.08), CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(rot)), gold, Enum.Material.Neon)
+	end
+	ball(m, "TopGem", a * 0.25, Vector3.new(0, b * 2 - a * 0.05, 0), gold, Enum.Material.Metal)
+end
+
+eggBuilders.elite = function(m: Model, a: number, b: number)
+	local s = shell(m, a, b, Color3.fromRGB(150, 80, 230), Enum.Material.Glass)
+	s.Transparency = 0.25
+	ball(m, "Core", a * 0.9, Vector3.new(0, b, 0), Color3.fromRGB(200, 150, 255), Enum.Material.Neon)
+	-- Kristallsplitter am Fuss und oben
+	local crystal = Color3.fromRGB(120, 240, 255)
+	for i = 0, 6 do
+		local ang = i * math.pi * 2 / 7
+		local base = Vector3.new(math.sin(ang) * a * 0.85, a * 0.25, math.cos(ang) * a * 0.85)
+		part(m, "Crystal", Vector3.new(a * 0.22, a * (0.6 + (i % 3) * 0.2), a * 0.22), CFrame.lookAt(base, base + Vector3.new(math.sin(ang), 1.6, math.cos(ang))) * CFrame.Angles(math.rad(-90), 0, 0), crystal, Enum.Material.Neon)
+	end
+	part(m, "TopCrystal", Vector3.new(a * 0.3, a * 0.7, a * 0.3), CFrame.new(0, b * 2 + a * 0.15, 0) * CFrame.Angles(0, math.rad(45), 0), crystal, Enum.Material.Neon)
+end
+
+eggBuilders.legendary = function(m: Model, a: number, b: number)
+	shell(m, a, b, Color3.fromRGB(30, 26, 40), Enum.Material.SmoothPlastic)
+	local gold = Color3.fromRGB(255, 200, 50)
+	-- leuchtende Goldrisse (Zickzack) rundherum
+	for k = 0, 3 do
+		local ang0 = k * math.pi / 2
+		for i = 0, 4 do
+			local y = b * (0.45 + i * 0.28)
+			local ang = ang0 + (i % 2 == 0 and 0.12 or -0.12)
+			local pos = surface(a, b, y, ang, -0.02)
+			part(m, "GoldCrack", Vector3.new(0.12 * a, b * 0.32, 0.06), CFrame.lookAt(pos, pos + Vector3.new(math.sin(ang), 0, -math.cos(ang))) * CFrame.Angles(0, 0, math.rad(i % 2 == 0 and 25 or -25)), gold, Enum.Material.Neon)
+		end
+	end
+	-- Krone oben
+	local top = b * 2
+	cyl(m, "Crown", a * 0.3, a * 0.8, Vector3.new(0, top - a * 0.05, 0), gold, Enum.Material.Metal)
+	for i = 0, 4 do
+		local ang = i * math.pi * 2 / 5
+		part(m, "CrownSpike", Vector3.new(a * 0.14, a * 0.3, a * 0.14), CFrame.new(math.sin(ang) * a * 0.3, top + a * 0.2, math.cos(ang) * a * 0.3) * CFrame.Angles(0, ang, math.rad(45)), gold, Enum.Material.Metal)
+	end
+	-- schwebender Sternenring
+	local ring = Instance.new("Model")
+	ring.Name = "OrbitRing"
+	ring.Parent = m
+	for i = 0, 17 do
+		local ang = i * math.pi / 9
+		ball(ring :: any, "Orbit", a * 0.16, Vector3.new(math.sin(ang) * a * 1.45, b * 1.1, math.cos(ang) * a * 1.45), i % 3 == 0 and Color3.fromRGB(255, 255, 230) or gold, Enum.Material.Neon)
+	end
+end
+
+-- scale 1 = ca. 4 x 5 Studs
+function PetModels.buildEgg(eggId: string, scale: number?): Model?
+	local builder = eggBuilders[eggId]
+	if not builder then
+		return nil
+	end
+	scale = scale or 1
+	local a, b = 2 * scale, 2.5 * scale
+	local model = Instance.new("Model")
+	model.Name = "Egg_" .. eggId
+	local root = part(model, "Root", Vector3.new(1, 1, 1), CFrame.new(0, 0, 0), WHITE)
+	root.Transparency = 1
+	builder(model, a, b)
+	model.PrimaryPart = root
+	model:SetAttribute("EggId", eggId)
+	model:SetAttribute("Height", b * 2)
 	return model
 end
 
@@ -1076,8 +1586,16 @@ function PetModels.ids(): { string }
 	return list
 end
 
+function PetModels.eggIds(): { string }
+	local list = {}
+	for id in eggBuilders do
+		table.insert(list, id)
+	end
+	return list
+end
+
 return PetModels
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">KebabQuestConfig</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">KebabQuestConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabQuestConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabQuestConfig
 
@@ -1097,7 +1615,8 @@ return PetModels
 	  stage    Unternehmensstufe >= target
 	  category Anzahl gekaufter Items der Kategorie "key" >= target
 	  staff    Anzahl Mitarbeiter >= target
-	  pets     Anzahl eigener Pets >= target
+	  pets     Anzahl verschiedener entdeckter Pet-Arten >= target
+	  hatched  Anzahl geoeffneter Eier >= target
 ]]
 
 local QuestConfig = {}
@@ -1111,7 +1630,7 @@ QuestConfig.Milestones = {
 	{ id = "m_staff1", name = "Chef sein", desc = "Stelle deinen ersten Mitarbeiter ein.", kind = "staff", target = 1, money = 300, xp = 50 },
 	{ id = "m_serve50", name = "Mit Herz bedient", desc = "Bediene 50 Kunden selbst an der Theke.", kind = "stat", key = "ManualServes", target = 50, money = 500, xp = 60 },
 	{ id = "m_shop", name = "Ein richtiger Laden", desc = "Erweitere deinen Stand zum Dönerladen.", kind = "owned", key = "shop", target = 1, money = 800, xp = 80 },
-	{ id = "m_pet", name = "Bester Freund", desc = "Kaufe dein erstes Pet am Brunnen.", kind = "pets", target = 1, money = 600, xp = 60 },
+	{ id = "m_pet", name = "Bester Freund", desc = "Öffne dein erstes Ei am Brunnen.", kind = "hatched", target = 1, money = 600, xp = 60 },
 	{ id = "m_quiz5", name = "Döner-Experte", desc = "Beantworte 5 Quizfragen richtig.", kind = "stat", key = "QuizCorrect", target = 5, money = 1000, xp = 100 },
 	{ id = "m_sell500", name = "Beliebt in der Stadt", desc = "Verkaufe insgesamt 500 Döner.", kind = "stat", key = "Sales", target = 500, money = 3000, xp = 120 },
 	{ id = "m_stage3", name = "Profi in der Küche", desc = "Erreiche Unternehmensstufe 3.", kind = "stage", target = 3, money = 5000, xp = 150 },
@@ -1123,7 +1642,7 @@ QuestConfig.Milestones = {
 	{ id = "m_quiz20", name = "Wandelndes Lexikon", desc = "Beantworte 20 Quizfragen richtig.", kind = "stat", key = "QuizCorrect", target = 20, money = 150000, xp = 400 },
 	{ id = "m_stage7", name = "Logistik-Profi", desc = "Erreiche Unternehmensstufe 7.", kind = "stage", target = 7, money = 500000, xp = 500 },
 	{ id = "m_earn10m", name = "Millionär", desc = "Verdiene insgesamt $10.000.000.", kind = "stat", key = "TotalEarned", target = 10000000, money = 1000000, xp = 600 },
-	{ id = "m_pets5", name = "Pet-Sammler", desc = "Besitze 5 verschiedene Pets.", kind = "pets", target = 5, money = 750000, xp = 600 },
+	{ id = "m_pets5", name = "Pet-Sammler", desc = "Entdecke 5 verschiedene Pets.", kind = "pets", target = 5, money = 750000, xp = 600 },
 	{ id = "m_stage9", name = "Dönerkaiser", desc = "Erreiche Unternehmensstufe 9 – das Dönerimperium.", kind = "stage", target = 9, money = 5000000, xp = 1500 },
 }
 
@@ -1182,7 +1701,7 @@ function QuestConfig.roundFor(quest, stage: number, income: number, saleValue: n
 end
 
 return QuestConfig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">KebabVehicleModels</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">KebabVehicleModels</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabVehicleModels  (ModuleScript)
 	Ort: ReplicatedStorage > KebabVehicleModels
 
@@ -1330,7 +1849,7 @@ function VehicleModels.place(model: Model, cf: CFrame)
 end
 
 return VehicleModels
-]]></ProtectedString></Properties></Item></Item><Item class="ServerScriptService" referent="RBX28"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">KebabCustomers</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item></Item><Item class="ServerScriptService" referent="RBX29"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">KebabCustomers</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabCustomers  (ModuleScript)
 	Ort: ServerScriptService > KebabCustomers
 
@@ -2282,15 +2801,16 @@ function Data.defaultData()
 		Upgrades = {},
 		Receipts = {},
 		Stats = { Sales = 0, PlayTime = 0, Joins = 0, ManualServes = 0, Produced = 0, QuizCorrect = 0, QuizAnswered = 0 },
-		Settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, UIScale = 1 },
+		Settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, ReduceFX = false, Sounds = true, RareAnnounce = true, UIScale = 1 },
 		XP = 0,
 		StaffCounter = -1, -- -1 = automatisch (so viele Mitarbeiter an die Theke wie moeglich)
 		-- Quests: Claimed = abgeholte Meilensteine, Rounds = laufende wiederholbare Aufgaben
 		Quests = { Claimed = {}, Rounds = {} },
 		-- Quiz: Rewarded = Fragen, fuer die es schon eine Belohnung gab; NextAt = Cooldown (os.time)
 		Quiz = { Rewarded = {}, NextAt = 0 },
-		-- Pets: Owned = gekaufte Pets, Equipped = ausgeruestete Pet-IDs (Liste)
-		Pets = { Owned = {}, Equipped = {} },
+		-- Pets: Inventory = Exemplare { [uid] = { Id, Egg, Rarity, Multiplier, At } },
+		-- Equipped = Liste ausgeruesteter uids (siehe KebabPets)
+		Pets = { Inventory = {}, Equipped = {}, NextId = 0, SlotUpgrades = 0, Hatched = 0, Opened = {}, Unlocked = {}, Discovered = {} },
 	}
 end
 
@@ -2343,7 +2863,7 @@ function Data.sanitize(raw: any)
 		end
 	end
 	if type(raw.Settings) == "table" then
-		for _, key in { "Popups", "Arrow", "DayNight", "ShowPets" } do
+		for _, key in { "Popups", "Arrow", "DayNight", "ShowPets", "ReduceFX", "Sounds", "RareAnnounce" } do
 			if type(raw.Settings[key]) == "boolean" then
 				data.Settings[key] = raw.Settings[key]
 			end
@@ -2396,18 +2916,85 @@ function Data.sanitize(raw: any)
 		end
 	end
 	if type(raw.Pets) == "table" then
-		if type(raw.Pets.Owned) == "table" then
-			for id, value in raw.Pets.Owned do
-				if value == true and PetConfig.PetsById[id] then
-					data.Pets.Owned[id] = true
+		local pets = data.Pets
+		local src = raw.Pets
+		if isFiniteNumber(src.NextId) then
+			pets.NextId = math.max(0, math.floor(src.NextId))
+		end
+		if isFiniteNumber(src.Hatched) then
+			pets.Hatched = math.max(0, math.floor(src.Hatched))
+		end
+		if isFiniteNumber(src.SlotUpgrades) then
+			pets.SlotUpgrades = math.clamp(math.floor(src.SlotUpgrades), 0, #PetConfig.SlotUpgrades)
+		end
+		local count = 0
+		if type(src.Inventory) == "table" then
+			for uid, entry in src.Inventory do
+				if type(uid) == "string" and #uid <= 20 and type(entry) == "table" and PetConfig.PetsById[entry.Id] and count < PetConfig.MaxInventory then
+					local pet = PetConfig.PetsById[entry.Id]
+					pets.Inventory[uid] = {
+						Id = pet.id,
+						Egg = pet.egg,
+						Rarity = pet.rarity,
+						Multiplier = pet.multiplier,
+						At = isFiniteNumber(entry.At) and math.floor(entry.At) or 0,
+					}
+					count += 1
+					-- NextId muss groesser als jede vorhandene Nummer sein
+					local n = tonumber(string.match(uid, "^p(%d+)$"))
+					if n and n > pets.NextId then
+						pets.NextId = n
+					end
 				end
 			end
 		end
-		if type(raw.Pets.Equipped) == "table" then
-			for _, id in raw.Pets.Equipped do
-				-- nur eigene, existierende Pets, keine Doppelten, max. Anzahl
-				if data.Pets.Owned[id] and not table.find(data.Pets.Equipped, id) and #data.Pets.Equipped < PetConfig.MaxEquipped then
-					table.insert(data.Pets.Equipped, id)
+		-- Alter Spielstand (Version mit Direktkauf): gekaufte Pets werden zu Exemplaren
+		local legacyEquipped = {}
+		if type(src.Owned) == "table" then
+			for id, value in src.Owned do
+				local pet = PetConfig.PetsById[id]
+				if value == true and pet and count < PetConfig.MaxInventory then
+					pets.NextId += 1
+					local uid = "p" .. pets.NextId
+					pets.Inventory[uid] = { Id = pet.id, Egg = pet.egg, Rarity = pet.rarity, Multiplier = pet.multiplier, At = 0 }
+					legacyEquipped[id] = uid
+					count += 1
+				end
+			end
+		end
+		for _, key in { "Opened" } do
+			if type(src[key]) == "table" then
+				for eggId, n in src[key] do
+					if PetConfig.EggsById[eggId] and isFiniteNumber(n) then
+						pets[key][eggId] = math.max(0, math.floor(n))
+					end
+				end
+			end
+		end
+		if type(src.Unlocked) == "table" then
+			for eggId, value in src.Unlocked do
+				if value == true and PetConfig.EggsById[eggId] then
+					pets.Unlocked[eggId] = true
+				end
+			end
+		end
+		if type(src.Discovered) == "table" then
+			for petId, value in src.Discovered do
+				if value == true and PetConfig.PetsById[petId] then
+					pets.Discovered[petId] = true
+				end
+			end
+		end
+		for _, entry in pets.Inventory do
+			pets.Discovered[entry.Id] = true
+		end
+		if type(src.Equipped) == "table" then
+			local slots = PetConfig.slotsFor(pets.SlotUpgrades)
+			for _, value in src.Equipped do
+				-- neue Form: uid; alte Form: Pet-ID
+				local uid = (type(value) == "string" and pets.Inventory[value]) and value or legacyEquipped[value]
+				if uid and not table.find(pets.Equipped, uid) and #pets.Equipped < slots then
+					table.insert(pets.Equipped, uid)
 				end
 			end
 		end
@@ -2711,7 +3298,6 @@ return Data
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
-local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 
 local Economy = {}
 
@@ -2799,24 +3385,26 @@ function Economy.recompute(player: Player)
 	return stats
 end
 
--- Alle Boni eines Spielers (Pets + Level), serverseitig aus dem Spielstand
+-- Alle Boni eines Spielers (Pets + Level), serverseitig aus dem Spielstand.
+-- Einnahmen = Basis x (1 + Level-Bonus) x Pet-Multiplikator
 function Economy.bonusFor(player: Player)
 	local data = deps.Data.get(player)
 	if not data then
-		return { mods = {}, petIncomePct = 0, levelPct = 0, xpPct = 0, questPct = 0 }
+		return { mods = {}, petMultiplier = 1, levelPct = 0, xpPct = 0, questPct = 0 }
 	end
-	local pet = PetConfig.bonusFor(data.Pets.Equipped, Config.MaxPetBonusPct)
+	local petMultiplier = deps.Pets.multiplierFor(player)
 	local level = Config.levelFromXP(data.XP)
 	local levelPct = Config.levelBonusPct(level)
 	return {
 		mods = {
-			incomePct = pet.incomePct + levelPct,
+			incomePct = levelPct,
+			petMultiplier = petMultiplier,
 			counterStaff = data.StaffCounter >= 0 and data.StaffCounter or nil,
 		},
-		petIncomePct = pet.incomePct,
+		petMultiplier = petMultiplier,
 		levelPct = levelPct,
-		xpPct = pet.xpPct,
-		questPct = pet.questPct,
+		xpPct = 0,
+		questPct = 0,
 	}
 end
 
@@ -2941,7 +3529,7 @@ function Economy.snapshot(player: Player)
 		xp = data.XP,
 		staffCounter = data.StaffCounter,
 		bonus = {
-			petIncomePct = state.bonus and state.bonus.petIncomePct or 0,
+			petMultiplier = state.bonus and state.bonus.petMultiplier or 1,
 			levelPct = state.bonus and state.bonus.levelPct or 0,
 			xpPct = state.bonus and state.bonus.xpPct or 0,
 			questPct = state.bonus and state.bonus.questPct or 0,
@@ -2965,6 +3553,7 @@ function Economy.snapshot(player: Player)
 			servingStaff = stats.servingStaff,
 			extraStaff = stats.extraStaff,
 			estimatedIncome = stats.estimatedIncome,
+			petMultiplier = stats.petMultiplier,
 		},
 	}
 end
@@ -3042,6 +3631,7 @@ function Economy.purchaseItem(player: Player, itemId: any, source: string?): (bo
 		local stage = Config.Stages[stats.stage]
 		Economy.notify(player, "🎉 Neue Stufe " .. stats.stage .. ": " .. stage.name .. "!", "stage")
 		deps.Remotes.Effect:FireAllClients({ kind = "stage", plotIndex = deps.Plots.getIndex(player), stage = stats.stage })
+		deps.Pets.onProgress(player)
 	end
 	deps.Quests.refresh(player)
 	Economy.pushState(player)
@@ -3592,6 +4182,7 @@ local function onPlayerRemoving(player: Player)
 	Economy.cleanup(player)
 	Quests.cleanup(player)
 	Quiz.cleanup(player)
+	Pets.cleanup(player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -3653,7 +4244,7 @@ handlers.SaveSettings = function(player: Player, payload)
 	if not data or type(payload) ~= "table" then
 		return { ok = false }
 	end
-	for _, key in { "Popups", "Arrow", "DayNight", "ShowPets" } do
+	for _, key in { "Popups", "Arrow", "DayNight", "ShowPets", "ReduceFX", "Sounds", "RareAnnounce" } do
 		if type(payload[key]) == "boolean" then
 			data.Settings[key] = payload[key]
 		end
@@ -3681,18 +4272,33 @@ handlers.QuizAnswer = function(player: Player, payload)
 	return Quiz.answer(player, payload and payload.choice)
 end
 
-handlers.PetBuy = function(player: Player, payload)
-	local ok, message = Pets.buy(player, payload and payload.id)
-	return { ok = ok, message = message }
+-- Egg-System: Ziehung, Abbuchung und Pruefung komplett in KebabPets
+handlers.EggHatch = function(player: Player, payload)
+	return Pets.hatch(player, payload and payload.egg, payload and payload.requestId)
 end
 
 handlers.PetEquip = function(player: Player, payload)
-	local ok, message = Pets.equip(player, payload and payload.id)
+	local ok, message = Pets.equip(player, payload and payload.uid)
 	return { ok = ok, message = message }
 end
 
 handlers.PetUnequip = function(player: Player, payload)
-	local ok, message = Pets.unequip(player, payload and payload.id)
+	local ok, message = Pets.unequip(player, payload and payload.uid)
+	return { ok = ok, message = message }
+end
+
+handlers.PetRelease = function(player: Player, payload)
+	local ok, message = Pets.release(player, payload and payload.uid)
+	return { ok = ok, message = message }
+end
+
+handlers.PetEquipBest = function(player: Player)
+	local ok, message = Pets.equipBest(player)
+	return { ok = ok, message = message }
+end
+
+handlers.PetBuySlot = function(player: Player)
+	local ok, message = Pets.buySlot(player)
 	return { ok = ok, message = message }
 end
 
@@ -4242,17 +4848,33 @@ return Parts
 	KebabPets  (ModuleScript)
 	Ort: ServerScriptService > KebabPets
 
-	Pet-System (serverseitig):
-	  * Kaufen: Stufe, Preis und Besitz werden auf dem Server geprueft.
-	  * Ausruesten/Ablegen: nur eigene Pets, max. PetConfig.MaxEquipped.
-	  * Boni: werden aus data.Pets.Equipped berechnet (KebabEconomy.bonusFor),
-	    nie vom Client uebernommen.
-	  * Darstellung: Der Server setzt am Spieler das Attribut "EquippedPets"
-	    (z. B. "dog,cat"). Jeder Client baut daraus die Pet-Modelle und laesst sie
-	    fluessig folgen (KebabPetFollow) – fuer alle Spieler sichtbar, ohne
-	    Netzwerklast durch staendige Positionsupdates.
+	Egg-/Pet-System – ALLES serverseitig:
+	  * Ei kaufen & oeffnen (hatch): Ei gueltig? freigeschaltet (Stufe)? Platz im
+	    Inventar? genug Geld? -> Preis abbuchen -> gewichtete Zufallsziehung mit
+	    den Gewichten aus KebabPetConfig (Summe 10000 = 100 %) -> neues
+	    Pet-Exemplar mit eigener ID ins Inventar -> Ergebnis an den Client.
+	    Der Client spielt danach nur noch die Animation fuer DIESES Ergebnis ab.
+	  * Schutz: pro Spieler immer nur eine Ziehung gleichzeitig, Anfrage-ID
+	    (requestId) wird gemerkt -> ein wiederholt gesendeter Kauf wird nicht
+	    doppelt abgebucht/ausgezahlt, sondern liefert dasselbe Ergebnis.
+	  * Ausruesten / Ablegen / Freilassen per Exemplar-ID (uid), nur eigene.
+	  * Pet-Plaetze (3, kaufbar bis 5).
+	  * Multiplikator: additiv, gedeckelt (PetConfig.totalMultiplier); wird in
+	    KebabEconomy.bonusFor auf alle Geschaeftseinnahmen angewendet.
+	  * Darstellung: Attribut "EquippedPets" (z.B. "dog,fox") am Spieler; jeder
+	    Client baut die Modelle selbst und laesst sie folgen (KebabPetFollow).
+
+	Spielstand (data.Pets):
+	  Inventory = { [uid] = { Id, Egg, Rarity, Multiplier, At } }
+	    (Rarity/Multiplier werden mitgespeichert; massgeblich fuer die Boni ist
+	     die aktuelle Konfiguration, damit Balancing-Aenderungen alle Pets
+	     gleich betreffen)
+	  Equipped = { uid, ... }, NextId, SlotUpgrades, Hatched,
+	  Opened = { [eggId] = Anzahl }, Unlocked = { [eggId] = true },
+	  Discovered = { [petId] = true }
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
@@ -4260,22 +4882,95 @@ local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 
 local Pets = {}
 
-local deps -- { Data, Economy, Quests }
+local deps -- { Data, Economy, Quests, Remotes }
+local rng = Random.new()
+local busy: { [Player]: boolean } = {}
+local recentRequests: { [Player]: { [string]: any } } = {} -- requestId -> Ergebnis
+local REQUEST_MEMORY = 20
 
 function Pets.init(dependencies)
 	deps = dependencies
 end
 
-function Pets.snapshot(player: Player)
+-------------------------------------------------------------------------------
+-- Ziehung
+-------------------------------------------------------------------------------
+-- Gewichtete Ziehung: Zahl 1..10000, Gewichte der 5 Pets aufaddieren.
+-- randomSource nur fuer Tests (gleiche Schnittstelle wie Random).
+function Pets.roll(eggId: string, randomSource: any?): string?
+	local egg = PetConfig.EggsById[eggId]
+	if not egg then
+		return nil
+	end
+	local source = randomSource or rng
+	local ticket = source:NextInteger(1, PetConfig.TotalWeight)
+	local acc = 0
+	for _, petId in egg.pets do
+		acc += PetConfig.Rarities[PetConfig.PetsById[petId].rarity].weight
+		if ticket <= acc then
+			return petId
+		end
+	end
+	return egg.pets[#egg.pets] -- nicht erreichbar (Summe = TotalWeight)
+end
+
+-- Nur fuer automatische Tests (serverseitig, fuer Clients nicht erreichbar):
+-- erlaubt eine vorhersagbare Zufallsquelle, nil stellt den echten Zufall wieder her.
+function Pets.setRandomForTests(source: any?)
+	rng = source or Random.new()
+end
+
+-------------------------------------------------------------------------------
+-- Hilfsfunktionen
+-------------------------------------------------------------------------------
+local function countInventory(data): number
+	local n = 0
+	for _ in data.Pets.Inventory do
+		n += 1
+	end
+	return n
+end
+
+local function equippedIds(data): { string }
+	local ids = {}
+	for _, uid in data.Pets.Equipped do
+		local entry = data.Pets.Inventory[uid]
+		if entry then
+			table.insert(ids, entry.Id)
+		end
+	end
+	return ids
+end
+
+function Pets.slots(data): number
+	return PetConfig.slotsFor(data.Pets.SlotUpgrades)
+end
+
+-- Pet-Multiplikator eines Spielers (fuer KebabEconomy)
+function Pets.multiplierFor(player: Player): number
 	local data = deps.Data.get(player)
 	if not data then
-		return { owned = {}, equipped = {}, max = PetConfig.MaxEquipped }
+		return 1
 	end
-	local owned = {}
-	for id in data.Pets.Owned do
-		table.insert(owned, id)
+	return PetConfig.totalMultiplier(equippedIds(data))
+end
+
+local function stageOf(player: Player): number
+	local stats = deps.Economy.getStats(player)
+	return stats and stats.stage or 0
+end
+
+-- Eier, deren Stufe erreicht ist, dauerhaft als freigeschaltet merken
+local function updateUnlocks(player: Player, data, announce: boolean)
+	local stage = stageOf(player)
+	for _, egg in PetConfig.Eggs do
+		if stage >= egg.requiresStage and not data.Pets.Unlocked[egg.id] then
+			data.Pets.Unlocked[egg.id] = true
+			if announce then
+				deps.Economy.notify(player, "🥚 Neues Ei freigeschaltet: " .. egg.name .. " – am Brunnen in der Stadtmitte!", "success")
+			end
+		end
 	end
-	return { owned = owned, equipped = table.clone(data.Pets.Equipped), max = PetConfig.MaxEquipped }
 end
 
 -- Attribut fuer die Darstellung setzen und Boni neu berechnen
@@ -4284,92 +4979,282 @@ function Pets.apply(player: Player)
 	if not data then
 		return
 	end
-	player:SetAttribute("EquippedPets", table.concat(data.Pets.Equipped, ","))
+	player:SetAttribute("EquippedPets", table.concat(equippedIds(data), ","))
 	deps.Economy.recompute(player)
 	deps.Customers.refreshPlot(player)
 	deps.Economy.pushState(player)
 end
 
-local function validPet(petId: any)
-	if type(petId) ~= "string" then
-		return nil
+function Pets.snapshot(player: Player)
+	local data = deps.Data.get(player)
+	if not data then
+		return { inventory = {}, equipped = {}, slots = PetConfig.BaseSlots, multiplier = 1, unlocked = {}, discovered = {}, hatched = 0, count = 0, max = PetConfig.MaxInventory, slotUpgrades = 0 }
 	end
-	return PetConfig.PetsById[petId]
+	local inventory = {}
+	for uid, entry in data.Pets.Inventory do
+		local pet = PetConfig.PetsById[entry.Id]
+		if pet then
+			table.insert(inventory, {
+				uid = uid,
+				id = entry.Id,
+				egg = pet.egg,
+				rarity = pet.rarity,
+				multiplier = pet.multiplier,
+				equipped = table.find(data.Pets.Equipped, uid) ~= nil,
+				at = entry.At,
+			})
+		end
+	end
+	local unlocked, discovered = {}, {}
+	for id in data.Pets.Unlocked do
+		table.insert(unlocked, id)
+	end
+	for id in data.Pets.Discovered do
+		table.insert(discovered, id)
+	end
+	return {
+		inventory = inventory,
+		equipped = table.clone(data.Pets.Equipped),
+		slots = Pets.slots(data),
+		slotUpgrades = data.Pets.SlotUpgrades,
+		multiplier = PetConfig.totalMultiplier(equippedIds(data)),
+		unlocked = unlocked,
+		discovered = discovered,
+		hatched = data.Pets.Hatched,
+		opened = table.clone(data.Pets.Opened),
+		count = #inventory,
+		max = PetConfig.MaxInventory,
+	}
 end
 
-function Pets.buy(player: Player, petId: any): (boolean, string)
-	local pet = validPet(petId)
-	if not pet then
-		return false, "Unbekanntes Pet."
+-------------------------------------------------------------------------------
+-- Ei kaufen und oeffnen
+-------------------------------------------------------------------------------
+local function remember(player: Player, requestId: string?, result)
+	if not requestId then
+		return result
+	end
+	local memory = recentRequests[player]
+	if not memory then
+		memory = { order = {} }
+		recentRequests[player] = memory
+	end
+	memory[requestId] = result
+	table.insert(memory.order, requestId)
+	if #memory.order > REQUEST_MEMORY then
+		memory[table.remove(memory.order, 1)] = nil
+	end
+	return result
+end
+
+function Pets.hatch(player: Player, eggId: any, requestId: any)
+	if type(requestId) ~= "string" or #requestId == 0 or #requestId > 40 then
+		requestId = nil
+	end
+	-- dieselbe Anfrage noch einmal (z. B. Netzwerk-Wiederholung): altes Ergebnis
+	local memory = recentRequests[player]
+	if requestId and memory and memory[requestId] then
+		return memory[requestId]
+	end
+	local egg = type(eggId) == "string" and PetConfig.EggsById[eggId] or nil
+	if not egg then
+		return { ok = false, message = "Unbekanntes Ei." }
 	end
 	local data = deps.Data.get(player)
 	local stats = deps.Economy.getStats(player)
 	if not data or not stats then
-		return false, "Dein Spielstand wird noch geladen."
+		return { ok = false, message = "Dein Spielstand wird noch geladen." }
 	end
-	if data.Pets.Owned[pet.id] then
-		return false, pet.name .. " gehört dir bereits."
+	if busy[player] then
+		return { ok = false, message = "Ein Ei wird gerade geöffnet." }
 	end
-	if stats.stage < pet.requiresStage then
-		return false, string.format("%s ist ab Unternehmensstufe %d erhältlich.", pet.name, pet.requiresStage)
+	if stats.stage < egg.requiresStage then
+		return { ok = false, message = string.format("%s wird ab Unternehmensstufe %d freigeschaltet.", egg.name, egg.requiresStage) }
 	end
-	if not deps.Economy.spend(player, pet.price) then
-		return false, string.format("Nicht genug Geld: %s kostet %s.", pet.name, Config.formatMoney(pet.price))
+	if countInventory(data) >= PetConfig.MaxInventory then
+		return { ok = false, message = string.format("Dein Pet-Inventar ist voll (%d). Lass Pets frei, um Platz zu schaffen.", PetConfig.MaxInventory) }
 	end
-	data.Pets.Owned[pet.id] = true
+	busy[player] = true
+	-- Abbuchen und Ziehen ohne Unterbrechung (kein yield dazwischen)
+	if not deps.Economy.spend(player, egg.price) then
+		busy[player] = nil
+		return { ok = false, message = string.format("Nicht genug Geld: %s kostet %s.", egg.name, Config.formatMoney(egg.price)) }
+	end
+	local petId = Pets.roll(egg.id) :: string
+	local pet = PetConfig.PetsById[petId]
+	data.Pets.NextId += 1
+	local uid = "p" .. data.Pets.NextId
+	data.Pets.Inventory[uid] = { Id = petId, Egg = egg.id, Rarity = pet.rarity, Multiplier = pet.multiplier, At = os.time() }
+	local isNew = not data.Pets.Discovered[petId]
+	data.Pets.Discovered[petId] = true
+	data.Pets.Hatched += 1
+	data.Pets.Opened[egg.id] = (data.Pets.Opened[egg.id] or 0) + 1
 	-- automatisch ausruesten, wenn ein Platz frei ist
-	if #data.Pets.Equipped < PetConfig.MaxEquipped then
-		table.insert(data.Pets.Equipped, pet.id)
+	local autoEquipped = false
+	if #data.Pets.Equipped < Pets.slots(data) then
+		table.insert(data.Pets.Equipped, uid)
+		autoEquipped = true
 	end
-	deps.Economy.notify(player, "🐾 " .. pet.name .. " ist jetzt dein Begleiter!", "success")
-	Pets.apply(player)
+	busy[player] = nil
+
+	if autoEquipped then
+		Pets.apply(player) -- Boni + Darstellung neu
+	else
+		deps.Economy.pushState(player)
+	end
 	deps.Quests.refresh(player)
 	deps.Data.requestSave(player)
-	return true, pet.name .. " gekauft!"
+	-- Servermeldung nur fuer Legendary (Epic nur an den Spieler selbst)
+	if pet.rarity == "Legendary" then
+		for _, other in Players:GetPlayers() do
+			if other ~= player then
+				deps.Remotes.Notify:FireClient(other, {
+					text = string.format("🌟 %s hat %s (%s, 0,1 %%) aus dem %s gezogen!", player.DisplayName, pet.name, PetConfig.multiplierText(pet.multiplier), egg.name),
+					kind = "legendary",
+					announce = true,
+				})
+			end
+		end
+	end
+	return remember(player, requestId, {
+		ok = true,
+		egg = egg.id,
+		pet = { uid = uid, id = petId, rarity = pet.rarity, multiplier = pet.multiplier },
+		isNew = isNew,
+		equipped = autoEquipped,
+		money = data.Money,
+	})
 end
 
-function Pets.equip(player: Player, petId: any): (boolean, string)
-	local pet = validPet(petId)
+-------------------------------------------------------------------------------
+-- Ausruesten / Ablegen / Freilassen / Plaetze
+-------------------------------------------------------------------------------
+local function ownedEntry(player: Player, uid: any)
 	local data = deps.Data.get(player)
-	if not pet or not data then
-		return false, "Ungültige Anfrage."
+	if not data or type(uid) ~= "string" then
+		return nil, nil
 	end
-	if not data.Pets.Owned[pet.id] then
+	return data, data.Pets.Inventory[uid]
+end
+
+function Pets.equip(player: Player, uid: any): (boolean, string)
+	local data, entry = ownedEntry(player, uid)
+	if not data or not entry then
 		return false, "Dieses Pet gehört dir nicht."
 	end
-	if table.find(data.Pets.Equipped, pet.id) then
-		return false, pet.name .. " ist schon ausgerüstet."
+	if table.find(data.Pets.Equipped, uid) then
+		return false, "Dieses Pet ist schon ausgerüstet."
 	end
-	if #data.Pets.Equipped >= PetConfig.MaxEquipped then
-		return false, string.format("Du kannst höchstens %d Pets gleichzeitig ausrüsten.", PetConfig.MaxEquipped)
+	if #data.Pets.Equipped >= Pets.slots(data) then
+		return false, string.format("Alle %d Pet-Plätze sind belegt. Lege zuerst ein Pet ab.", Pets.slots(data))
 	end
-	table.insert(data.Pets.Equipped, pet.id)
+	table.insert(data.Pets.Equipped, uid)
 	Pets.apply(player)
 	deps.Data.requestSave(player)
-	return true, pet.name .. " ausgerüstet."
+	return true, PetConfig.PetsById[entry.Id].name .. " ausgerüstet."
 end
 
-function Pets.unequip(player: Player, petId: any): (boolean, string)
-	local pet = validPet(petId)
-	local data = deps.Data.get(player)
-	if not pet or not data then
-		return false, "Ungültige Anfrage."
+function Pets.unequip(player: Player, uid: any): (boolean, string)
+	local data, entry = ownedEntry(player, uid)
+	if not data or not entry then
+		return false, "Dieses Pet gehört dir nicht."
 	end
-	local index = table.find(data.Pets.Equipped, pet.id)
+	local index = table.find(data.Pets.Equipped, uid)
 	if not index then
-		return false, pet.name .. " ist nicht ausgerüstet."
+		return false, "Dieses Pet ist nicht ausgerüstet."
 	end
 	table.remove(data.Pets.Equipped, index)
 	Pets.apply(player)
 	deps.Data.requestSave(player)
-	return true, pet.name .. " abgelegt."
+	return true, PetConfig.PetsById[entry.Id].name .. " abgelegt."
 end
 
+-- Freilassen (Inventarplatz schaffen). Ausgeruestete Pets muessen erst abgelegt werden.
+function Pets.release(player: Player, uid: any): (boolean, string)
+	local data, entry = ownedEntry(player, uid)
+	if not data or not entry then
+		return false, "Dieses Pet gehört dir nicht."
+	end
+	if table.find(data.Pets.Equipped, uid) then
+		return false, "Lege das Pet zuerst ab."
+	end
+	data.Pets.Inventory[uid] = nil
+	deps.Data.requestSave(player)
+	deps.Economy.pushState(player)
+	return true, PetConfig.PetsById[entry.Id].name .. " wurde freigelassen."
+end
+
+-- Die staerksten Pets automatisch ausruesten
+function Pets.equipBest(player: Player): (boolean, string)
+	local data = deps.Data.get(player)
+	if not data then
+		return false, "Dein Spielstand wird noch geladen."
+	end
+	local list = {}
+	for uid, entry in data.Pets.Inventory do
+		local pet = PetConfig.PetsById[entry.Id]
+		if pet then
+			table.insert(list, { uid = uid, multiplier = pet.multiplier })
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.multiplier ~= b.multiplier then
+			return a.multiplier > b.multiplier
+		end
+		return a.uid < b.uid
+	end)
+	data.Pets.Equipped = {}
+	for i = 1, math.min(#list, Pets.slots(data)) do
+		table.insert(data.Pets.Equipped, list[i].uid)
+	end
+	Pets.apply(player)
+	deps.Data.requestSave(player)
+	return true, "Stärkste Pets ausgerüstet."
+end
+
+function Pets.buySlot(player: Player): (boolean, string)
+	local data = deps.Data.get(player)
+	if not data then
+		return false, "Dein Spielstand wird noch geladen."
+	end
+	local nextUpgrade = PetConfig.SlotUpgrades[data.Pets.SlotUpgrades + 1]
+	if not nextUpgrade then
+		return false, "Du hast schon die maximale Anzahl an Pet-Plätzen."
+	end
+	if stageOf(player) < nextUpgrade.requiresStage then
+		return false, string.format("Weitere Pet-Plätze gibt es ab Unternehmensstufe %d.", nextUpgrade.requiresStage)
+	end
+	if not deps.Economy.spend(player, nextUpgrade.price) then
+		return false, "Nicht genug Geld: " .. Config.formatMoney(nextUpgrade.price)
+	end
+	data.Pets.SlotUpgrades += 1
+	Pets.apply(player)
+	deps.Data.requestSave(player)
+	return true, string.format("Jetzt hast du %d Pet-Plätze!", Pets.slots(data))
+end
+
+-------------------------------------------------------------------------------
+-- Lebenszyklus
+-------------------------------------------------------------------------------
 function Pets.setup(player: Player)
 	local data = deps.Data.get(player)
 	if data then
-		player:SetAttribute("EquippedPets", table.concat(data.Pets.Equipped, ","))
+		updateUnlocks(player, data, false)
+		player:SetAttribute("EquippedPets", table.concat(equippedIds(data), ","))
 	end
+end
+
+-- Nach Kaeufen (Stufenwechsel) aufrufen
+function Pets.onProgress(player: Player)
+	local data = deps.Data.get(player)
+	if data then
+		updateUnlocks(player, data, true)
+	end
+end
+
+function Pets.cleanup(player: Player)
+	busy[player] = nil
+	recentRequests[player] = nil
 end
 
 return Pets
@@ -4796,11 +5681,14 @@ local function milestoneProgress(quest, data, stats): number
 		end
 		return count
 	elseif kind == "pets" then
+		-- verschiedene entdeckte Pet-Arten
 		local count = 0
-		for _ in data.Pets.Owned do
+		for _ in data.Pets.Discovered do
 			count += 1
 		end
 		return count
+	elseif kind == "hatched" then
+		return data.Pets.Hatched
 	end
 	return 0
 end
@@ -6907,6 +7795,7 @@ local Workspace = game:GetService("Workspace")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Layout = require(script.Parent:WaitForChild("KebabLayout"))
+local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 local PetModels = require(ReplicatedStorage:WaitForChild("KebabPetModels"))
 local Parts = require(script.Parent:WaitForChild("KebabParts"))
@@ -7203,109 +8092,228 @@ local function stallFrame(angleDeg: number, radius: number): CFrame
 	return CFrame.lookAt(position, Vector3.new(0, Layout.ISLAND_TOP, 0))
 end
 
-local function buildPetStalls(root: Instance)
-	local folder = Parts.folder(root, "PetPlaza")
-	local white = Color3.fromRGB(250, 248, 240)
-	for _, stall in PetConfig.Stalls do
-		local f = stallFrame(stall.angle, Layout.PET_STALL_RADIUS)
-		local m = Parts.model(folder, "PetStall_" .. stall.id)
-		local W, D, H = 16, 10, 9
-		-- Boden, Rueckwand, Eckpfosten
-		Parts.block(m, "Floor", f * CFrame.new(0, 0.3, 0), Vector3.new(W, 0.6, D), Color3.fromRGB(235, 225, 205), Enum.Material.Marble)
-		Parts.block(m, "Trim", f * CFrame.new(0, 0.35, -D / 2 + 0.2), Vector3.new(W, 0.5, 0.4), stall.color)
-		Parts.block(m, "BackWall", f * CFrame.new(0, 0.6 + H / 2, D / 2 - 0.4), Vector3.new(W, H, 0.8), stall.color)
-		Parts.block(m, "BackPanel", f * CFrame.new(0, 0.6 + H * 0.55, D / 2 - 0.85), Vector3.new(W - 3, H * 0.55, 0.1), white)
-		for _, x in { -W / 2 + 0.5, W / 2 - 0.5 } do
-			Parts.block(m, "Post", f * CFrame.new(x, 0.6 + H / 2, -D / 2 + 0.6), Vector3.new(0.8, H, 0.8), white, Enum.Material.Wood)
-			Parts.block(m, "SideWall", f * CFrame.new(x, 0.6 + 1.5, 0.6), Vector3.new(0.6, 3, D - 2), stall.color)
+-- Infotafel einer Ei-Station: Name, Preis, Freischaltung, 5 Pets mit Chance und Multiplikator
+local function eggBoard(parent: Instance, cf: CFrame, egg, theme)
+	local board = Parts.block(parent, "InfoBoard", cf, Vector3.new(13, 6.5, 0.5), theme.board, theme.boardMaterial)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = face == Enum.NormalId.Front and "BoardGui" or "BoardGuiBack"
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		gui.LightInfluence = 0
+		gui.MaxDistance = 160
+		gui.Parent = board
+		local layout = Instance.new("UIListLayout")
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		layout.Parent = gui
+		local function line(order: number, text: string, height: number, color: Color3, font: Enum.Font?)
+			local label = Instance.new("TextLabel")
+			label.Name = "Line" .. order
+			label.LayoutOrder = order
+			label.Size = UDim2.new(0.94, 0, height, 0)
+			label.BackgroundTransparency = 1
+			label.Text = text
+			label.TextScaled = true
+			label.Font = font or Enum.Font.GothamBold
+			label.TextColor3 = color
+			label.TextStrokeTransparency = 0.5
+			label.Parent = gui
+			return label
 		end
-		-- gestreiftes Vordach, leicht zur Front geneigt
-		local stripes = 8
-		for i = 0, stripes - 1 do
-			local x = -W / 2 - 0.5 + (i + 0.5) * ((W + 1) / stripes)
-			Parts.block(m, "Awning", f * CFrame.new(x, H + 1.0, 0) * CFrame.Angles(math.rad(-10), 0, 0), Vector3.new((W + 1) / stripes + 0.02, 0.35, D + 1.5), i % 2 == 0 and stall.color or white, Enum.Material.Fabric)
-		end
-		-- Schild ueber dem Stand (beidseitig lesbar)
-		Parts.sign(m, "StallSign", f * CFrame.new(0, H + 3.6, -D / 2 + 1), Vector3.new(13, 2.8, 0.5), "🐾 " .. string.upper(stall.name), {
-			background = stall.color,
-			pixelsPerStud = 24,
-			doubleSided = true,
-		})
-		-- Lichterkette an der Vorderkante + warmes Licht
-		for i = 0, 6 do
-			local bulb = Parts.ball(m, "Bulb", (f * CFrame.new(-W / 2 + 1 + i * (W - 2) / 6, H + 0.15, -D / 2 - 0.2)).Position, 0.6, Color3.fromRGB(255, 225, 150), Enum.Material.Neon, { CanCollide = false, CastShadow = false })
-			bulb:AddTag("KebabLampBulb")
-		end
-		local glow = Parts.block(m, "StallLight", f * CFrame.new(0, H - 0.3, 0), Vector3.new(4, 0.2, 2), Color3.fromRGB(255, 240, 210), Enum.Material.Neon, { CanCollide = false })
-		Parts.light(glow, Color3.fromRGB(255, 225, 180), 22, 1.2, "spot")
-
-		-- Ausstellungs-Sockel mit Pet-Modellen
-		local pets = {}
-		for _, pet in PetConfig.Pets do
-			if pet.stall == stall.id then
-				table.insert(pets, pet)
-			end
-		end
-		for i, pet in pets do
-			local x = (i - (#pets + 1) / 2) * 4.8
-			local pedestalCf = f * CFrame.new(x, 0.6, 0.5)
+		line(1, "🥚 " .. string.upper(egg.name) .. "  ·  " .. egg.subtitle, 0.17, theme.title, Enum.Font.FredokaOne)
+		line(2, string.format("%s  ·  ab Stufe %d", Config.formatMoney(egg.price), egg.requiresStage), 0.11, Color3.fromRGB(255, 235, 140))
+		for i, petId in egg.pets do
+			local pet = PetConfig.PetsById[petId]
 			local rarity = PetConfig.Rarities[pet.rarity]
-			local pedestal = Parts.cylinderV(m, "Pedestal", pedestalCf * CFrame.new(0, 1.1, 0), 2.2, 3.4, white, Enum.Material.Marble)
-			Parts.cylinderV(m, "RarityRing", pedestalCf * CFrame.new(0, 2.25, 0), 0.15, 3.6, rarity.color, Enum.Material.Neon, { CanCollide = false })
-			local model = PetModels.build(pet.id)
-			if model then
-				model.Name = "Display_" .. pet.id
-				model:PivotTo(pedestalCf * CFrame.new(0, 2.3, 0))
-				model:SetAttribute("BaseCFrame", pedestalCf * CFrame.new(0, 2.3, 0))
-				model:AddTag("KebabPetDisplay")
-				model.Parent = m
-			end
-			local info = Instance.new("BillboardGui")
-			info.Name = "PetInfo"
-			info.Size = UDim2.fromScale(6, 2.2)
-			info.StudsOffset = Vector3.new(0, 5.2, 0)
-			info.MaxDistance = 45
-			info.LightInfluence = 0
-			info.Parent = pedestal
-			local nameLabel = Instance.new("TextLabel")
-			nameLabel.Name = "Title"
-			nameLabel.Size = UDim2.fromScale(1, 0.5)
-			nameLabel.BackgroundTransparency = 1
-			nameLabel.Font = Enum.Font.FredokaOne
-			nameLabel.TextScaled = true
-			nameLabel.TextColor3 = rarity.color
-			nameLabel.TextStrokeTransparency = 0.3
-			nameLabel.Text = pet.name
-			nameLabel.Parent = info
-			local detail = Instance.new("TextLabel")
-			detail.Name = "Status"
-			detail.Position = UDim2.fromScale(0, 0.5)
-			detail.Size = UDim2.fromScale(1, 0.5)
-			detail.BackgroundTransparency = 1
-			detail.Font = Enum.Font.GothamBold
-			detail.TextScaled = true
-			detail.TextColor3 = Color3.new(1, 1, 1)
-			detail.TextStrokeTransparency = 0.3
-			detail.Text = string.format("%s · ab Stufe %d", rarity.name, pet.requiresStage)
-			detail.Parent = info
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "PetPrompt"
-			prompt.ActionText = "Ansehen & kaufen"
-			prompt.ObjectText = pet.name
-			prompt.KeyboardKeyCode = Enum.KeyCode.E
-			prompt.MaxActivationDistance = 10
-			prompt.RequiresLineOfSight = false
-			prompt:SetAttribute("OpenPet", pet.id)
-			prompt.Parent = pedestal
+			line(2 + i, string.format("%s  %s  ·  %s  ·  %s", rarity.name, pet.name, PetConfig.chanceText(petId), PetConfig.multiplierText(pet.multiplier)), 0.12, rarity.color)
 		end
-		-- Pflanzen neben dem Stand
-		for _, x in { -W / 2 - 1.8, W / 2 + 1.8 } do
-			local potCf = f * CFrame.new(x, 0, -D / 2 + 1.5)
-			Parts.column(m, "Pot", potCf, 0, 0, 0, 1.8, 2.4, Color3.fromRGB(176, 88, 62), Enum.Material.Brick)
-			Parts.ball(m, "Shrub", (potCf * CFrame.new(0, 2.8, 0)).Position, 2.8, Color3.fromRGB(70, 150, 70), Enum.Material.Grass)
+		line(9, "Drop-Chancen sind fest und werden vom Server gezogen.", 0.08, Color3.fromRGB(220, 220, 230), Enum.Font.Gotham)
+	end
+	return board
+end
+
+-- Stil je Ei: Plattform, Saeulen, Dekoration
+local EGG_THEMES = {
+	basic = {
+		floor = Color3.fromRGB(170, 125, 80), floorMaterial = Enum.Material.WoodPlanks,
+		trim = Color3.fromRGB(110, 200, 90), pillar = Color3.fromRGB(250, 248, 240), pillarMaterial = Enum.Material.Wood,
+		board = Color3.fromRGB(60, 120, 60), title = Color3.fromRGB(255, 255, 255), light = Color3.fromRGB(255, 240, 200),
+	},
+	premium = {
+		floor = Color3.fromRGB(235, 235, 245), floorMaterial = Enum.Material.Marble,
+		trim = Color3.fromRGB(255, 200, 60), pillar = Color3.fromRGB(50, 105, 210), pillarMaterial = Enum.Material.SmoothPlastic,
+		board = Color3.fromRGB(30, 60, 140), title = Color3.fromRGB(255, 215, 90), light = Color3.fromRGB(160, 200, 255),
+	},
+	elite = {
+		floor = Color3.fromRGB(60, 40, 90), floorMaterial = Enum.Material.Slate,
+		trim = Color3.fromRGB(120, 240, 255), pillar = Color3.fromRGB(150, 80, 230), pillarMaterial = Enum.Material.Glass,
+		board = Color3.fromRGB(40, 25, 70), title = Color3.fromRGB(150, 240, 255), light = Color3.fromRGB(190, 120, 255),
+	},
+	legendary = {
+		floor = Color3.fromRGB(28, 24, 34), floorMaterial = Enum.Material.Basalt,
+		trim = Color3.fromRGB(255, 200, 50), pillar = Color3.fromRGB(255, 200, 50), pillarMaterial = Enum.Material.Metal,
+		board = Color3.fromRGB(20, 16, 26), title = Color3.fromRGB(255, 210, 70), light = Color3.fromRGB(255, 210, 120),
+	},
+}
+
+local function buildEggStations(root: Instance)
+	local folder = Parts.folder(root, "PetPlaza")
+	for _, egg in PetConfig.Eggs do
+		local theme = EGG_THEMES[egg.id]
+		local f = stallFrame(egg.angle, Layout.PET_STALL_RADIUS)
+		local m = Parts.model(folder, "EggStation_" .. egg.id)
+		m:SetAttribute("EggId", egg.id)
+		-- runde Plattform mit leuchtendem Rand
+		Parts.cylinderV(m, "Platform", f * CFrame.new(0, 0.3, 0), 0.6, 14, theme.floor, theme.floorMaterial)
+		Parts.cylinderV(m, "PlatformTrim", f * CFrame.new(0, 0.35, 0), 0.5, 14.6, theme.trim, Enum.Material.Neon, { CanCollide = false })
+		-- Sockel mit Ei (schwebt und dreht sich per KebabWorldFX)
+		local pedestal = Parts.cylinderV(m, "Pedestal", f * CFrame.new(0, 1.8, 0), 2.4, 5, theme.pillar, theme.pillarMaterial)
+		Parts.cylinderV(m, "PedestalTop", f * CFrame.new(0, 3.1, 0), 0.25, 5.6, theme.trim, Enum.Material.Neon, { CanCollide = false })
+		local eggModel = PetModels.buildEgg(egg.id, 1.5)
+		if eggModel then
+			local baseCf = f * CFrame.new(0, 3.6, 0)
+			eggModel.Name = "DisplayEgg"
+			eggModel:PivotTo(baseCf)
+			eggModel:SetAttribute("BaseCFrame", baseCf)
+			eggModel:AddTag("KebabEggDisplay")
+			for _, x in eggModel:GetDescendants() do
+				if x:IsA("BasePart") then
+					x.CanCollide = false
+					x.CanQuery = false
+				end
+			end
+			eggModel.Parent = m
+		end
+		local glow = Parts.block(m, "EggLight", f * CFrame.new(0, 3.3, 0), Vector3.new(1, 0.2, 1), theme.light, Enum.Material.Neon, { CanCollide = false, Transparency = 1 })
+		Parts.light(glow, theme.light, 18, egg.id == "legendary" and 2.5 or 1.5)
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Name = "EggSparkles"
+		sparkle.Rate = egg.order * 3
+		sparkle.Lifetime = NumberRange.new(1, 2)
+		sparkle.Speed = NumberRange.new(1, 3)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) })
+		sparkle.Color = ColorSequence.new(theme.trim)
+		sparkle.LightEmission = 0.8
+		sparkle.Parent = glow
+
+		-- Anzeige ueber dem Ei (wird pro Spieler vom Client gefuellt: Preis / gesperrt)
+		local info = Instance.new("BillboardGui")
+		info.Name = "EggInfo"
+		info.Size = UDim2.fromScale(9, 2.6)
+		info.StudsOffset = Vector3.new(0, 13.5, 0)
+		info.MaxDistance = 90
+		info.LightInfluence = 0
+		info.Parent = pedestal
+		local title = Instance.new("TextLabel")
+		title.Name = "Title"
+		title.Size = UDim2.fromScale(1, 0.55)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.FredokaOne
+		title.TextScaled = true
+		title.TextColor3 = theme.title
+		title.TextStrokeTransparency = 0.2
+		title.Text = egg.name
+		title.Parent = info
+		local status = Instance.new("TextLabel")
+		status.Name = "Status"
+		status.Position = UDim2.fromScale(0, 0.55)
+		status.Size = UDim2.fromScale(1, 0.45)
+		status.BackgroundTransparency = 1
+		status.Font = Enum.Font.GothamBold
+		status.TextScaled = true
+		status.TextColor3 = Color3.fromRGB(255, 225, 90)
+		status.TextStrokeTransparency = 0.3
+		status.Text = string.format("%s · ab Stufe %d", Config.formatMoney(egg.price), egg.requiresStage)
+		status.Parent = info
+
+		-- Interaktion: oeffnet das Hatching-Menue fuer dieses Ei
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "EggPrompt"
+		prompt.ActionText = "Ei ansehen & öffnen"
+		prompt.ObjectText = egg.name
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.MaxActivationDistance = 12
+		prompt.RequiresLineOfSight = false
+		prompt:SetAttribute("OpenEgg", egg.id)
+		prompt.Parent = pedestal
+
+		-- Vorschau der 5 Pets im Halbkreis vor dem Ei, mit Chance darueber
+		for i, petId in egg.pets do
+			local angle = math.rad(-64 + (i - 1) * 32)
+			local local_ = CFrame.new(math.sin(angle) * 5.4, 0, -math.cos(angle) * 5.4)
+			local spotCf = f * local_
+			local rarity = PetConfig.Rarities[PetConfig.PetsById[petId].rarity]
+			local stand = Parts.cylinderV(m, "PreviewStand", spotCf * CFrame.new(0, 0.9, 0), 0.6, 2.4, theme.pillar, theme.pillarMaterial)
+			Parts.cylinderV(m, "PreviewRing", spotCf * CFrame.new(0, 1.22, 0), 0.06, 2.5, rarity.color, Enum.Material.Neon, { CanCollide = false })
+			local preview = PetModels.build(petId, { effects = false })
+			if preview then
+				local scale = 0.7
+				preview:ScaleTo(scale)
+				local baseCf = CFrame.lookAt((spotCf * CFrame.new(0, 1.25, 0)).Position, (f * CFrame.new(0, 1.25, -20)).Position)
+				preview.Name = "Preview_" .. petId
+				preview:PivotTo(baseCf)
+				preview:SetAttribute("BaseCFrame", baseCf)
+				preview:AddTag("KebabPetDisplay")
+				preview.Parent = m
+			end
+			local chance = Instance.new("BillboardGui")
+			chance.Name = "Chance"
+			chance.Size = UDim2.fromScale(3.4, 1.1)
+			chance.StudsOffset = Vector3.new(0, 3.6, 0)
+			chance.MaxDistance = 40
+			chance.LightInfluence = 0
+			chance.Parent = stand
+			local text = Instance.new("TextLabel")
+			text.Size = UDim2.fromScale(1, 1)
+			text.BackgroundTransparency = 1
+			text.Font = Enum.Font.GothamBold
+			text.TextScaled = true
+			text.TextColor3 = rarity.color
+			text.TextStrokeTransparency = 0.2
+			text.Text = PetConfig.chanceText(petId) .. "  " .. PetConfig.multiplierText(PetConfig.PetsById[petId].multiplier)
+			text.Parent = chance
+		end
+
+		-- Infotafel hinter dem Ei auf zwei Pfosten
+		for _, x in { -6, 6 } do
+			Parts.block(m, "BoardPost", f * CFrame.new(x, 7.2, 4.6), Vector3.new(0.6, 13.2, 0.6), theme.pillar, theme.pillarMaterial)
+		end
+		eggBoard(m, f * CFrame.new(0, 10.8, 4.6), egg, theme)
+
+		-- Dekoration passend zum Preisniveau
+		if egg.id == "basic" then
+			for _, x in { -6.5, 6.5 } do
+				local potCf = f * CFrame.new(x, 0.6, 1.5)
+				Parts.column(m, "Pot", potCf, 0, 0, 0, 1.4, 1.8, Color3.fromRGB(176, 88, 62), Enum.Material.Brick)
+				Parts.ball(m, "Flowers", (potCf * CFrame.new(0, 1.9, 0)).Position, 1.9, Color3.fromRGB(240, 120, 160), Enum.Material.Grass)
+			end
+		elseif egg.id == "premium" then
+			for _, x in { -6.5, 6.5 } do
+				local cf = f * CFrame.new(x, 0.6, 1.2)
+				Parts.column(m, "Column", cf, 0, 0, 0, 6, 1.2, theme.pillar)
+				Parts.ball(m, "ColumnOrb", (cf * CFrame.new(0, 6.5, 0)).Position, 1.3, theme.trim, Enum.Material.Neon, { CanCollide = false })
+			end
+		elseif egg.id == "elite" then
+			for i = -2, 2 do
+				if i ~= 0 then
+					local cf = f * CFrame.new(i * 3.2, 0.6, 2.4 + math.abs(i) * -0.4)
+					Parts.block(m, "Crystal", cf * CFrame.new(0, 1.6, 0) * CFrame.Angles(0, math.rad(45), math.rad(i * 6)), Vector3.new(0.9, 3.2 + math.abs(i) * 0.6, 0.9), theme.trim, Enum.Material.Neon, { CanCollide = false })
+				end
+			end
+		else
+			for _, x in { -6.5, 6.5 } do
+				local cf = f * CFrame.new(x, 0.6, 1.2)
+				Parts.column(m, "GoldColumn", cf, 0, 0, 0, 7, 1.1, theme.trim, Enum.Material.Metal)
+				Parts.ball(m, "Flame", (cf * CFrame.new(0, 7.6, 0)).Position, 1.2, Color3.fromRGB(255, 160, 40), Enum.Material.Neon, { CanCollide = false })
+			end
+			local beamPart = Parts.block(m, "Beam", f * CFrame.new(0, 0.7, 0), Vector3.new(0.5, 0.2, 0.5), theme.trim, Enum.Material.Neon, { CanCollide = false, Transparency = 1 })
+			local beam = Parts.light(beamPart, theme.light, 24, 3, "spot") :: SpotLight
+			beam.Face = Enum.NormalId.Top -- Lichtkegel nach oben auf das Ei
 		end
 	end
-
 	-- Quiz-Stand: grosse Tafel mit Pult (Nordseite der Insel)
 	local f = stallFrame(90, Layout.QUIZ_RADIUS)
 	local q = Parts.model(folder, "QuizBooth")
@@ -7899,7 +8907,7 @@ function World.build()
 	buildRoads(root)
 	buildRoundabout(root)
 	buildFountain(root)
-	buildPetStalls(root)
+	buildEggStations(root)
 	buildShopCenter(root)
 	buildStreetDecor(root)
 	buildSpawn(root)
@@ -7926,7 +8934,7 @@ function World.build()
 end
 
 return World
-]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX30"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX29"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX17"><Properties><string name="Name">KebabClient</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX31"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX30"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX17"><Properties><string name="Name">KebabClient</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabClient  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabClient
 	Benoetigt im selben Ordner: KebabUIKit, KebabPanels (ModuleScripts)
@@ -7952,6 +8960,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
 local Panels = require(script.Parent:WaitForChild("KebabPanels"))
+local Hatch = require(script.Parent:WaitForChild("KebabHatch"))
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
 local Request = remotes:WaitForChild("Request") :: RemoteFunction
@@ -7966,7 +8975,7 @@ local state = nil
 local quests = nil
 local owned = {}
 local passSet = {}
-local settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, UIScale = 1 }
+local settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, ReduceFX = false, Sounds = true, RareAnnounce = true, UIScale = 1 }
 local tutorialStep: number? = nil
 local tutorialTarget: Vector3? = nil
 
@@ -8019,6 +9028,8 @@ local KIND = {
 	money = { color = Color3.fromRGB(205, 160, 30), icon = "💰" },
 	stage = { color = T.Purple, icon = "🎉" },
 	info = { color = T.Blue, icon = "ℹ️" },
+	legendary = { color = Color3.fromRGB(255, 195, 40), icon = "🌟" },
+	epic = { color = Color3.fromRGB(185, 90, 245), icon = "💜" },
 }
 local toastOrder = 0
 local function toast(text: string, kind: string?)
@@ -8132,7 +9143,7 @@ local function upgradeEffect(upgradeId: string): string
 	if not state then
 		return ""
 	end
-	local mods = { incomePct = state.bonus.incomePct, counterStaff = state.staffCounter >= 0 and state.staffCounter or nil }
+	local mods = { incomePct = state.bonus.levelPct, petMultiplier = state.bonus.petMultiplier, counterStaff = state.staffCounter >= 0 and state.staffCounter or nil }
 	local levels = state.upgrades
 	local before = Config.computeStats(owned, levels, passSet, mods)
 	local nextLevels = table.clone(levels)
@@ -8166,6 +9177,7 @@ local function pushSettingsLocal()
 	player:SetAttribute("KS_DayNight", settings.DayNight ~= false)
 	player:SetAttribute("KS_Arrow", settings.Arrow ~= false)
 	player:SetAttribute("KS_ShowPets", settings.ShowPets ~= false)
+	player:SetAttribute("KS_ReduceFX", settings.ReduceFX == true)
 	Kit.userScale = settings.UIScale or 1
 	Kit.updateScale()
 end
@@ -8203,8 +9215,28 @@ local ctx = {
 	tutorialStep = function()
 		return tutorialStep
 	end,
+	-- Ei-Menue (Phase 1) oeffnen; die Ziehung macht der Server
+	hatchConfirm = function(eggId: string)
+		closePanels()
+		Hatch.confirm(eggId)
+	end,
 }
 panels = Panels.build(ctx)
+Hatch.init({
+	gui = gui,
+	request = request,
+	toast = toast,
+	money = money,
+	getState = function()
+		return state
+	end,
+	settings = function()
+		return settings
+	end,
+	onLegendary = function(pet)
+		toast("🌟 LEGENDÄR! Du hast " .. pet.name .. " gezogen – eine Chance von 0,1 %!", "legendary")
+	end,
+})
 
 -------------------------------------------------------------------------------
 -- Menueleisten
@@ -8249,7 +9281,7 @@ menuButton(leftMenu, 3, "👨‍🍳", "Team", T.Teal, function()
 	openPanel("Team")
 end)
 menuButton(leftMenu, 4, "🐾", "Pets", T.Pink, function()
-	openPanel("Pets", { tab = "mine" })
+	openPanel("Pets", { tab = "eggs" })
 end)
 menuButton(leftMenu, 5, "📜", "Aufgaben", T.Orange, function()
 	openPanel("Quests")
@@ -8578,6 +9610,10 @@ remotes:WaitForChild("Quests").OnClientEvent:Connect(function(snapshot)
 end)
 remotes:WaitForChild("Notify").OnClientEvent:Connect(function(payload)
 	if type(payload) == "table" and type(payload.text) == "string" then
+		-- Servermeldungen ueber seltene Pets anderer Spieler sind abschaltbar
+		if payload.announce and settings.RareAnnounce == false then
+			return
+		end
 		toast(payload.text, payload.kind)
 	end
 end)
@@ -8601,9 +9637,11 @@ player:GetAttributeChangedSignal("XP"):Connect(updateXP)
 
 -- Knoepfe in der Welt: Pet-Staende, Quiz-Stand, Shop-Terminals
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
-	local petId = prompt:GetAttribute("OpenPet")
-	if type(petId) == "string" then
-		openPanel("Pets", { pet = petId })
+	local eggId = prompt:GetAttribute("OpenEgg")
+	if type(eggId) == "string" then
+		if not Hatch.isOpen() then
+			openPanel("Pets", { egg = eggId })
+		end
 		return
 	end
 	if prompt:GetAttribute("OpenQuiz") then
@@ -8643,7 +9681,583 @@ task.spawn(function()
 		badges.Aufgaben(result.quests.claimable or 0)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">KebabPanels</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">KebabHatch</string><ProtectedString name="Source"><![CDATA[--[[
+	KebabHatch  (ModuleScript)
+	Ort: StarterPlayer > StarterPlayerScripts > KebabHatch
+
+	Ei-Oeffnung mit mehrphasiger Animation. Der SERVER zieht das Pet
+	(Anfrage "EggHatch"); dieses Modul zeigt nur genau das Ergebnis, das der
+	Server zurueckgibt – die Animation kann es nicht veraendern.
+
+	Phasen:
+	  1 Auswahl & Bestaetigung: Ei gross, Preis, alle 5 Pets mit Chancen
+	  2 Vorbereitung: Hintergrund dunkel, Ei schwebt in die Mitte und dreht sich
+	  3 Spannung: Ei zittert immer staerker, Lichtblitze, Funken (Staerke nach
+	    Ei-Stufe, nicht nach Ergebnis)
+	    + bei Epic/Legendary: Zusatzphase – Ei leuchtet in der Seltenheitsfarbe
+	  4 Oeffnung: weisser Blitz, Funkenexplosion, Pet erscheint
+	  5 Ergebnis: Pet gross, Name, Seltenheit, Multiplikator, Strahlenkranz;
+	    Knoepfe Ausruesten / Nochmal / Schliessen
+	Jederzeit ueberspringbar ("Überspringen" oder Antippen). Einstellung
+	"Effekte reduzieren" kuerzt die Animation und spart Partikel.
+
+	Sounds: IDs unten in SOUNDS eintragen (Creator Store > Audio). Leer = still.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+
+local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
+local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
+local PetModels = require(ReplicatedStorage:WaitForChild("KebabPetModels"))
+
+local T = Kit.Theme
+local new, label = Kit.new, Kit.label
+local player = Players.LocalPlayer
+
+-- Eigene Sound-IDs eintragen, z.B. "rbxassetid://1234567890" (keine erfundenen IDs!)
+local SOUNDS = {
+	shake = "", -- Zittern (kurzer Klopfer)
+	crack = "", -- Ei bricht auf
+	reveal = "", -- normales Ergebnis
+	epic = "", -- Episch
+	legendary = "", -- Legendaer (unverwechselbar)
+}
+
+local Hatch = {}
+
+local ctx
+local overlay, dim, rays, stage, eggView, eggCamera, flash, sparks
+local confirmPanel, resultPanel, skipButton, tint
+local currentEgg = nil -- Ei-Konfiguration
+local eggModel: Model? = nil
+local petModel: Model? = nil
+local running = nil -- Animationszustand
+local requestCounter = 0
+local busy = false
+
+local function rarityInfo(rarity: string)
+	return PetConfig.Rarities[rarity]
+end
+
+local function playSound(key: string)
+	local id = SOUNDS[key]
+	if id == "" or (ctx.settings().Sounds == false) then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.Volume = key == "legendary" and 0.9 or 0.6
+	sound.Parent = SoundService
+	sound:Play()
+	task.delay(6, function()
+		sound:Destroy()
+	end)
+end
+
+local function reduced(): boolean
+	return ctx.settings().ReduceFX == true
+end
+
+-------------------------------------------------------------------------------
+-- Aufbau (einmalig)
+-------------------------------------------------------------------------------
+local function build()
+	overlay = new("Frame", {
+		Name = "HatchOverlay",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 60,
+		Active = true,
+		Parent = ctx.gui,
+	})
+	dim = new("Frame", { Name = "Dim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 6, 14), BackgroundTransparency = 1, ZIndex = 60, Parent = overlay })
+	tint = new("Frame", { Name = "Tint", Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.Gold, BackgroundTransparency = 1, ZIndex = 61, Parent = overlay }, {
+		new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90 }),
+	})
+	stage = new("Frame", {
+		Name = "Stage",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(900, 640),
+		BackgroundTransparency = 1,
+		ZIndex = 62,
+		Parent = overlay,
+	})
+	Kit.addScale(stage)
+	-- Strahlenkranz hinter dem Pet (dreht sich in Phase 5)
+	rays = new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 230), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, ZIndex = 62, Visible = false, Parent = stage })
+	for i = 0, 11 do
+		new("Frame", {
+			Name = "Ray",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(46, 640),
+			Rotation = i * 15,
+			BackgroundColor3 = T.Gold,
+			BackgroundTransparency = 0.82,
+			BorderSizePixel = 0,
+			ZIndex = 62,
+			Parent = rays,
+		}, { new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90 }) })
+	end
+	eggView = new("ViewportFrame", {
+		Name = "EggView",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 230),
+		Size = UDim2.fromOffset(400, 400),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(200, 200, 200),
+		LightColor = Color3.fromRGB(255, 255, 255),
+		LightDirection = Vector3.new(-0.4, -1, 0.6),
+		ZIndex = 63,
+		Parent = stage,
+	})
+	new("UIScale", { Name = "Pop", Parent = eggView })
+	eggCamera = new("Camera", { FieldOfView = 40, Parent = eggView })
+	eggView.CurrentCamera = eggCamera
+	sparks = new("Frame", { Name = "Sparks", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 64, Parent = stage })
+	flash = new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, ZIndex = 70, Parent = overlay })
+
+	-- Phase 1: Bestaetigung
+	confirmPanel = new("Frame", {
+		Name = "Confirm",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -6),
+		Size = UDim2.fromOffset(860, 210),
+		BackgroundColor3 = T.Panel,
+		ZIndex = 65,
+		Visible = false,
+		Parent = stage,
+	}, { Kit.corner(20), Kit.stroke(T.Gold, 3), Kit.gradient(T.PanelTop, T.Panel) })
+	-- Phase 5: Ergebnis
+	resultPanel = new("Frame", {
+		Name = "Result",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -6),
+		Size = UDim2.fromOffset(700, 200),
+		BackgroundColor3 = T.Panel,
+		ZIndex = 65,
+		Visible = false,
+		Parent = stage,
+	}, { Kit.corner(20), Kit.stroke(T.Gold, 3), Kit.gradient(T.PanelTop, T.Panel) })
+	skipButton = Kit.button({ Name = "Skip", Text = "Überspringen ⏩", TextSize = 18, Color = T.Gray, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(200, 54), ZIndex = 71, Parent = overlay }, function()
+		Hatch.skip()
+	end)
+	skipButton.Parent.Visible = false
+end
+
+local function clearChildren(frame: Instance)
+	for _, child in frame:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+local function setModel(model: Model?)
+	for _, child in eggView:GetChildren() do
+		if child:IsA("Model") then
+			child:Destroy()
+		end
+	end
+	if model then
+		model.Parent = eggView
+	end
+end
+
+local function framing(height: number, fov: number?)
+	if fov then
+		eggCamera.FieldOfView = fov
+	end
+	local distance = height * 1.9 + 3
+	eggCamera.CFrame = CFrame.lookAt(Vector3.new(0, height * 0.55, -distance), Vector3.new(0, height * 0.5, 0))
+end
+
+-- Funken: kleine Quadrate fliegen von der Mitte nach aussen
+local function burst(count: number, color: Color3, speed: number)
+	if reduced() then
+		count = math.floor(count / 3)
+	end
+	for _ = 1, count do
+		local size = math.random(8, 18)
+		local spark = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0, 230),
+			Size = UDim2.fromOffset(size, size),
+			Rotation = math.random(0, 90),
+			BackgroundColor3 = math.random() < 0.3 and Color3.new(1, 1, 1) or color,
+			BorderSizePixel = 0,
+			ZIndex = 64,
+			Parent = sparks,
+		}, { Kit.corner(3) })
+		local angle = math.random() * math.pi * 2
+		local distance = speed * (0.5 + math.random())
+		Kit.tween(spark, 0.7 + math.random() * 0.4, {
+			Position = UDim2.new(0.5, math.cos(angle) * distance, 0, 230 + math.sin(angle) * distance),
+			BackgroundTransparency = 1,
+			Rotation = spark.Rotation + 180,
+		}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.delay(1.2, function()
+			spark:Destroy()
+		end)
+	end
+end
+
+local function flashScreen(strength: number, duration: number)
+	flash.BackgroundTransparency = 1 - strength
+	Kit.tween(flash, duration, { BackgroundTransparency = 1 })
+end
+
+-------------------------------------------------------------------------------
+-- Schliessen
+-------------------------------------------------------------------------------
+function Hatch.close()
+	running = nil
+	overlay.Visible = false
+	confirmPanel.Visible = false
+	resultPanel.Visible = false
+	skipButton.Parent.Visible = false
+	rays.Visible = false
+	setModel(nil)
+	clearChildren(sparks)
+	eggModel, petModel = nil, nil
+	if ctx.onHatchClosed then
+		ctx.onHatchClosed()
+	end
+end
+
+function Hatch.isOpen(): boolean
+	return overlay ~= nil and overlay.Visible
+end
+
+-------------------------------------------------------------------------------
+-- Phase 5: Ergebnis
+-------------------------------------------------------------------------------
+local function showResult(result)
+	running = nil
+	skipButton.Parent.Visible = false
+	local pet = PetConfig.PetsById[result.pet.id]
+	local rarity = rarityInfo(pet.rarity)
+	-- Ergebnis-Modell (falls uebersprungen wurde, jetzt einsetzen)
+	if not petModel then
+		petModel = PetModels.build(pet.id, { effects = false })
+		setModel(petModel)
+	end
+	local height = petModel and petModel:GetAttribute("Height") or 3
+	-- bei Legendary laeuft gerade der Kamera-Zoom (FOV nicht ueberschreiben)
+	local zooming = pet.rarity == "Legendary" and not reduced() and eggCamera.FieldOfView > 40
+	framing(height, if zooming then nil else 38)
+	eggView.ImageColor3 = Color3.new(1, 1, 1)
+	rays.Visible = true
+	for _, ray in rays:GetChildren() do
+		if ray:IsA("Frame") then
+			ray.BackgroundColor3 = rarity.color
+			ray.BackgroundTransparency = pet.rarity == "Legendary" and 0.55 or (pet.rarity == "Epic" and 0.68 or 0.82)
+		end
+	end
+	dim.BackgroundColor3 = Kit.darken(rarity.color, 0.82)
+	tint.BackgroundColor3 = rarity.color
+	tint.BackgroundTransparency = (pet.rarity == "Legendary" or pet.rarity == "Epic") and 0.55 or 0.85
+
+	clearChildren(resultPanel)
+	resultPanel.Visible = true
+	resultPanel:FindFirstChildOfClass("UIStroke").Color = rarity.color
+	label({ Name = "PetName", Text = pet.name, Font = Kit.TitleFont, TextSize = 34, TextColor3 = Kit.lighten(rarity.color, 0.3), TextStrokeTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -20, 0, 40), Position = UDim2.fromOffset(10, 8), ZIndex = 66, Parent = resultPanel })
+	label({
+		Name = "Details",
+		Text = string.format("%s  ·  %s Einnahmen  ·  Chance %s%s", string.upper(rarity.name), PetConfig.multiplierText(pet.multiplier), PetConfig.chanceText(pet.id), result.isNew and "  ·  🆕 NEU!" or ""),
+		Font = Kit.BoldFont, TextSize = 19, TextColor3 = rarity.color, TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 50), ZIndex = 66, Parent = resultPanel,
+	})
+	label({ Text = pet.desc, TextSize = 15, TextColor3 = T.SubText, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -40, 0, 36), Position = UDim2.fromOffset(20, 78), ZIndex = 66, Parent = resultPanel })
+	local row = new("Frame", { Position = UDim2.new(0, 0, 1, -70), Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, ZIndex = 66, Parent = resultPanel }, {
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local equipped = result.equipped == true
+	local _, equipControl = Kit.button({ Name = "Equip", Text = equipped and "✔ Ausgerüstet" or "Ausrüsten", TextSize = 19, Color = equipped and T.Gray or T.Green, Enabled = not equipped, Size = UDim2.fromOffset(200, 56), LayoutOrder = 1, ZIndex = 66, Parent = row }, function()
+		local response = ctx.request("PetEquip", { uid = result.pet.uid })
+		if response.ok then
+			equipped = true
+		else
+			ctx.toast(response.message or "Fehler", "warning")
+		end
+	end)
+	Kit.button({ Name = "Again", Text = "Nochmal " .. Config.formatMoney(currentEgg.price), TextSize = 17, Color = T.Blue, Size = UDim2.fromOffset(230, 56), LayoutOrder = 2, ZIndex = 66, Parent = row }, function()
+		Hatch.start(currentEgg.id)
+	end)
+	Kit.button({ Name = "Close", Text = "Schließen", TextSize = 19, Color = T.DarkRed, Size = UDim2.fromOffset(170, 56), LayoutOrder = 3, ZIndex = 66, Parent = row }, function()
+		Hatch.close()
+	end)
+	-- Ausruesten-Knopf aktualisieren, nachdem er gedrueckt wurde
+	task.spawn(function()
+		while resultPanel.Visible and equipControl.Holder.Parent do
+			if equipped then
+				equipControl.SetText("✔ Ausgerüstet")
+				equipControl.SetEnabled(false)
+				break
+			end
+			task.wait(0.1)
+		end
+	end)
+	-- Zusatzmeldung bei Legendary (erst jetzt, nie vor der Enthuellung)
+	if pet.rarity == "Legendary" and ctx.onLegendary then
+		ctx.onLegendary(pet)
+	end
+	-- Pop-Effekt
+	local pop = eggView:FindFirstChild("Pop") :: UIScale
+	pop.Scale = 0.4
+	Kit.tween(pop, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+end
+
+-------------------------------------------------------------------------------
+-- Phasen 2–4 (pro Frame)
+-------------------------------------------------------------------------------
+local function timeline(result)
+	local pet = PetConfig.PetsById[result.pet.id]
+	local rarityOrder = rarityInfo(pet.rarity).order
+	local fast = reduced()
+	local tier = currentEgg.order -- 1..4: staerkere Eier zittern heftiger
+	local prep = fast and 0.35 or 0.6
+	local shake = fast and 1.0 or 2.0
+	local extra = 0
+	if rarityOrder == 5 then
+		extra = fast and 0.6 or 1.5
+	elseif rarityOrder == 4 then
+		extra = fast and 0.4 or 0.9
+	end
+	return {
+		result = result,
+		pet = pet,
+		t = 0,
+		prep = prep,
+		shakeEnd = prep + shake,
+		extraEnd = prep + shake + extra,
+		tier = tier,
+		rarityOrder = rarityOrder,
+		nextFlash = prep + shake * 0.45,
+		nextSpark = prep,
+		revealed = false,
+	}
+end
+
+local function reveal(state)
+	state.revealed = true
+	local rarity = rarityInfo(state.pet.rarity)
+	playSound("crack")
+	flashScreen(state.rarityOrder >= 4 and 1 or 0.85, state.rarityOrder >= 5 and 0.9 or 0.5)
+	burst(state.rarityOrder >= 5 and 70 or (state.rarityOrder >= 4 and 45 or 26), rarity.color, state.rarityOrder >= 5 and 420 or 300)
+	petModel = PetModels.build(state.pet.id, { effects = false })
+	setModel(petModel)
+	eggModel = nil
+	if state.rarityOrder >= 5 then
+		playSound("legendary")
+		-- kurzer Kamera-Zoom (sanft, auch auf dem Handy angenehm)
+		local height = petModel and petModel:GetAttribute("Height") or 3
+		framing(height, 60)
+		Kit.tween(eggCamera, 0.8, { FieldOfView = 38 }, Enum.EasingStyle.Quad)
+	elseif state.rarityOrder == 4 then
+		playSound("epic")
+	else
+		playSound("reveal")
+	end
+	showResult(state.result)
+end
+
+local function step(dt: number)
+	local state = running
+	if not state then
+		return
+	end
+	state.t += dt
+	local t = state.t
+	local model = eggModel
+	if t < state.prep then
+		-- Phase 2: Ei schwebt herein, Hintergrund dunkelt ab
+		local k = t / state.prep
+		if model then
+			model:PivotTo(CFrame.new(0, (1 - k) * -3, 0) * CFrame.Angles(0, k * math.pi, 0))
+		end
+	elseif t < state.extraEnd then
+		-- Phase 3: Zittern, immer staerker
+		local shakeT = math.clamp((t - state.prep) / (state.shakeEnd - state.prep), 0, 1)
+		local inExtra = t >= state.shakeEnd
+		local amplitude = (0.04 + shakeT * 0.14) * (1 + state.tier * 0.15)
+		local frequency = 14 + shakeT * 22
+		if inExtra then
+			amplitude *= 1.6
+			frequency = 40
+		end
+		if model then
+			model:PivotTo(CFrame.Angles(math.sin(t * frequency) * amplitude * 0.5, t * 0.8, math.sin(t * frequency * 1.3) * amplitude))
+		end
+		if t >= state.nextSpark then
+			state.nextSpark = t + (reduced() and 0.45 or 0.18) * (1 - shakeT * 0.5)
+			burst(2 + state.tier, currentEgg.accent, 140)
+		end
+		if t >= state.nextFlash then
+			state.nextFlash = t + 0.55 - shakeT * 0.25
+			flashScreen(0.25 + shakeT * 0.2, 0.25)
+			playSound("shake")
+		end
+		if inExtra then
+			-- Zusatzphase Epic/Legendary: Ei glueht in Seltenheitsfarbe
+			local color = rarityInfo(state.pet.rarity).color
+			local k = math.clamp((t - state.shakeEnd) / (state.extraEnd - state.shakeEnd), 0, 1)
+			eggView.ImageColor3 = Color3.new(1, 1, 1):Lerp(color, k * 0.8)
+			tint.BackgroundColor3 = color
+			tint.BackgroundTransparency = 1 - k * 0.6
+		end
+	elseif not state.revealed then
+		-- Phase 4: Oeffnung
+		reveal(state)
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Phase 1: Auswahl & Bestaetigung
+-------------------------------------------------------------------------------
+local function showEgg(egg)
+	eggModel = PetModels.buildEgg(egg.id, 1)
+	setModel(eggModel)
+	framing(5, 40)
+	eggView.ImageColor3 = Color3.new(1, 1, 1)
+	local pop = eggView:FindFirstChild("Pop") :: UIScale
+	pop.Scale = 1
+end
+
+function Hatch.confirm(eggId: string)
+	local egg = PetConfig.EggsById[eggId]
+	if not egg or busy then
+		return
+	end
+	currentEgg = egg
+	running = nil
+	overlay.Visible = true
+	resultPanel.Visible = false
+	rays.Visible = false
+	clearChildren(sparks)
+	dim.BackgroundColor3 = Color3.fromRGB(8, 6, 14)
+	dim.BackgroundTransparency = 0.25
+	tint.BackgroundTransparency = 1
+	showEgg(egg)
+	if eggModel then
+		eggModel:PivotTo(CFrame.Angles(0, math.rad(-20), 0))
+	end
+	clearChildren(confirmPanel)
+	confirmPanel.Visible = true
+	local state = ctx.getState()
+	local stageNow = state and state.stats and state.stats.stage or 0
+	local locked = stageNow < egg.requiresStage
+	label({ Text = "🥚 " .. egg.name .. "  ·  " .. egg.subtitle, Font = Kit.TitleFont, TextSize = 26, TextColor3 = T.Gold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 32), Position = UDim2.fromOffset(0, 8), ZIndex = 66, Parent = confirmPanel })
+	local list = new("Frame", { Position = UDim2.fromOffset(14, 44), Size = UDim2.new(1, -28, 0, 84), BackgroundTransparency = 1, ZIndex = 66, Parent = confirmPanel }, {
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	for i, petId in egg.pets do
+		local pet = PetConfig.PetsById[petId]
+		local rarity = rarityInfo(pet.rarity)
+		local cell = new("Frame", { Name = "Chance_" .. petId, Size = UDim2.new(0.2, -7, 1, 0), BackgroundColor3 = Kit.darken(rarity.color, 0.6), LayoutOrder = i, ZIndex = 66, Parent = list }, { Kit.corner(12), Kit.stroke(rarity.color, 2, 0.2) })
+		label({ Text = pet.name, Font = Kit.BoldFont, TextSize = 13, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -8, 0, 32), Position = UDim2.fromOffset(4, 2), ZIndex = 67, Parent = cell })
+		label({ Text = PetConfig.chanceText(petId), Font = Kit.TitleFont, TextSize = 22, TextColor3 = rarity.color, TextStrokeTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 34), ZIndex = 67, Parent = cell })
+		label({ Text = rarity.name .. " · " .. PetConfig.multiplierText(pet.multiplier), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 62), ZIndex = 67, Parent = cell })
+	end
+	local money = ctx.money()
+	local affordable = money >= egg.price
+	local buttonText
+	if locked then
+		buttonText = "🔒 ab Stufe " .. egg.requiresStage
+	elseif not affordable then
+		buttonText = "Fehlt " .. Config.formatMoney(egg.price - money)
+	else
+		buttonText = "Kaufen & öffnen  " .. Config.formatMoney(egg.price)
+	end
+	Kit.button({ Name = "Buy", Text = buttonText, TextSize = 19, Color = T.Green, Enabled = not locked and affordable, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, -8, 1, -12), Size = UDim2.fromOffset(330, 58), ZIndex = 66, Parent = confirmPanel }, function()
+		Hatch.start(egg.id)
+	end)
+	Kit.button({ Name = "Cancel", Text = "Abbrechen", TextSize = 19, Color = T.DarkRed, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 8, 1, -12), Size = UDim2.fromOffset(200, 58), ZIndex = 66, Parent = confirmPanel }, function()
+		Hatch.close()
+	end)
+end
+
+-------------------------------------------------------------------------------
+-- Kauf beim Server, dann Animation
+-------------------------------------------------------------------------------
+function Hatch.start(eggId: string)
+	local egg = PetConfig.EggsById[eggId]
+	if not egg or busy then
+		return
+	end
+	currentEgg = egg
+	busy = true
+	requestCounter += 1
+	local requestId = string.format("%d-%d-%d", player.UserId, requestCounter, math.floor(os.clock() * 1000) % 100000000)
+	local result = ctx.request("EggHatch", { egg = egg.id, requestId = requestId })
+	busy = false
+	if not result.ok or type(result.pet) ~= "table" or not PetConfig.PetsById[result.pet.id] then
+		ctx.toast(result.message or "Das Ei konnte nicht geöffnet werden.", "warning")
+		return
+	end
+	-- Ergebnis steht fest -> Animation
+	overlay.Visible = true
+	confirmPanel.Visible = false
+	resultPanel.Visible = false
+	rays.Visible = false
+	clearChildren(sparks)
+	petModel = nil
+	dim.BackgroundColor3 = Color3.fromRGB(8, 6, 14)
+	dim.BackgroundTransparency = 0.6
+	Kit.tween(dim, 0.4, { BackgroundTransparency = 0.15 })
+	tint.BackgroundTransparency = 1
+	showEgg(egg)
+	skipButton.Parent.Visible = true
+	running = timeline(result)
+	if ctx.onHatched then
+		ctx.onHatched(result)
+	end
+end
+
+-- Animation sofort beenden und Ergebnis zeigen
+function Hatch.skip()
+	local state = running
+	if state and not state.revealed then
+		state.revealed = true
+		petModel = nil
+		local rarity = rarityInfo(state.pet.rarity)
+		flashScreen(0.6, 0.3)
+		burst(12, rarity.color, 220)
+		showResult(state.result)
+	end
+end
+
+function Hatch.init(context)
+	ctx = context
+	build()
+	RunService.RenderStepped:Connect(function(dt)
+		if running then
+			step(math.min(dt, 0.1))
+		end
+		-- Strahlenkranz dreht sich in Phase 5
+		if rays and rays.Visible then
+			rays.Rotation = (rays.Rotation + dt * 18) % 360
+			if petModel and petModel.Parent == eggView then
+				petModel:PivotTo(CFrame.Angles(0, math.sin(os.clock() * 0.8) * 0.5, 0))
+			end
+		end
+	end)
+	-- Antippen des Hintergrunds ueberspringt die Animation
+	dim.InputBegan:Connect(function(input)
+		if running and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+			Hatch.skip()
+		end
+	end)
+end
+
+return Hatch
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">KebabPanels</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPanels  (ModuleScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabPanels
 
@@ -9281,136 +10895,219 @@ function Panels.build(ctx)
 	end
 
 	---------------------------------------------------------------------------
-	-- PETS
+	-- PETS: Eier (mit Drop-Chancen) und Sammlung
 	---------------------------------------------------------------------------
 	do
-		local panel = createPanel("Pets", "Pets", "🐾", T.Pink)
-		local current = "shop"
-		local selected = nil
+		local panel = createPanel("Pets", "Pets & Eier", "🐾", T.Pink)
+		local current = "eggs"
+		local selectedEgg = nil
+		local confirmRelease = nil -- uid, die nach erstem Klick bestaetigt werden muss
 		local _, highlight = tabBar(panel.body, {
-			{ name = "mine", text = "🐾 Meine Pets", color = T.Pink },
-			{ name = "shop", text = "🏪 Pet-Shop", color = T.Purple },
+			{ name = "eggs", text = "🥚 Eier öffnen", color = T.Purple },
+			{ name = "mine", text = "🎒 Meine Pets", color = T.Pink },
 		}, function(name)
 			current = name
 			panel.refresh()
 		end)
-		local summary = label({ Text = "", Font = Kit.BoldFont, TextSize = 15, TextColor3 = T.Gold, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(4, 58), Parent = panel.body })
+		local summary = label({ Name = "Summary", Text = "", Font = Kit.BoldFont, TextSize = 15, TextColor3 = T.Gold, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(4, 58), Parent = panel.body })
 		local list = scrollList(panel.body, UDim2.fromOffset(0, 86), UDim2.new(1, 0, 1, -86))
 
-		local function viewport(parent: Instance, petId: string, bg: Color3)
+		local function viewport(parent: Instance, model: Model?, size: number, position: UDim2, bg: Color3, distanceFactor: number?)
 			local vp = new("ViewportFrame", {
-				Size = UDim2.fromOffset(116, 116),
-				Position = UDim2.new(0, 10, 0.5, -58),
+				Size = UDim2.fromOffset(size, size),
+				Position = position,
 				BackgroundColor3 = bg,
 				Ambient = Color3.fromRGB(190, 190, 190),
 				LightColor = Color3.fromRGB(255, 255, 255),
 				Parent = parent,
-			}, { Kit.corner(14), Kit.stroke(Color3.new(1, 1, 1), 2, 0.5) })
-			local model = PetModels.build(petId)
+			}, { Kit.corner(12), Kit.stroke(Color3.new(1, 1, 1), 2, 0.5) })
 			if model then
 				model.Parent = vp
 				local height = model:GetAttribute("Height") or 3
+				local d = height * (distanceFactor or 1.6) + 2.5
 				local camera = new("Camera", { FieldOfView = 40, Parent = vp })
-				camera.CFrame = CFrame.lookAt(Vector3.new(4.2, height * 0.85, -6.5), Vector3.new(0, height * 0.45, 0))
+				camera.CFrame = CFrame.lookAt(Vector3.new(d * 0.45, height * 0.8, -d), Vector3.new(0, height * 0.45, 0))
 				vp.CurrentCamera = camera
 			end
 			return vp
 		end
 
-		local function petCard(order: number, pet, status: string, equipped: boolean)
-			local rarity = PetConfig.Rarities[pet.rarity]
-			local frame = new("Frame", { Size = UDim2.new(1, 0, 0, 136), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
-				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(pet.id == selected and T.Gold or rarity.color, pet.id == selected and 3 or 2, pet.id == selected and 0 or 0.35),
+		-- Karte eines Eis: Vorschau, Preis, Freischaltung, alle 5 Pets mit Chance + Multiplikator
+		local function eggCard(order: number, egg, state)
+			local stage = state.stats.stage
+			local locked = stage < egg.requiresStage
+			local isSelected = egg.id == selectedEgg
+			local discovered = {}
+			for _, id in state.pets.discovered do
+				discovered[id] = true
+			end
+			local frame = new("Frame", { Name = "Egg_" .. egg.id, Size = UDim2.new(1, 0, 0, 236), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
+				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(isSelected and T.Gold or egg.accent, isSelected and 3 or 2, isSelected and 0 or 0.3),
 			})
-			viewport(frame, pet.id, Kit.darken(rarity.color, 0.55))
-			label({ Text = pet.name, Font = Kit.TitleFont, TextSize = 22, TextColor3 = Kit.lighten(rarity.color, 0.35), TextStrokeTransparency = 0.5, Size = UDim2.new(1, -340, 0, 28), Position = UDim2.fromOffset(140, 8), Parent = frame })
-			Kit.chip(frame, rarity.name, rarity.color, UDim2.fromOffset(140, 40))
-			if equipped then
-				Kit.chip(frame, "Ausgerüstet", T.Green, UDim2.fromOffset(260, 40))
+			viewport(frame, PetModels.buildEgg(egg.id, 1), 150, UDim2.fromOffset(12, 12), Kit.darken(egg.color, 0.55), 1.3)
+			label({ Text = "🥚 " .. egg.name, Font = Kit.TitleFont, TextSize = 24, TextColor3 = Kit.lighten(egg.accent, 0.2), TextStrokeTransparency = 0.5, Size = UDim2.new(1, -380, 0, 30), Position = UDim2.fromOffset(176, 8), Parent = frame })
+			label({ Text = egg.subtitle .. (locked and ("  ·  🔒 ab Unternehmensstufe " .. egg.requiresStage) or "  ·  ✔ freigeschaltet") .. "  ·  geöffnet: " .. tostring((state.pets.opened and state.pets.opened[egg.id]) or 0), TextSize = 14, TextColor3 = locked and Color3.fromRGB(255, 160, 150) or T.SubText, Size = UDim2.new(1, -380, 0, 20), Position = UDim2.fromOffset(176, 38), Parent = frame })
+			local row = new("Frame", { Position = UDim2.fromOffset(176, 64), Size = UDim2.new(1, -188, 0, 164), BackgroundTransparency = 1, Parent = frame }, {
+				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			for i, petId in egg.pets do
+				local pet = PetConfig.PetsById[petId]
+				local rarity = PetConfig.Rarities[pet.rarity]
+				local cell = new("Frame", { Name = "Pet_" .. petId, Size = UDim2.new(0.2, -5, 1, 0), BackgroundColor3 = Kit.darken(rarity.color, 0.62), LayoutOrder = i, Parent = row }, { Kit.corner(12), Kit.stroke(rarity.color, 2, 0.25) })
+				viewport(cell, PetModels.build(petId, { effects = false }), 70, UDim2.new(0.5, -35, 0, 4), Kit.darken(rarity.color, 0.4))
+				label({ Text = pet.name, Font = Kit.BoldFont, TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -6, 0, 30), Position = UDim2.fromOffset(3, 76), Parent = cell })
+				label({ Name = "Chance", Text = PetConfig.chanceText(petId), Font = Kit.TitleFont, TextSize = 20, TextColor3 = rarity.color, TextStrokeTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 106), Parent = cell })
+				label({ Text = PetConfig.multiplierText(pet.multiplier) .. (discovered[petId] and "  ✓" or ""), Font = Kit.BoldFont, TextSize = 13, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 128), Parent = cell })
+				label({ Text = rarity.name, TextSize = 11, TextColor3 = rarity.color, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 146), Parent = cell })
 			end
-			local bonus = {}
-			if pet.incomePct > 0 then
-				table.insert(bonus, "+" .. pet.incomePct .. "% Einnahmen")
-			end
-			if pet.xpPct > 0 then
-				table.insert(bonus, "+" .. pet.xpPct .. "% XP")
-			end
-			if pet.questPct > 0 then
-				table.insert(bonus, "+" .. pet.questPct .. "% Quest-Belohnung")
-			end
-			label({ Text = table.concat(bonus, " · "), Font = Kit.BoldFont, TextSize = 15, TextColor3 = T.Money, Size = UDim2.new(1, -340, 0, 20), Position = UDim2.fromOffset(140, 68), Parent = frame })
-			label({ Text = pet.desc, TextSize = 14, TextColor3 = T.SubText, TextWrapped = true, Size = UDim2.new(1, -340, 0, 36), Position = UDim2.fromOffset(140, 92), Parent = frame })
-			local stage = ctx.getState() and ctx.getState().stats.stage or 0
-			if current == "shop" then
-				if status == "owned" then
-					cardAction(frame, "", "✓ Gekauft", T.Gray, false)
-				elseif status == "locked" then
-					cardAction(frame, Config.formatMoney(pet.price), "🔒 ab Stufe " .. pet.requiresStage, T.Gray, false)
+			label({ Text = Config.formatMoney(egg.price), Font = Kit.TitleFont, TextSize = 20, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromOffset(150, 24), Position = UDim2.fromOffset(12, 166), Parent = frame })
+			local affordable = money() >= egg.price
+			Kit.button({
+				Name = "Open",
+				Text = locked and ("🔒 Stufe " .. egg.requiresStage) or (affordable and "Öffnen" or "Zu teuer"),
+				TextSize = 18,
+				Color = locked and T.Gray or (affordable and T.Green or T.Orange),
+				Enabled = not locked,
+				Size = UDim2.fromOffset(150, 44),
+				Position = UDim2.fromOffset(12, 190),
+				Parent = frame,
+			}, function()
+				ctx.hatchConfirm(egg.id)
+			end)
+		end
+
+		-- Karte einer Pet-Art in der Sammlung (Duplikate zusammengefasst)
+		local function collectionCard(order: number, group, state)
+			local pet = PetConfig.PetsById[group.id]
+			local rarity = PetConfig.Rarities[pet.rarity]
+			local egg = PetConfig.EggsById[pet.egg]
+			local frame = new("Frame", { Name = "Owned_" .. pet.id, Size = UDim2.new(1, 0, 0, 132), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
+				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(group.equipped > 0 and T.Green or rarity.color, group.equipped > 0 and 3 or 2, 0.2),
+			})
+			viewport(frame, PetModels.build(pet.id, { effects = false }), 108, UDim2.new(0, 10, 0.5, -54), Kit.darken(rarity.color, 0.55))
+			label({ Text = pet.name, Font = Kit.TitleFont, TextSize = 21, TextColor3 = Kit.lighten(rarity.color, 0.35), TextStrokeTransparency = 0.5, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -360, 0, 26), Position = UDim2.fromOffset(130, 8), Parent = frame })
+			Kit.chip(frame, rarity.name, rarity.color, UDim2.fromOffset(130, 38))
+			Kit.chip(frame, PetConfig.multiplierText(pet.multiplier) .. " Einnahmen", T.Green, UDim2.fromOffset(255, 38))
+			label({ Text = string.format("Anzahl: %d  ·  ausgerüstet: %d  ·  aus dem %s", #group.uids, group.equipped, egg.name), Font = Kit.BoldFont, TextSize = 14, TextColor3 = T.Gold, Size = UDim2.new(1, -360, 0, 20), Position = UDim2.fromOffset(130, 70), Parent = frame })
+			label({ Text = pet.desc, TextSize = 13, TextColor3 = T.SubText, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -360, 0, 32), Position = UDim2.fromOffset(130, 92), Parent = frame })
+			-- Knoepfe rechts: Ausruesten / Ablegen / Freilassen
+			local buttons = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(210, 120), BackgroundTransparency = 1, Parent = frame }, {
+				new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			local free = group.free[1]
+			local full = #state.pets.equipped >= state.pets.slots
+			Kit.button({ Name = "Equip", Text = full and "Plätze voll" or "Ausrüsten", TextSize = 16, Color = T.Blue, Enabled = free ~= nil and not full, Size = UDim2.fromOffset(210, 36), LayoutOrder = 1, Parent = buttons }, function()
+				act("PetEquip", { uid = free })
+			end)
+			Kit.button({ Name = "Unequip", Text = "Ablegen", TextSize = 16, Color = T.Orange, Enabled = group.equipped > 0, Size = UDim2.fromOffset(210, 36), LayoutOrder = 2, Parent = buttons }, function()
+				act("PetUnequip", { uid = group.equippedUids[1] })
+			end)
+			local confirming = free ~= nil and confirmRelease == free
+			Kit.button({ Name = "Release", Text = confirming and "Wirklich freilassen?" or "Freilassen", TextSize = 15, Color = confirming and T.Red or T.DarkRed, Enabled = free ~= nil, Size = UDim2.fromOffset(210, 36), LayoutOrder = 3, Parent = buttons }, function()
+				if confirmRelease == free then
+					confirmRelease = nil
+					act("PetRelease", { uid = free })
 				else
-					local affordable = money() >= pet.price
-					cardAction(frame, Config.formatMoney(pet.price), affordable and "Kaufen" or ("Fehlt " .. Config.formatMoney(pet.price - money())), affordable and T.Green or T.Orange, affordable, function()
-						act("PetBuy", { id = pet.id })
-					end)
+					confirmRelease = free
+					panel.refresh()
 				end
-			else
-				if equipped then
-					cardAction(frame, "", "Ablegen", T.Orange, true, function()
-						act("PetUnequip", { id = pet.id })
-					end)
-				else
-					cardAction(frame, "", "Ausrüsten", T.Blue, true, function()
-						act("PetEquip", { id = pet.id })
-					end)
-				end
-			end
-			return stage
+			end)
 		end
 
 		function panel.refresh(opts)
-			if opts and opts.pet then
-				selected = opts.pet
-				current = "shop"
+			if opts and opts.egg then
+				selectedEgg = opts.egg
+				current = "eggs"
 			elseif opts and opts.tab then
 				current = opts.tab
 			end
 			highlight(current)
 			clear(list)
 			local state = ctx.getState()
-			if not state then
+			if not state or not state.pets then
 				return
 			end
-			local owned, equipped = {}, {}
-			for _, id in state.pets.owned do
-				owned[id] = true
-			end
-			for _, id in state.pets.equipped do
-				equipped[id] = true
-			end
-			summary.Text = string.format("Ausgerüstet: %d/%d  ·  Pet-Bonus: +%d%% Einnahmen  ·  Kauf auch an den Ständen am Brunnen", #state.pets.equipped, state.pets.max, state.bonus.petIncomePct)
-			local pets = table.clone(PetConfig.Pets)
-			table.sort(pets, function(a, b)
-				if a.id == selected then
-					return true
-				elseif b.id == selected then
-					return false
+			local pets = state.pets
+			local nextSlot = PetConfig.SlotUpgrades[(pets.slotUpgrades or 0) + 1]
+			summary.Text = string.format("Pet-Multiplikator: %s  ·  Plätze: %d/%d  ·  Inventar: %d/%d  ·  Eier stehen am Brunnen",
+				PetConfig.multiplierText(pets.multiplier or 1), #pets.equipped, pets.slots, pets.count or 0, pets.max or PetConfig.MaxInventory)
+			if current == "eggs" then
+				local eggs = table.clone(PetConfig.Eggs)
+				table.sort(eggs, function(a, b)
+					if a.id == selectedEgg then
+						return true
+					elseif b.id == selectedEgg then
+						return false
+					end
+					return a.order < b.order
+				end)
+				for i, egg in eggs do
+					eggCard(i, egg, state)
 				end
-				return a.order < b.order
+				local note = new("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = T.Inset, LayoutOrder = 99, Parent = list }, { Kit.corner(12), Kit.pad(10) })
+				label({ Text = "ℹ️ Jedes Ei enthält 5 Pets: Gewöhnlich 70 % · Ungewöhnlich 20 % · Selten 7 % · Episch 2,9 % · Legendär 0,1 %. Gezogen wird auf dem Server; die Chancen sind fest. Mehrere Pets werden addiert: 1 + Summe(Multiplikator − 1), höchstens " .. PetConfig.multiplierText(PetConfig.MaxMultiplier) .. ".", TextSize = 13, TextWrapped = true, Size = UDim2.fromScale(1, 1), Parent = note })
+				return
+			end
+			-- Sammlung: Kopfzeile mit "Beste ausruesten" und Platz kaufen
+			local top = new("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, LayoutOrder = 0, Parent = list }, {
+				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			Kit.button({ Name = "EquipBest", Text = "⭐ Beste ausrüsten", TextSize = 17, Color = T.Green, Enabled = (pets.count or 0) > 0, Size = UDim2.fromOffset(230, 50), LayoutOrder = 1, Parent = top }, function()
+				act("PetEquipBest")
 			end)
-			local shown = 0
-			for i, pet in pets do
-				local status = PetConfig.status(pet, state.stats.stage, owned)
-				if current == "shop" or owned[pet.id] then
-					shown += 1
-					petCard(i, pet, status, equipped[pet.id] == true)
+			if nextSlot then
+				local stageOk = state.stats.stage >= nextSlot.requiresStage
+				Kit.button({
+					Name = "BuySlot",
+					Text = stageOk and string.format("➕ %d. Platz  %s", nextSlot.slots, Config.formatMoney(nextSlot.price)) or string.format("➕ %d. Platz ab Stufe %d", nextSlot.slots, nextSlot.requiresStage),
+					TextSize = 16, Color = T.Blue, Enabled = stageOk and money() >= nextSlot.price, Size = UDim2.fromOffset(300, 50), LayoutOrder = 2, Parent = top,
+				}, function()
+					act("PetBuySlot")
+				end)
+			end
+			-- nach Pet-Art gruppieren, staerkste zuerst
+			local groups, byId = {}, {}
+			local equippedSet = {}
+			for _, uid in pets.equipped do
+				equippedSet[uid] = true
+			end
+			for _, entry in pets.inventory do
+				local group = byId[entry.id]
+				if not group then
+					group = { id = entry.id, uids = {}, free = {}, equippedUids = {}, equipped = 0 }
+					byId[entry.id] = group
+					table.insert(groups, group)
+				end
+				table.insert(group.uids, entry.uid)
+				if equippedSet[entry.uid] then
+					group.equipped += 1
+					table.insert(group.equippedUids, entry.uid)
+				else
+					table.insert(group.free, entry.uid)
 				end
 			end
-			if shown == 0 then
-				local empty = new("Frame", { Size = UDim2.new(1, 0, 0, 90), BackgroundColor3 = T.Inset, Parent = list }, { Kit.corner(14), Kit.pad(12) })
-				label({ Text = "Du hast noch kein Pet. Besuche die Pet-Stände rund um den Brunnen oder öffne den Pet-Shop!", TextWrapped = true, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = empty })
+			for _, group in groups do
+				table.sort(group.free)
+				table.sort(group.equippedUids)
+			end
+			table.sort(groups, function(a, b)
+				local pa, pb = PetConfig.PetsById[a.id], PetConfig.PetsById[b.id]
+				if pa.multiplier ~= pb.multiplier then
+					return pa.multiplier > pb.multiplier
+				end
+				return pa.order < pb.order
+			end)
+			for i, group in groups do
+				collectionCard(i, group, state)
+			end
+			if #groups == 0 then
+				local empty = new("Frame", { Size = UDim2.new(1, 0, 0, 90), BackgroundColor3 = T.Inset, LayoutOrder = 1, Parent = list }, { Kit.corner(14), Kit.pad(12) })
+				label({ Text = "Du hast noch kein Pet. Öffne ein Ei am Brunnen in der Stadtmitte (Basic Egg ab Unternehmensstufe 3)!", TextWrapped = true, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = empty })
 			end
 		end
 		panel.onClose = function()
-			selected = nil
+			selectedEgg = nil
+			confirmRelease = nil
 		end
 	end
 
@@ -9490,7 +11187,7 @@ function Panels.build(ctx)
 				{ "🧍 Kunde alle", s.spawnInterval > 0 and fmtSeconds(s.spawnInterval) or "–", T.Teal },
 				{ "👨‍🍳 Mitarbeiter", string.format("%d (Theke %d · Prod. %d)", s.staff, s.servingStaff, s.extraStaff), T.Teal },
 				{ "🏭 Produktion", Config.formatMoney(s.passivePerSec) .. "/s", T.Orange },
-				{ "📈 Bonus gesamt", string.format("+%d%% (Level %d%% · Pets %d%%)", math.floor(state.bonus.incomePct + 0.5), state.bonus.levelPct, state.bonus.petIncomePct), T.Gold },
+				{ "📈 Bonus gesamt", string.format("+%d%% (Level +%d%% · Pets %s)", math.floor(state.bonus.incomePct + 0.5), state.bonus.levelPct, PetConfig.multiplierText(state.bonus.petMultiplier or 1)), T.Gold },
 				{ "🧾 Verkäufe", tostring(state.sales), T.Red },
 				{ "💰 Insgesamt verdient", Config.formatMoney(state.totalEarned), T.Green },
 				{ "💾 Speichern", state.saveEnabled and "aktiv" or "AUS (siehe Optionen)", state.saveEnabled and T.Green or T.Red },
@@ -9538,7 +11235,7 @@ function Panels.build(ctx)
 			clear(list)
 			local settings = ctx.settings
 			local order = 0
-			for _, entry in { { "Popups", "💵 Geld-Anzeige bei Verkäufen" }, { "Arrow", "➡ Tutorial-Pfeil anzeigen" }, { "DayNight", "🌙 Tag-/Nacht-Wechsel" }, { "ShowPets", "🐾 Pets anderer Spieler anzeigen" } } do
+			for _, entry in { { "Popups", "💵 Geld-Anzeige bei Verkäufen" }, { "Arrow", "➡ Tutorial-Pfeil anzeigen" }, { "DayNight", "🌙 Tag-/Nacht-Wechsel" }, { "ShowPets", "🐾 Pets anderer Spieler anzeigen" }, { "ReduceFX", "✨ Effekte reduzieren (schwache Geräte)" }, { "Sounds", "🔊 Soundeffekte beim Ei-Öffnen" }, { "RareAnnounce", "🌟 Meldungen über seltene Pets anderer" } } do
 				order += 1
 				local key = entry[1]
 				local on = settings[key] ~= false
@@ -9594,7 +11291,7 @@ function Panels.build(ctx)
 end
 
 return Panels
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX19"><Properties><string name="Name">KebabPetFollow</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX20"><Properties><string name="Name">KebabPetFollow</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPetFollow  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabPetFollow
 
@@ -9624,13 +11321,13 @@ local FOLLOW_SPEED = 9 -- je hoeher, desto direkter folgt das Pet
 local TURN_SPEED = 8
 local MAX_DISTANCE = 220 -- weiter entfernte Pets werden nicht animiert
 local TELEPORT_DISTANCE = 60 -- springt der Spieler weit (Teleport), springt das Pet mit
-local FLYING = { dragon = true }
-
--- Positionen hinter dem Spieler (rechts, links, mittig) relativ zum Root
+-- Formation hinter dem Spieler (bis zu 5 Plaetze) relativ zum Root
 local SLOT_OFFSETS = {
 	Vector3.new(3.2, 0, 3.2),
 	Vector3.new(-3.2, 0, 3.2),
-	Vector3.new(0, 0, 5.4),
+	Vector3.new(0, 0, 5.6),
+	Vector3.new(5.8, 0, 6.2),
+	Vector3.new(-5.8, 0, 6.2),
 }
 
 local folder = Instance.new("Folder")
@@ -9684,6 +11381,16 @@ local function groundY(position: Vector3, fallback: number): number
 	return fallback
 end
 
+-- "Effekte reduzieren": Partikel und Lichter der Pets aus
+local function applyEffects(model: Model)
+	local enabled = localPlayer:GetAttribute("KS_ReduceFX") ~= true
+	for _, x in model:GetDescendants() do
+		if x:IsA("ParticleEmitter") or x:IsA("PointLight") then
+			x.Enabled = enabled
+		end
+	end
+end
+
 local function rebuild(player: Player)
 	local entry = owners[player]
 	if not entry then
@@ -9708,6 +11415,13 @@ local function rebuild(player: Player)
 				local root = rootOf(player)
 				local start = root and (root.CFrame * CFrame.new(SLOT_OFFSETS[count])).Position or Vector3.zero
 				local height = model:GetAttribute("Height")
+				local fx = {}
+				for _, x in model:GetChildren() do
+					if x:IsA("BasePart") and x:GetAttribute("FX") then
+						table.insert(fx, { part = x, base = x.Transparency })
+					end
+				end
+				applyEffects(model)
 				model:PivotTo(CFrame.new(start))
 				model.Parent = folder
 				table.insert(entry.pets, {
@@ -9719,6 +11433,8 @@ local function rebuild(player: Player)
 					height = type(height) == "number" and height or 2,
 					phase = math.random() * math.pi * 2,
 					placed = root ~= nil,
+					fly = PetConfig.PetsById[id].fly == true,
+					fx = fx,
 				})
 			end
 		end
@@ -9762,6 +11478,15 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerAdded:Connect(track)
 Players.PlayerRemoving:Connect(untrack)
+localPlayer:GetAttributeChangedSignal("KS_ReduceFX"):Connect(function()
+	for _, entry in owners do
+		for _, pet in entry.pets do
+			if pet.model then
+				applyEffects(pet.model)
+			end
+		end
+	end
+end)
 localPlayer:GetAttributeChangedSignal("KS_ShowPets"):Connect(function()
 	for player in owners do
 		rebuild(player)
@@ -9808,7 +11533,7 @@ RunService.RenderStepped:Connect(function(dt)
 						local floor = groundY(pet.position, rootCf.Position.Y - 3)
 						local moving = (target - pet.position).Magnitude > 0.6
 						local hover
-						if FLYING[pet.id] then
+						if pet.fly then
 							hover = 3.5 + math.sin(clock * 2.2 + pet.phase) * 0.6
 						elseif moving then
 							hover = math.abs(math.sin(clock * 9 + pet.phase)) * 0.6 -- kleine Huepfer beim Laufen
@@ -9826,6 +11551,10 @@ RunService.RenderStepped:Connect(function(dt)
 						local diff = (wantYaw - pet.yaw + math.pi) % (2 * math.pi) - math.pi
 						pet.yaw += diff * turnAlpha
 						model:PivotTo(CFrame.new(pet.position.X, floor + hover, pet.position.Z) * CFrame.Angles(0, pet.yaw, 0))
+						-- Aura pulsiert (Epic/Legendary)
+						for _, fx in pet.fx do
+							fx.part.Transparency = math.clamp(fx.base + math.sin(clock * 3 + pet.phase) * 0.15, 0, 1)
+						end
 					end
 				end
 			end
@@ -9840,7 +11569,7 @@ task.spawn(function()
 		refreshFilter()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">KebabUIKit</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">KebabUIKit</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabUIKit  (ModuleScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabUIKit
 
@@ -10177,7 +11906,7 @@ function Kit.updateScale()
 end
 
 return Kit
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX21"><Properties><string name="Name">KebabWorldFX</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX22"><Properties><string name="Name">KebabWorldFX</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabWorldFX  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabWorldFX
 	(Alternative, falls StarterPlayerScripts in Studio Lite fehlt: StarterGui)
@@ -10227,6 +11956,16 @@ local rotors = {}
 local beltItems = {} -- [BasePart] = { from, to, phase }
 local lampLights = {}
 local petDisplays = {} -- [Model] = { base, phase }
+local eggDisplays = {} -- [Model] = { base, phase }
+
+track("KebabEggDisplay", function(model)
+	local base = model:GetAttribute("BaseCFrame")
+	if model:IsA("Model") and typeof(base) == "CFrame" then
+		eggDisplays[model] = { base = base, phase = math.random() * math.pi * 2 }
+	end
+end, function(model)
+	eggDisplays[model] = nil
+end)
 
 track("KebabPetDisplay", function(model)
 	local base = model:GetAttribute("BaseCFrame")
@@ -10303,6 +12042,13 @@ RunService.RenderStepped:Connect(function(dt)
 		if model.Parent and (info.base.Position - cameraPosition).Magnitude < 140 then
 			local t = beltTime + info.phase
 			model:PivotTo(info.base * CFrame.new(0, 0.25 + math.sin(t * 2) * 0.25, 0) * CFrame.Angles(0, t * 0.6, 0))
+		end
+	end
+	-- Eier schweben und drehen sich langsam, mit leichtem Wackeln
+	for model, info in eggDisplays do
+		if model.Parent and (info.base.Position - cameraPosition).Magnitude < 180 then
+			local t = beltTime + info.phase
+			model:PivotTo(info.base * CFrame.new(0, 0.6 + math.sin(t * 1.4) * 0.5, 0) * CFrame.Angles(0, t * 0.5, math.sin(t * 2.3) * 0.05))
 		end
 	end
 	for part, info in beltItems do
@@ -10432,42 +12178,33 @@ local function updateCenterPads()
 	end
 end
 
--- Pet-Staende: Statuszeile pro Spieler (gekauft / gesperrt / Preis)
+-- Ei-Stationen: Statuszeile pro Spieler (gesperrt / Preis, bezahlbar oder nicht)
 local lastState = nil
 local function updatePetStalls(state)
 	lastState = state
 	local world = Workspace:FindFirstChild("KebabWorld")
 	local plaza = world and world:FindFirstChild("PetPlaza")
-	if not plaza or type(state.pets) ~= "table" then
+	if not plaza then
 		return
 	end
-	local ownedPets, equipped = {}, {}
-	for _, id in state.pets.owned or {} do
-		ownedPets[id] = true
-	end
-	for _, id in state.pets.equipped or {} do
-		equipped[id] = true
-	end
-	local stage = state.stats and state.stats.stage or 1
+	local stage = state.stats and state.stats.stage or 0
+	local money = player:GetAttribute("Money")
+	money = type(money) == "number" and money or (state.money or 0)
 	for _, prompt in plaza:GetDescendants() do
-		local petId = prompt:IsA("ProximityPrompt") and prompt:GetAttribute("OpenPet")
-		local pet = petId and PetConfig.PetsById[petId]
-		local info = pet and prompt.Parent and prompt.Parent:FindFirstChild("PetInfo")
+		local eggId = prompt:IsA("ProximityPrompt") and prompt:GetAttribute("OpenEgg")
+		local egg = eggId and PetConfig.EggsById[eggId]
+		local info = egg and prompt.Parent and prompt.Parent:FindFirstChild("EggInfo")
 		local label = info and info:FindFirstChild("Status")
 		if label and label:IsA("TextLabel") then
-			local status = PetConfig.status(pet, stage, ownedPets)
-			if status == "owned" then
-				label.Text = equipped[pet.id] and "✅ Ausgeruestet" or "✔ Gekauft"
-				label.TextColor3 = Color3.fromRGB(120, 230, 120)
-				prompt.ActionText = "Ansehen & ausruesten"
-			elseif status == "locked" then
-				label.Text = string.format("🔒 ab Stufe %d", pet.requiresStage)
+			if PetConfig.eggStatus(egg, stage) == "locked" then
+				label.Text = string.format("🔒 ab Unternehmensstufe %d", egg.requiresStage)
 				label.TextColor3 = Color3.fromRGB(255, 150, 150)
-				prompt.ActionText = "Ansehen"
+				prompt.ActionText = "Ei ansehen"
 			else
-				label.Text = Config.formatMoney(pet.price)
-				label.TextColor3 = Color3.fromRGB(255, 225, 90)
-				prompt.ActionText = "Ansehen & kaufen"
+				local affordable = money >= egg.price
+				label.Text = Config.formatMoney(egg.price) .. (affordable and "  ✔" or "")
+				label.TextColor3 = affordable and Color3.fromRGB(120, 235, 120) or Color3.fromRGB(255, 225, 90)
+				prompt.ActionText = "Ei öffnen"
 			end
 		end
 	end
@@ -10488,6 +12225,9 @@ player:GetAttributeChangedSignal("Money"):Connect(function()
 	if os.clock() - lastPadUpdate > 1 then
 		lastPadUpdate = os.clock()
 		updateCenterPads()
+		if lastState then
+			updatePetStalls(lastState)
+		end
 	end
 end)
 task.spawn(function()

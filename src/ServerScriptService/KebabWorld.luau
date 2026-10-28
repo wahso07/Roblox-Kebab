@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Layout = require(script.Parent:WaitForChild("KebabLayout"))
+local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 local PetModels = require(ReplicatedStorage:WaitForChild("KebabPetModels"))
 local Parts = require(script.Parent:WaitForChild("KebabParts"))
@@ -313,109 +314,228 @@ local function stallFrame(angleDeg: number, radius: number): CFrame
 	return CFrame.lookAt(position, Vector3.new(0, Layout.ISLAND_TOP, 0))
 end
 
-local function buildPetStalls(root: Instance)
-	local folder = Parts.folder(root, "PetPlaza")
-	local white = Color3.fromRGB(250, 248, 240)
-	for _, stall in PetConfig.Stalls do
-		local f = stallFrame(stall.angle, Layout.PET_STALL_RADIUS)
-		local m = Parts.model(folder, "PetStall_" .. stall.id)
-		local W, D, H = 16, 10, 9
-		-- Boden, Rueckwand, Eckpfosten
-		Parts.block(m, "Floor", f * CFrame.new(0, 0.3, 0), Vector3.new(W, 0.6, D), Color3.fromRGB(235, 225, 205), Enum.Material.Marble)
-		Parts.block(m, "Trim", f * CFrame.new(0, 0.35, -D / 2 + 0.2), Vector3.new(W, 0.5, 0.4), stall.color)
-		Parts.block(m, "BackWall", f * CFrame.new(0, 0.6 + H / 2, D / 2 - 0.4), Vector3.new(W, H, 0.8), stall.color)
-		Parts.block(m, "BackPanel", f * CFrame.new(0, 0.6 + H * 0.55, D / 2 - 0.85), Vector3.new(W - 3, H * 0.55, 0.1), white)
-		for _, x in { -W / 2 + 0.5, W / 2 - 0.5 } do
-			Parts.block(m, "Post", f * CFrame.new(x, 0.6 + H / 2, -D / 2 + 0.6), Vector3.new(0.8, H, 0.8), white, Enum.Material.Wood)
-			Parts.block(m, "SideWall", f * CFrame.new(x, 0.6 + 1.5, 0.6), Vector3.new(0.6, 3, D - 2), stall.color)
+-- Infotafel einer Ei-Station: Name, Preis, Freischaltung, 5 Pets mit Chance und Multiplikator
+local function eggBoard(parent: Instance, cf: CFrame, egg, theme)
+	local board = Parts.block(parent, "InfoBoard", cf, Vector3.new(13, 6.5, 0.5), theme.board, theme.boardMaterial)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = face == Enum.NormalId.Front and "BoardGui" or "BoardGuiBack"
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		gui.LightInfluence = 0
+		gui.MaxDistance = 160
+		gui.Parent = board
+		local layout = Instance.new("UIListLayout")
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		layout.Parent = gui
+		local function line(order: number, text: string, height: number, color: Color3, font: Enum.Font?)
+			local label = Instance.new("TextLabel")
+			label.Name = "Line" .. order
+			label.LayoutOrder = order
+			label.Size = UDim2.new(0.94, 0, height, 0)
+			label.BackgroundTransparency = 1
+			label.Text = text
+			label.TextScaled = true
+			label.Font = font or Enum.Font.GothamBold
+			label.TextColor3 = color
+			label.TextStrokeTransparency = 0.5
+			label.Parent = gui
+			return label
 		end
-		-- gestreiftes Vordach, leicht zur Front geneigt
-		local stripes = 8
-		for i = 0, stripes - 1 do
-			local x = -W / 2 - 0.5 + (i + 0.5) * ((W + 1) / stripes)
-			Parts.block(m, "Awning", f * CFrame.new(x, H + 1.0, 0) * CFrame.Angles(math.rad(-10), 0, 0), Vector3.new((W + 1) / stripes + 0.02, 0.35, D + 1.5), i % 2 == 0 and stall.color or white, Enum.Material.Fabric)
-		end
-		-- Schild ueber dem Stand (beidseitig lesbar)
-		Parts.sign(m, "StallSign", f * CFrame.new(0, H + 3.6, -D / 2 + 1), Vector3.new(13, 2.8, 0.5), "🐾 " .. string.upper(stall.name), {
-			background = stall.color,
-			pixelsPerStud = 24,
-			doubleSided = true,
-		})
-		-- Lichterkette an der Vorderkante + warmes Licht
-		for i = 0, 6 do
-			local bulb = Parts.ball(m, "Bulb", (f * CFrame.new(-W / 2 + 1 + i * (W - 2) / 6, H + 0.15, -D / 2 - 0.2)).Position, 0.6, Color3.fromRGB(255, 225, 150), Enum.Material.Neon, { CanCollide = false, CastShadow = false })
-			bulb:AddTag("KebabLampBulb")
-		end
-		local glow = Parts.block(m, "StallLight", f * CFrame.new(0, H - 0.3, 0), Vector3.new(4, 0.2, 2), Color3.fromRGB(255, 240, 210), Enum.Material.Neon, { CanCollide = false })
-		Parts.light(glow, Color3.fromRGB(255, 225, 180), 22, 1.2, "spot")
-
-		-- Ausstellungs-Sockel mit Pet-Modellen
-		local pets = {}
-		for _, pet in PetConfig.Pets do
-			if pet.stall == stall.id then
-				table.insert(pets, pet)
-			end
-		end
-		for i, pet in pets do
-			local x = (i - (#pets + 1) / 2) * 4.8
-			local pedestalCf = f * CFrame.new(x, 0.6, 0.5)
+		line(1, "🥚 " .. string.upper(egg.name) .. "  ·  " .. egg.subtitle, 0.17, theme.title, Enum.Font.FredokaOne)
+		line(2, string.format("%s  ·  ab Stufe %d", Config.formatMoney(egg.price), egg.requiresStage), 0.11, Color3.fromRGB(255, 235, 140))
+		for i, petId in egg.pets do
+			local pet = PetConfig.PetsById[petId]
 			local rarity = PetConfig.Rarities[pet.rarity]
-			local pedestal = Parts.cylinderV(m, "Pedestal", pedestalCf * CFrame.new(0, 1.1, 0), 2.2, 3.4, white, Enum.Material.Marble)
-			Parts.cylinderV(m, "RarityRing", pedestalCf * CFrame.new(0, 2.25, 0), 0.15, 3.6, rarity.color, Enum.Material.Neon, { CanCollide = false })
-			local model = PetModels.build(pet.id)
-			if model then
-				model.Name = "Display_" .. pet.id
-				model:PivotTo(pedestalCf * CFrame.new(0, 2.3, 0))
-				model:SetAttribute("BaseCFrame", pedestalCf * CFrame.new(0, 2.3, 0))
-				model:AddTag("KebabPetDisplay")
-				model.Parent = m
-			end
-			local info = Instance.new("BillboardGui")
-			info.Name = "PetInfo"
-			info.Size = UDim2.fromScale(6, 2.2)
-			info.StudsOffset = Vector3.new(0, 5.2, 0)
-			info.MaxDistance = 45
-			info.LightInfluence = 0
-			info.Parent = pedestal
-			local nameLabel = Instance.new("TextLabel")
-			nameLabel.Name = "Title"
-			nameLabel.Size = UDim2.fromScale(1, 0.5)
-			nameLabel.BackgroundTransparency = 1
-			nameLabel.Font = Enum.Font.FredokaOne
-			nameLabel.TextScaled = true
-			nameLabel.TextColor3 = rarity.color
-			nameLabel.TextStrokeTransparency = 0.3
-			nameLabel.Text = pet.name
-			nameLabel.Parent = info
-			local detail = Instance.new("TextLabel")
-			detail.Name = "Status"
-			detail.Position = UDim2.fromScale(0, 0.5)
-			detail.Size = UDim2.fromScale(1, 0.5)
-			detail.BackgroundTransparency = 1
-			detail.Font = Enum.Font.GothamBold
-			detail.TextScaled = true
-			detail.TextColor3 = Color3.new(1, 1, 1)
-			detail.TextStrokeTransparency = 0.3
-			detail.Text = string.format("%s · ab Stufe %d", rarity.name, pet.requiresStage)
-			detail.Parent = info
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "PetPrompt"
-			prompt.ActionText = "Ansehen & kaufen"
-			prompt.ObjectText = pet.name
-			prompt.KeyboardKeyCode = Enum.KeyCode.E
-			prompt.MaxActivationDistance = 10
-			prompt.RequiresLineOfSight = false
-			prompt:SetAttribute("OpenPet", pet.id)
-			prompt.Parent = pedestal
+			line(2 + i, string.format("%s  %s  ·  %s  ·  %s", rarity.name, pet.name, PetConfig.chanceText(petId), PetConfig.multiplierText(pet.multiplier)), 0.12, rarity.color)
 		end
-		-- Pflanzen neben dem Stand
-		for _, x in { -W / 2 - 1.8, W / 2 + 1.8 } do
-			local potCf = f * CFrame.new(x, 0, -D / 2 + 1.5)
-			Parts.column(m, "Pot", potCf, 0, 0, 0, 1.8, 2.4, Color3.fromRGB(176, 88, 62), Enum.Material.Brick)
-			Parts.ball(m, "Shrub", (potCf * CFrame.new(0, 2.8, 0)).Position, 2.8, Color3.fromRGB(70, 150, 70), Enum.Material.Grass)
+		line(9, "Drop-Chancen sind fest und werden vom Server gezogen.", 0.08, Color3.fromRGB(220, 220, 230), Enum.Font.Gotham)
+	end
+	return board
+end
+
+-- Stil je Ei: Plattform, Saeulen, Dekoration
+local EGG_THEMES = {
+	basic = {
+		floor = Color3.fromRGB(170, 125, 80), floorMaterial = Enum.Material.WoodPlanks,
+		trim = Color3.fromRGB(110, 200, 90), pillar = Color3.fromRGB(250, 248, 240), pillarMaterial = Enum.Material.Wood,
+		board = Color3.fromRGB(60, 120, 60), title = Color3.fromRGB(255, 255, 255), light = Color3.fromRGB(255, 240, 200),
+	},
+	premium = {
+		floor = Color3.fromRGB(235, 235, 245), floorMaterial = Enum.Material.Marble,
+		trim = Color3.fromRGB(255, 200, 60), pillar = Color3.fromRGB(50, 105, 210), pillarMaterial = Enum.Material.SmoothPlastic,
+		board = Color3.fromRGB(30, 60, 140), title = Color3.fromRGB(255, 215, 90), light = Color3.fromRGB(160, 200, 255),
+	},
+	elite = {
+		floor = Color3.fromRGB(60, 40, 90), floorMaterial = Enum.Material.Slate,
+		trim = Color3.fromRGB(120, 240, 255), pillar = Color3.fromRGB(150, 80, 230), pillarMaterial = Enum.Material.Glass,
+		board = Color3.fromRGB(40, 25, 70), title = Color3.fromRGB(150, 240, 255), light = Color3.fromRGB(190, 120, 255),
+	},
+	legendary = {
+		floor = Color3.fromRGB(28, 24, 34), floorMaterial = Enum.Material.Basalt,
+		trim = Color3.fromRGB(255, 200, 50), pillar = Color3.fromRGB(255, 200, 50), pillarMaterial = Enum.Material.Metal,
+		board = Color3.fromRGB(20, 16, 26), title = Color3.fromRGB(255, 210, 70), light = Color3.fromRGB(255, 210, 120),
+	},
+}
+
+local function buildEggStations(root: Instance)
+	local folder = Parts.folder(root, "PetPlaza")
+	for _, egg in PetConfig.Eggs do
+		local theme = EGG_THEMES[egg.id]
+		local f = stallFrame(egg.angle, Layout.PET_STALL_RADIUS)
+		local m = Parts.model(folder, "EggStation_" .. egg.id)
+		m:SetAttribute("EggId", egg.id)
+		-- runde Plattform mit leuchtendem Rand
+		Parts.cylinderV(m, "Platform", f * CFrame.new(0, 0.3, 0), 0.6, 14, theme.floor, theme.floorMaterial)
+		Parts.cylinderV(m, "PlatformTrim", f * CFrame.new(0, 0.35, 0), 0.5, 14.6, theme.trim, Enum.Material.Neon, { CanCollide = false })
+		-- Sockel mit Ei (schwebt und dreht sich per KebabWorldFX)
+		local pedestal = Parts.cylinderV(m, "Pedestal", f * CFrame.new(0, 1.8, 0), 2.4, 5, theme.pillar, theme.pillarMaterial)
+		Parts.cylinderV(m, "PedestalTop", f * CFrame.new(0, 3.1, 0), 0.25, 5.6, theme.trim, Enum.Material.Neon, { CanCollide = false })
+		local eggModel = PetModels.buildEgg(egg.id, 1.5)
+		if eggModel then
+			local baseCf = f * CFrame.new(0, 3.6, 0)
+			eggModel.Name = "DisplayEgg"
+			eggModel:PivotTo(baseCf)
+			eggModel:SetAttribute("BaseCFrame", baseCf)
+			eggModel:AddTag("KebabEggDisplay")
+			for _, x in eggModel:GetDescendants() do
+				if x:IsA("BasePart") then
+					x.CanCollide = false
+					x.CanQuery = false
+				end
+			end
+			eggModel.Parent = m
+		end
+		local glow = Parts.block(m, "EggLight", f * CFrame.new(0, 3.3, 0), Vector3.new(1, 0.2, 1), theme.light, Enum.Material.Neon, { CanCollide = false, Transparency = 1 })
+		Parts.light(glow, theme.light, 18, egg.id == "legendary" and 2.5 or 1.5)
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Name = "EggSparkles"
+		sparkle.Rate = egg.order * 3
+		sparkle.Lifetime = NumberRange.new(1, 2)
+		sparkle.Speed = NumberRange.new(1, 3)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) })
+		sparkle.Color = ColorSequence.new(theme.trim)
+		sparkle.LightEmission = 0.8
+		sparkle.Parent = glow
+
+		-- Anzeige ueber dem Ei (wird pro Spieler vom Client gefuellt: Preis / gesperrt)
+		local info = Instance.new("BillboardGui")
+		info.Name = "EggInfo"
+		info.Size = UDim2.fromScale(9, 2.6)
+		info.StudsOffset = Vector3.new(0, 13.5, 0)
+		info.MaxDistance = 90
+		info.LightInfluence = 0
+		info.Parent = pedestal
+		local title = Instance.new("TextLabel")
+		title.Name = "Title"
+		title.Size = UDim2.fromScale(1, 0.55)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.FredokaOne
+		title.TextScaled = true
+		title.TextColor3 = theme.title
+		title.TextStrokeTransparency = 0.2
+		title.Text = egg.name
+		title.Parent = info
+		local status = Instance.new("TextLabel")
+		status.Name = "Status"
+		status.Position = UDim2.fromScale(0, 0.55)
+		status.Size = UDim2.fromScale(1, 0.45)
+		status.BackgroundTransparency = 1
+		status.Font = Enum.Font.GothamBold
+		status.TextScaled = true
+		status.TextColor3 = Color3.fromRGB(255, 225, 90)
+		status.TextStrokeTransparency = 0.3
+		status.Text = string.format("%s · ab Stufe %d", Config.formatMoney(egg.price), egg.requiresStage)
+		status.Parent = info
+
+		-- Interaktion: oeffnet das Hatching-Menue fuer dieses Ei
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "EggPrompt"
+		prompt.ActionText = "Ei ansehen & öffnen"
+		prompt.ObjectText = egg.name
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.MaxActivationDistance = 12
+		prompt.RequiresLineOfSight = false
+		prompt:SetAttribute("OpenEgg", egg.id)
+		prompt.Parent = pedestal
+
+		-- Vorschau der 5 Pets im Halbkreis vor dem Ei, mit Chance darueber
+		for i, petId in egg.pets do
+			local angle = math.rad(-64 + (i - 1) * 32)
+			local local_ = CFrame.new(math.sin(angle) * 5.4, 0, -math.cos(angle) * 5.4)
+			local spotCf = f * local_
+			local rarity = PetConfig.Rarities[PetConfig.PetsById[petId].rarity]
+			local stand = Parts.cylinderV(m, "PreviewStand", spotCf * CFrame.new(0, 0.9, 0), 0.6, 2.4, theme.pillar, theme.pillarMaterial)
+			Parts.cylinderV(m, "PreviewRing", spotCf * CFrame.new(0, 1.22, 0), 0.06, 2.5, rarity.color, Enum.Material.Neon, { CanCollide = false })
+			local preview = PetModels.build(petId, { effects = false })
+			if preview then
+				local scale = 0.7
+				preview:ScaleTo(scale)
+				local baseCf = CFrame.lookAt((spotCf * CFrame.new(0, 1.25, 0)).Position, (f * CFrame.new(0, 1.25, -20)).Position)
+				preview.Name = "Preview_" .. petId
+				preview:PivotTo(baseCf)
+				preview:SetAttribute("BaseCFrame", baseCf)
+				preview:AddTag("KebabPetDisplay")
+				preview.Parent = m
+			end
+			local chance = Instance.new("BillboardGui")
+			chance.Name = "Chance"
+			chance.Size = UDim2.fromScale(3.4, 1.1)
+			chance.StudsOffset = Vector3.new(0, 3.6, 0)
+			chance.MaxDistance = 40
+			chance.LightInfluence = 0
+			chance.Parent = stand
+			local text = Instance.new("TextLabel")
+			text.Size = UDim2.fromScale(1, 1)
+			text.BackgroundTransparency = 1
+			text.Font = Enum.Font.GothamBold
+			text.TextScaled = true
+			text.TextColor3 = rarity.color
+			text.TextStrokeTransparency = 0.2
+			text.Text = PetConfig.chanceText(petId) .. "  " .. PetConfig.multiplierText(PetConfig.PetsById[petId].multiplier)
+			text.Parent = chance
+		end
+
+		-- Infotafel hinter dem Ei auf zwei Pfosten
+		for _, x in { -6, 6 } do
+			Parts.block(m, "BoardPost", f * CFrame.new(x, 7.2, 4.6), Vector3.new(0.6, 13.2, 0.6), theme.pillar, theme.pillarMaterial)
+		end
+		eggBoard(m, f * CFrame.new(0, 10.8, 4.6), egg, theme)
+
+		-- Dekoration passend zum Preisniveau
+		if egg.id == "basic" then
+			for _, x in { -6.5, 6.5 } do
+				local potCf = f * CFrame.new(x, 0.6, 1.5)
+				Parts.column(m, "Pot", potCf, 0, 0, 0, 1.4, 1.8, Color3.fromRGB(176, 88, 62), Enum.Material.Brick)
+				Parts.ball(m, "Flowers", (potCf * CFrame.new(0, 1.9, 0)).Position, 1.9, Color3.fromRGB(240, 120, 160), Enum.Material.Grass)
+			end
+		elseif egg.id == "premium" then
+			for _, x in { -6.5, 6.5 } do
+				local cf = f * CFrame.new(x, 0.6, 1.2)
+				Parts.column(m, "Column", cf, 0, 0, 0, 6, 1.2, theme.pillar)
+				Parts.ball(m, "ColumnOrb", (cf * CFrame.new(0, 6.5, 0)).Position, 1.3, theme.trim, Enum.Material.Neon, { CanCollide = false })
+			end
+		elseif egg.id == "elite" then
+			for i = -2, 2 do
+				if i ~= 0 then
+					local cf = f * CFrame.new(i * 3.2, 0.6, 2.4 + math.abs(i) * -0.4)
+					Parts.block(m, "Crystal", cf * CFrame.new(0, 1.6, 0) * CFrame.Angles(0, math.rad(45), math.rad(i * 6)), Vector3.new(0.9, 3.2 + math.abs(i) * 0.6, 0.9), theme.trim, Enum.Material.Neon, { CanCollide = false })
+				end
+			end
+		else
+			for _, x in { -6.5, 6.5 } do
+				local cf = f * CFrame.new(x, 0.6, 1.2)
+				Parts.column(m, "GoldColumn", cf, 0, 0, 0, 7, 1.1, theme.trim, Enum.Material.Metal)
+				Parts.ball(m, "Flame", (cf * CFrame.new(0, 7.6, 0)).Position, 1.2, Color3.fromRGB(255, 160, 40), Enum.Material.Neon, { CanCollide = false })
+			end
+			local beamPart = Parts.block(m, "Beam", f * CFrame.new(0, 0.7, 0), Vector3.new(0.5, 0.2, 0.5), theme.trim, Enum.Material.Neon, { CanCollide = false, Transparency = 1 })
+			local beam = Parts.light(beamPart, theme.light, 24, 3, "spot") :: SpotLight
+			beam.Face = Enum.NormalId.Top -- Lichtkegel nach oben auf das Ei
 		end
 	end
-
 	-- Quiz-Stand: grosse Tafel mit Pult (Nordseite der Insel)
 	local f = stallFrame(90, Layout.QUIZ_RADIUS)
 	local q = Parts.model(folder, "QuizBooth")
@@ -1009,7 +1129,7 @@ function World.build()
 	buildRoads(root)
 	buildRoundabout(root)
 	buildFountain(root)
-	buildPetStalls(root)
+	buildEggStations(root)
 	buildShopCenter(root)
 	buildStreetDecor(root)
 	buildSpawn(root)

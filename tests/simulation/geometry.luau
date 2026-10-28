@@ -165,10 +165,17 @@ do
 	local solid = {}
 	for _, p in parts(plaza) do
 		local x0, x1, _, _, z0, z1 = box(p)
-		for _, x in { x0, x1 } do
-			for _, z in { z0, z1 } do
-				local r = math.sqrt(x * x + z * z)
-				check(r < ISLAND, "plaza part leaves island: " .. p:GetFullName() .. " r=" .. math.floor(r))
+		if p.Shape == Sim.Enum.PartType.Cylinder or p.Shape == Sim.Enum.PartType.Ball then
+			-- runde Teile: Mittelpunktabstand + Radius
+			local c = p.Position
+			local r = math.sqrt(c.X * c.X + c.Z * c.Z) + math.max(p.Size.Y, p.Size.Z) / 2
+			check(r < ISLAND, "plaza part leaves island: " .. p:GetFullName() .. " r=" .. math.floor(r))
+		else
+			for _, x in { x0, x1 } do
+				for _, z in { z0, z1 } do
+					local r = math.sqrt(x * x + z * z)
+					check(r < ISLAND, "plaza part leaves island: " .. p:GetFullName() .. " r=" .. math.floor(r))
+				end
 			end
 		end
 		local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2

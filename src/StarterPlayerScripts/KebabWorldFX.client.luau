@@ -48,6 +48,16 @@ local rotors = {}
 local beltItems = {} -- [BasePart] = { from, to, phase }
 local lampLights = {}
 local petDisplays = {} -- [Model] = { base, phase }
+local eggDisplays = {} -- [Model] = { base, phase }
+
+track("KebabEggDisplay", function(model)
+	local base = model:GetAttribute("BaseCFrame")
+	if model:IsA("Model") and typeof(base) == "CFrame" then
+		eggDisplays[model] = { base = base, phase = math.random() * math.pi * 2 }
+	end
+end, function(model)
+	eggDisplays[model] = nil
+end)
 
 track("KebabPetDisplay", function(model)
 	local base = model:GetAttribute("BaseCFrame")
@@ -124,6 +134,13 @@ RunService.RenderStepped:Connect(function(dt)
 		if model.Parent and (info.base.Position - cameraPosition).Magnitude < 140 then
 			local t = beltTime + info.phase
 			model:PivotTo(info.base * CFrame.new(0, 0.25 + math.sin(t * 2) * 0.25, 0) * CFrame.Angles(0, t * 0.6, 0))
+		end
+	end
+	-- Eier schweben und drehen sich langsam, mit leichtem Wackeln
+	for model, info in eggDisplays do
+		if model.Parent and (info.base.Position - cameraPosition).Magnitude < 180 then
+			local t = beltTime + info.phase
+			model:PivotTo(info.base * CFrame.new(0, 0.6 + math.sin(t * 1.4) * 0.5, 0) * CFrame.Angles(0, t * 0.5, math.sin(t * 2.3) * 0.05))
 		end
 	end
 	for part, info in beltItems do
@@ -253,42 +270,33 @@ local function updateCenterPads()
 	end
 end
 
--- Pet-Staende: Statuszeile pro Spieler (gekauft / gesperrt / Preis)
+-- Ei-Stationen: Statuszeile pro Spieler (gesperrt / Preis, bezahlbar oder nicht)
 local lastState = nil
 local function updatePetStalls(state)
 	lastState = state
 	local world = Workspace:FindFirstChild("KebabWorld")
 	local plaza = world and world:FindFirstChild("PetPlaza")
-	if not plaza or type(state.pets) ~= "table" then
+	if not plaza then
 		return
 	end
-	local ownedPets, equipped = {}, {}
-	for _, id in state.pets.owned or {} do
-		ownedPets[id] = true
-	end
-	for _, id in state.pets.equipped or {} do
-		equipped[id] = true
-	end
-	local stage = state.stats and state.stats.stage or 1
+	local stage = state.stats and state.stats.stage or 0
+	local money = player:GetAttribute("Money")
+	money = type(money) == "number" and money or (state.money or 0)
 	for _, prompt in plaza:GetDescendants() do
-		local petId = prompt:IsA("ProximityPrompt") and prompt:GetAttribute("OpenPet")
-		local pet = petId and PetConfig.PetsById[petId]
-		local info = pet and prompt.Parent and prompt.Parent:FindFirstChild("PetInfo")
+		local eggId = prompt:IsA("ProximityPrompt") and prompt:GetAttribute("OpenEgg")
+		local egg = eggId and PetConfig.EggsById[eggId]
+		local info = egg and prompt.Parent and prompt.Parent:FindFirstChild("EggInfo")
 		local label = info and info:FindFirstChild("Status")
 		if label and label:IsA("TextLabel") then
-			local status = PetConfig.status(pet, stage, ownedPets)
-			if status == "owned" then
-				label.Text = equipped[pet.id] and "✅ Ausgeruestet" or "✔ Gekauft"
-				label.TextColor3 = Color3.fromRGB(120, 230, 120)
-				prompt.ActionText = "Ansehen & ausruesten"
-			elseif status == "locked" then
-				label.Text = string.format("🔒 ab Stufe %d", pet.requiresStage)
+			if PetConfig.eggStatus(egg, stage) == "locked" then
+				label.Text = string.format("🔒 ab Unternehmensstufe %d", egg.requiresStage)
 				label.TextColor3 = Color3.fromRGB(255, 150, 150)
-				prompt.ActionText = "Ansehen"
+				prompt.ActionText = "Ei ansehen"
 			else
-				label.Text = Config.formatMoney(pet.price)
-				label.TextColor3 = Color3.fromRGB(255, 225, 90)
-				prompt.ActionText = "Ansehen & kaufen"
+				local affordable = money >= egg.price
+				label.Text = Config.formatMoney(egg.price) .. (affordable and "  ✔" or "")
+				label.TextColor3 = affordable and Color3.fromRGB(120, 235, 120) or Color3.fromRGB(255, 225, 90)
+				prompt.ActionText = "Ei öffnen"
 			end
 		end
 	end
@@ -309,6 +317,9 @@ player:GetAttributeChangedSignal("Money"):Connect(function()
 	if os.clock() - lastPadUpdate > 1 then
 		lastPadUpdate = os.clock()
 		updateCenterPads()
+		if lastState then
+			updatePetStalls(lastState)
+		end
 	end
 end)
 task.spawn(function()

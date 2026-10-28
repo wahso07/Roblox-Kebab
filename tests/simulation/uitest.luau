@@ -51,6 +51,15 @@ for _, columnName in { "MenuLeft", "MenuRight" } do
 					if x.Parent and x:IsDescendantOf(panel) and x.Text ~= "✕" then
 						click(x)
 						clicked += 1
+						-- "Öffnen" eines Eis zeigt die Bestaetigung -> abbrechen
+						local overlay = ui:FindFirstChild("HatchOverlay")
+						if overlay and overlay.Visible then
+							local cancel = overlay:FindFirstChild("Cancel", true)
+							if cancel then
+								click(cancel.Face)
+							end
+							check(not overlay.Visible, "hatch confirm can be cancelled")
+						end
 						if not panel.Visible then
 							break
 						end
@@ -88,22 +97,16 @@ local terminal = Sim.Workspace.KebabWorld.ShopCenter.Maschinen.ShopTerminal
 Sim.triggerPrompt(terminal.ProximityPrompt, alice)
 Sim.advance(0.5)
 check(ui.ShopPanel.Visible, "terminal opens shop")
--- Pet-Stand oeffnet Pet-Menue
-local stall = Sim.Workspace.KebabWorld.PetPlaza:FindFirstChild("PetStall_tiere")
-check(stall ~= nil, "pet stall exists")
-if stall then
-	local prompt
-	for _, x in stall:GetDescendants() do
-		if x.ClassName == "ProximityPrompt" and x:GetAttribute("OpenPet") then
-			prompt = x
-			break
-		end
-	end
-	check(prompt ~= nil, "pet prompt exists")
+-- Ei-Station oeffnet das Pets-Menue mit diesem Ei
+local station = Sim.Workspace.KebabWorld.PetPlaza:FindFirstChild("EggStation_basic")
+check(station ~= nil, "egg station exists")
+if station then
+	local prompt = station:FindFirstChild("EggPrompt", true)
+	check(prompt ~= nil and prompt:GetAttribute("OpenEgg") == "basic", "egg prompt exists")
 	if prompt then
 		Sim.triggerPrompt(prompt, alice)
 		Sim.advance(0.5)
-		check(ui.PetsPanel.Visible and not ui.ShopPanel.Visible, "pet prompt opens pets panel")
+		check(ui.PetsPanel.Visible and not ui.ShopPanel.Visible, "egg prompt opens pets panel")
 	end
 end
 local quizPrompt

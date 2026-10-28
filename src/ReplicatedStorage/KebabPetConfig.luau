@@ -2,128 +2,183 @@
 	KebabPetConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabPetConfig
 
-	Alle Haustiere (Pets). Server UND Client lesen diese Daten; ueber Kauf,
-	Besitz und Boni entscheidet ausschliesslich der Server (KebabPets).
+	ZENTRALE Konfiguration des Egg-/Pet-Systems: Eier, Preise, Freischaltung,
+	Drop-Tabellen, Pets, Multiplikatoren, Pet-Plaetze.
 
-	Felder:
-	  id            gespeicherte ID (NIE umbenennen)
-	  rarity        Common | Uncommon | Rare | Epic | Legendary
-	  price         Preis in Spielgeld
-	  requiresStage Unternehmensstufe, ab der das Pet kaufbar ist
-	  incomePct     +% auf alle Einnahmen
-	  xpPct         +% auf erhaltene Erfahrungspunkte
-	  questPct      +% auf Quest-Belohnungen
-	  stall         an welchem Stand am Brunnen das Pet steht
+	Server UND Client lesen diese Daten (der Client nur zur Anzeige). Gezogen
+	wird ausschliesslich auf dem Server (KebabPets) mit der Server-Kopie
+	dieses Moduls – Aenderungen auf einem Client haben keine Wirkung.
+
+	Drop-Chancen: Gewichte in Zehntausendsteln (exakt, keine Rundungsfehler)
+	  Common 7000 = 70 %, Uncommon 2000 = 20 %, Rare 700 = 7 %,
+	  Epic 290 = 2,9 %, Legendary 10 = 0,1 %   -> Summe 10000 = 100 %
+	Jedes Ei enthaelt genau ein Pet pro Seltenheit (5 Pets).
+
+	Multiplikatoren (Einnahmen):
+	  Jedes Pet hat einen Multiplikator m (z.B. x1,35). Mehrere ausgeruestete
+	  Pets werden ADDITIV verrechnet, nicht multipliziert:
+	      Pet-Multiplikator = 1 + Summe(m - 1)   (gedeckelt auf MaxMultiplier)
+	  Beispiel: x1,5 + x1,2 + x1,1  ->  1 + 0,5 + 0,2 + 0,1 = x1,8 (nicht x1,98)
+	  Der Pet-Multiplikator wirkt einmal auf alle Geschaeftseinnahmen
+	  (Verkaeufe + Produktion), zusaetzlich zum Level-Bonus:
+	      Einnahmen = Basis x (1 + Level-Bonus) x Pet-Multiplikator
+	  Belohnungen aus Quests/Quiz/Robux-Paketen werden NICHT multipliziert.
+
+	IDs ("dog", "basic" ...) werden gespeichert: NIE umbenennen.
 ]]
 
 local PetConfig = {}
 
-PetConfig.MaxEquipped = 3
-
+PetConfig.TotalWeight = 10000
+PetConfig.RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 PetConfig.Rarities = {
-	Common = { order = 1, name = "Gewöhnlich", color = Color3.fromRGB(180, 186, 196) },
-	Uncommon = { order = 2, name = "Ungewöhnlich", color = Color3.fromRGB(90, 200, 100) },
-	Rare = { order = 3, name = "Selten", color = Color3.fromRGB(70, 150, 255) },
-	Epic = { order = 4, name = "Episch", color = Color3.fromRGB(180, 90, 240) },
-	Legendary = { order = 5, name = "Legendär", color = Color3.fromRGB(255, 190, 40) },
+	Common = { order = 1, name = "Gewöhnlich", weight = 7000, color = Color3.fromRGB(190, 196, 206) },
+	Uncommon = { order = 2, name = "Ungewöhnlich", weight = 2000, color = Color3.fromRGB(90, 210, 100) },
+	Rare = { order = 3, name = "Selten", weight = 700, color = Color3.fromRGB(70, 150, 255) },
+	Epic = { order = 4, name = "Episch", weight = 290, color = Color3.fromRGB(185, 90, 245) },
+	Legendary = { order = 5, name = "Legendär", weight = 10, color = Color3.fromRGB(255, 195, 40) },
 }
 
-PetConfig.Stalls = {
-	{ id = "tiere", name = "Tierfreunde", angle = 45, color = Color3.fromRGB(80, 170, 230) },
-	{ id = "wild", name = "Wilde Gefährten", angle = 135, color = Color3.fromRGB(110, 180, 80) },
-	{ id = "food", name = "Food-Pets", angle = 225, color = Color3.fromRGB(240, 140, 50) },
-	{ id = "legend", name = "Legenden", angle = 315, color = Color3.fromRGB(240, 190, 40) },
+-- Pet-Plaetze: 3 frei, weitere fuer Spielgeld (serverseitig geprueft)
+PetConfig.BaseSlots = 3
+PetConfig.SlotUpgrades = {
+	{ slots = 4, price = 1500000, requiresStage = 6 },
+	{ slots = 5, price = 60000000, requiresStage = 8 },
+}
+PetConfig.MaxMultiplier = 12 -- Obergrenze des Pet-Multiplikators
+PetConfig.MaxInventory = 150 -- Exemplare pro Spieler (DataStore-Groesse)
+
+--[[
+	Eier. angle = Platz am Brunnen (Grad), stage = noetige Unternehmensstufe.
+	Preise sind auf die Wirtschaft abgestimmt (ein Ei kostet beim Freischalten
+	etwa 5–20 Minuten Einnahmen; siehe README "Balancing").
+]]
+PetConfig.Eggs = {
+	{
+		id = "basic", name = "Basic Egg", subtitle = "Wiesen-Ei", price = 15000, requiresStage = 3, angle = 45,
+		color = Color3.fromRGB(245, 245, 235), accent = Color3.fromRGB(110, 200, 90),
+		pets = { "dog", "cat", "bunny", "fox", "luckycat" },
+	},
+	{
+		id = "premium", name = "Premium Egg", subtitle = "Imbiss-Ei", price = 500000, requiresStage = 6, angle = 135,
+		color = Color3.fromRGB(60, 120, 230), accent = Color3.fromRGB(255, 200, 60),
+		pets = { "fries", "ayran", "kebab", "panda", "octopus" },
+	},
+	{
+		id = "elite", name = "Elite Egg", subtitle = "Kristall-Ei", price = 8000000, requiresStage = 8, angle = 225,
+		color = Color3.fromRGB(150, 80, 230), accent = Color3.fromRGB(120, 240, 255),
+		pets = { "hedgehog", "penguin", "owl", "unicorn", "whale" },
+	},
+	{
+		id = "legendary", name = "Legendary Egg", subtitle = "Kosmos-Ei", price = 250000000, requiresStage = 9, angle = 315,
+		color = Color3.fromRGB(30, 26, 40), accent = Color3.fromRGB(255, 200, 50),
+		pets = { "turtle", "robodog", "phoenix", "dragon", "lion" },
+	},
 }
 
+--[[
+	Pets. egg + rarity bestimmen die Drop-Chance, multiplier die Staerke.
+	Innerhalb eines Eis ist das seltenste Pet immer das staerkste.
+	fly = schwebt beim Folgen (statt zu laufen)
+]]
 PetConfig.Pets = {
-	{
-		id = "dog", name = "Bello der Hund", rarity = "Common", price = 750, requiresStage = 1,
-		incomePct = 2, xpPct = 0, questPct = 0, stall = "tiere",
-		desc = "Treuer Begleiter, der jeden Kunden freundlich begrüßt.",
-	},
-	{
-		id = "cat", name = "Mimi die Katze", rarity = "Common", price = 900, requiresStage = 1,
-		incomePct = 2, xpPct = 3, questPct = 0, stall = "tiere",
-		desc = "Neugierig und clever – du lernst schneller dazu.",
-	},
-	{
-		id = "bunny", name = "Hoppel der Hase", rarity = "Uncommon", price = 3500, requiresStage = 2,
-		incomePct = 3, xpPct = 5, questPct = 0, stall = "tiere",
-		desc = "Flink wie der Wind. Bringt Glück beim Lernen.",
-	},
-	{
-		id = "fries", name = "Pommi die Pommes", rarity = "Uncommon", price = 4500, requiresStage = 2,
-		incomePct = 4, xpPct = 0, questPct = 5, stall = "food",
-		desc = "Eine knusprige Pommes-Tüte mit Persönlichkeit.",
-	},
-	{
-		id = "fox", name = "Fuchsi der Fuchs", rarity = "Rare", price = 20000, requiresStage = 3,
-		incomePct = 5, xpPct = 5, questPct = 0, stall = "wild",
-		desc = "Schlau und geschäftstüchtig.",
-	},
-	{
-		id = "kebab", name = "Döni der Spieß", rarity = "Rare", price = 30000, requiresStage = 4,
-		incomePct = 6, xpPct = 0, questPct = 10, stall = "food",
-		desc = "Ein kleiner, drehender Dönerspieß – das Maskottchen jedes Imperiums.",
-	},
-	{
-		id = "panda", name = "Bambus der Panda", rarity = "Epic", price = 250000, requiresStage = 5,
-		incomePct = 8, xpPct = 10, questPct = 0, stall = "wild",
-		desc = "Gemütlich, aber erstaunlich produktiv.",
-	},
-	{
-		id = "ayran", name = "Ayri die Ayran-Flasche", rarity = "Epic", price = 600000, requiresStage = 6,
-		incomePct = 9, xpPct = 0, questPct = 15, stall = "food",
-		desc = "Erfrischt dein ganzes Team.",
-	},
-	{
-		id = "dragon", name = "Goldener Döner-Drache", rarity = "Legendary", price = 8000000, requiresStage = 8,
-		incomePct = 12, xpPct = 15, questPct = 20, stall = "legend",
-		desc = "Ein legendärer Drache aus purem Gold. Hütet dein Imperium.",
-	},
-	{
-		id = "luckycat", name = "Goldene Glückskatze", rarity = "Legendary", price = 15000000, requiresStage = 9,
-		incomePct = 12, xpPct = 10, questPct = 25, stall = "legend",
-		desc = "Winkt dir Reichtum herbei. Nur für echte Dönerkaiser.",
-	},
+	-- Basic Egg
+	{ id = "dog", egg = "basic", rarity = "Common", multiplier = 1.05, name = "Bello der Welpe", desc = "Treuer Begleiter mit Schlappohren und rotem Halsband." },
+	{ id = "cat", egg = "basic", rarity = "Uncommon", multiplier = 1.10, name = "Mimi die Halstuch-Katze", desc = "Neugierige Katze mit gestreiftem Halstuch." },
+	{ id = "bunny", egg = "basic", rarity = "Rare", multiplier = 1.20, name = "Koch-Hoppel", desc = "Hase mit Kochmütze und Holzlöffel – probiert jede Soße." },
+	{ id = "fox", egg = "basic", rarity = "Epic", multiplier = 1.35, name = "Flammenfuchs", desc = "Sein Schweif brennt wie der Dönergrill. Mit Feuer-Aura." },
+	{ id = "luckycat", egg = "basic", rarity = "Legendary", multiplier = 1.60, name = "Goldene Glückskatze", desc = "Winkt das Glück herbei. Aus purem Gold mit Glücksmünze." },
+	-- Premium Egg
+	{ id = "fries", egg = "premium", rarity = "Common", multiplier = 1.15, name = "Pommi die Pommes", desc = "Knusprige Pommes-Tüte auf kleinen Füßen." },
+	{ id = "ayran", egg = "premium", rarity = "Uncommon", multiplier = 1.25, name = "Ayri die Ayran-Flasche", desc = "Erfrischend, immer gut gekühlt." },
+	{ id = "kebab", egg = "premium", rarity = "Rare", multiplier = 1.40, name = "Döni der Spieß", desc = "Ein kleiner Drehspieß mit großem Appetit." },
+	{ id = "panda", egg = "premium", rarity = "Epic", multiplier = 1.70, name = "Wok-Meister Panda", desc = "Panda mit Kochmütze und flammendem Wok." },
+	{ id = "octopus", egg = "premium", rarity = "Legendary", multiplier = 2.20, name = "Soßen-Krake Sultan", desc = "Acht Arme, acht Soßen und eine goldene Krone.", fly = true },
+	-- Elite Egg
+	{ id = "hedgehog", egg = "elite", rarity = "Common", multiplier = 1.30, name = "Kristall-Igel", desc = "Statt Stacheln trägt er leuchtende Kristalle." },
+	{ id = "penguin", egg = "elite", rarity = "Uncommon", multiplier = 1.50, name = "Frost-Pinguin", desc = "Mit Schal und Eiskristall – immer cool." },
+	{ id = "owl", egg = "elite", rarity = "Rare", multiplier = 1.80, name = "Eulen-Magier", desc = "Weise Eule mit Zauberhut und leuchtenden Augen.", fly = true },
+	{ id = "unicorn", egg = "elite", rarity = "Epic", multiplier = 2.30, name = "Kristall-Einhorn", desc = "Glitzerndes Horn, Regenbogenmähne, Kristall-Aura." },
+	{ id = "whale", egg = "elite", rarity = "Legendary", multiplier = 3.20, name = "Sternenwal", desc = "Schwimmt durch die Luft wie durch das Weltall.", fly = true },
+	-- Legendary Egg
+	{ id = "turtle", egg = "legendary", rarity = "Common", multiplier = 1.60, name = "Lava-Schildkröte", desc = "Ihr Panzer glüht wie ein Vulkan." },
+	{ id = "robodog", egg = "legendary", rarity = "Uncommon", multiplier = 2.00, name = "Robo-Wachhund", desc = "Chrom, Neon-Visier und Antenne – Baujahr 3000." },
+	{ id = "phoenix", egg = "legendary", rarity = "Rare", multiplier = 2.60, name = "Phönix", desc = "Ein Vogel aus Feuer, der niemals erlischt.", fly = true },
+	{ id = "dragon", egg = "legendary", rarity = "Epic", multiplier = 3.50, name = "Goldener Döner-Drache", desc = "Hütet einen goldenen Dönerspieß.", fly = true },
+	{ id = "lion", egg = "legendary", rarity = "Legendary", multiplier = 5.00, name = "Sonnenkaiser Leo", desc = "Löwe mit Sonnenmähne, Krone und Umhang – der Herrscher des Imperiums." },
 }
 
 PetConfig.PetsById = {}
+PetConfig.EggsById = {}
 for index, pet in PetConfig.Pets do
 	assert(PetConfig.PetsById[pet.id] == nil, "Doppelte Pet-ID " .. pet.id)
-	assert(PetConfig.Rarities[pet.rarity], "Unbekannte Seltenheit " .. pet.rarity)
+	assert(PetConfig.Rarities[pet.rarity], "Unbekannte Seltenheit bei " .. pet.id)
 	pet.order = index
 	PetConfig.PetsById[pet.id] = pet
 end
-
--- Summe der Boni der ausgeruesteten Pets (Einnahmen gedeckelt)
-function PetConfig.bonusFor(equipped: { string }, maxIncomePct: number)
-	local income, xp, quest = 0, 0, 0
-	local seen = {}
-	for _, id in equipped do
-		local pet = PetConfig.PetsById[id]
-		if pet and not seen[id] then
-			seen[id] = true
-			income += pet.incomePct
-			xp += pet.xpPct
-			quest += pet.questPct
-		end
+for index, egg in PetConfig.Eggs do
+	assert(PetConfig.EggsById[egg.id] == nil, "Doppelte Ei-ID " .. egg.id)
+	egg.order = index
+	PetConfig.EggsById[egg.id] = egg
+	-- Pruefung: genau 5 Pets, je eine Seltenheit, Summe 100 %, seltener = staerker
+	assert(#egg.pets == 5, "Ei " .. egg.id .. " braucht genau 5 Pets")
+	local total, lastMultiplier = 0, 0
+	for i, petId in egg.pets do
+		local pet = PetConfig.PetsById[petId]
+		assert(pet and pet.egg == egg.id, "Pet " .. tostring(petId) .. " gehoert nicht zu Ei " .. egg.id)
+		assert(pet.rarity == PetConfig.RarityOrder[i], "Seltenheiten im Ei " .. egg.id .. " in falscher Reihenfolge")
+		assert(pet.multiplier > lastMultiplier, "Seltenere Pets muessen staerker sein (" .. pet.id .. ")")
+		lastMultiplier = pet.multiplier
+		total += PetConfig.Rarities[pet.rarity].weight
 	end
-	return {
-		incomePct = math.min(income, maxIncomePct),
-		xpPct = math.min(xp, 40),
-		questPct = math.min(quest, 50),
-	}
+	assert(total == PetConfig.TotalWeight, "Drop-Tabelle von " .. egg.id .. " ergibt nicht 100 %")
 end
 
--- "locked" (Stufe fehlt) | "owned" | "available"
-function PetConfig.status(pet, stage: number, owned: { [string]: boolean }): string
-	if owned[pet.id] then
-		return "owned"
-	elseif stage < pet.requiresStage then
-		return "locked"
+-- Drop-Chance eines Pets in Prozent (fuer die Anzeige)
+function PetConfig.chancePct(petId: string): number
+	local pet = PetConfig.PetsById[petId]
+	return pet and PetConfig.Rarities[pet.rarity].weight / PetConfig.TotalWeight * 100 or 0
+end
+
+-- "70 %", "2,9 %", "0,1 %"
+function PetConfig.chanceText(petId: string): string
+	local pct = PetConfig.chancePct(petId)
+	local text = pct == math.floor(pct) and string.format("%d", pct) or string.format("%.1f", pct)
+	return (string.gsub(text, "%.", ",")) .. " %"
+end
+
+-- "x1,35"
+function PetConfig.multiplierText(multiplier: number): string
+	local text = string.format("%.2f", multiplier)
+	text = string.gsub(text, "0$", "")
+	text = string.gsub(text, "%.$", "")
+	return "×" .. (string.gsub(text, "%.", ","))
+end
+
+-- Gesamt-Multiplikator fuer eine Liste von Pet-IDs (additiv, gedeckelt)
+function PetConfig.totalMultiplier(petIds: { string }): number
+	local sum = 0
+	for _, id in petIds do
+		local pet = PetConfig.PetsById[id]
+		if pet then
+			sum += pet.multiplier - 1
+		end
 	end
-	return "available"
+	return math.min(PetConfig.MaxMultiplier, 1 + sum)
+end
+
+-- Anzahl Pet-Plaetze nach gekauften Upgrades
+function PetConfig.slotsFor(boughtUpgrades: number): number
+	local slots = PetConfig.BaseSlots
+	for i = 1, math.min(boughtUpgrades, #PetConfig.SlotUpgrades) do
+		slots = PetConfig.SlotUpgrades[i].slots
+	end
+	return slots
+end
+
+-- "locked" | "available"
+function PetConfig.eggStatus(egg, stage: number): string
+	return stage >= egg.requiresStage and "available" or "locked"
 end
 
 return PetConfig

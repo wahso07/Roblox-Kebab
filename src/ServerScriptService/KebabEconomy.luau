@@ -16,7 +16,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
-local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 
 local Economy = {}
 
@@ -104,24 +103,26 @@ function Economy.recompute(player: Player)
 	return stats
 end
 
--- Alle Boni eines Spielers (Pets + Level), serverseitig aus dem Spielstand
+-- Alle Boni eines Spielers (Pets + Level), serverseitig aus dem Spielstand.
+-- Einnahmen = Basis x (1 + Level-Bonus) x Pet-Multiplikator
 function Economy.bonusFor(player: Player)
 	local data = deps.Data.get(player)
 	if not data then
-		return { mods = {}, petIncomePct = 0, levelPct = 0, xpPct = 0, questPct = 0 }
+		return { mods = {}, petMultiplier = 1, levelPct = 0, xpPct = 0, questPct = 0 }
 	end
-	local pet = PetConfig.bonusFor(data.Pets.Equipped, Config.MaxPetBonusPct)
+	local petMultiplier = deps.Pets.multiplierFor(player)
 	local level = Config.levelFromXP(data.XP)
 	local levelPct = Config.levelBonusPct(level)
 	return {
 		mods = {
-			incomePct = pet.incomePct + levelPct,
+			incomePct = levelPct,
+			petMultiplier = petMultiplier,
 			counterStaff = data.StaffCounter >= 0 and data.StaffCounter or nil,
 		},
-		petIncomePct = pet.incomePct,
+		petMultiplier = petMultiplier,
 		levelPct = levelPct,
-		xpPct = pet.xpPct,
-		questPct = pet.questPct,
+		xpPct = 0,
+		questPct = 0,
 	}
 end
 
@@ -246,7 +247,7 @@ function Economy.snapshot(player: Player)
 		xp = data.XP,
 		staffCounter = data.StaffCounter,
 		bonus = {
-			petIncomePct = state.bonus and state.bonus.petIncomePct or 0,
+			petMultiplier = state.bonus and state.bonus.petMultiplier or 1,
 			levelPct = state.bonus and state.bonus.levelPct or 0,
 			xpPct = state.bonus and state.bonus.xpPct or 0,
 			questPct = state.bonus and state.bonus.questPct or 0,
@@ -270,6 +271,7 @@ function Economy.snapshot(player: Player)
 			servingStaff = stats.servingStaff,
 			extraStaff = stats.extraStaff,
 			estimatedIncome = stats.estimatedIncome,
+			petMultiplier = stats.petMultiplier,
 		},
 	}
 end
@@ -347,6 +349,7 @@ function Economy.purchaseItem(player: Player, itemId: any, source: string?): (bo
 		local stage = Config.Stages[stats.stage]
 		Economy.notify(player, "🎉 Neue Stufe " .. stats.stage .. ": " .. stage.name .. "!", "stage")
 		deps.Remotes.Effect:FireAllClients({ kind = "stage", plotIndex = deps.Plots.getIndex(player), stage = stats.stage })
+		deps.Pets.onProgress(player)
 	end
 	deps.Quests.refresh(player)
 	Economy.pushState(player)

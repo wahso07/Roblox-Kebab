@@ -18,7 +18,8 @@
 	  stage    Unternehmensstufe >= target
 	  category Anzahl gekaufter Items der Kategorie "key" >= target
 	  staff    Anzahl Mitarbeiter >= target
-	  pets     Anzahl eigener Pets >= target
+	  pets     Anzahl verschiedener entdeckter Pet-Arten >= target
+	  hatched  Anzahl geoeffneter Eier >= target
 ]]
 
 local QuestConfig = {}
@@ -32,7 +33,7 @@ QuestConfig.Milestones = {
 	{ id = "m_staff1", name = "Chef sein", desc = "Stelle deinen ersten Mitarbeiter ein.", kind = "staff", target = 1, money = 300, xp = 50 },
 	{ id = "m_serve50", name = "Mit Herz bedient", desc = "Bediene 50 Kunden selbst an der Theke.", kind = "stat", key = "ManualServes", target = 50, money = 500, xp = 60 },
 	{ id = "m_shop", name = "Ein richtiger Laden", desc = "Erweitere deinen Stand zum Dönerladen.", kind = "owned", key = "shop", target = 1, money = 800, xp = 80 },
-	{ id = "m_pet", name = "Bester Freund", desc = "Kaufe dein erstes Pet am Brunnen.", kind = "pets", target = 1, money = 600, xp = 60 },
+	{ id = "m_pet", name = "Bester Freund", desc = "Öffne dein erstes Ei am Brunnen.", kind = "hatched", target = 1, money = 600, xp = 60 },
 	{ id = "m_quiz5", name = "Döner-Experte", desc = "Beantworte 5 Quizfragen richtig.", kind = "stat", key = "QuizCorrect", target = 5, money = 1000, xp = 100 },
 	{ id = "m_sell500", name = "Beliebt in der Stadt", desc = "Verkaufe insgesamt 500 Döner.", kind = "stat", key = "Sales", target = 500, money = 3000, xp = 120 },
 	{ id = "m_stage3", name = "Profi in der Küche", desc = "Erreiche Unternehmensstufe 3.", kind = "stage", target = 3, money = 5000, xp = 150 },
@@ -44,7 +45,7 @@ QuestConfig.Milestones = {
 	{ id = "m_quiz20", name = "Wandelndes Lexikon", desc = "Beantworte 20 Quizfragen richtig.", kind = "stat", key = "QuizCorrect", target = 20, money = 150000, xp = 400 },
 	{ id = "m_stage7", name = "Logistik-Profi", desc = "Erreiche Unternehmensstufe 7.", kind = "stage", target = 7, money = 500000, xp = 500 },
 	{ id = "m_earn10m", name = "Millionär", desc = "Verdiene insgesamt $10.000.000.", kind = "stat", key = "TotalEarned", target = 10000000, money = 1000000, xp = 600 },
-	{ id = "m_pets5", name = "Pet-Sammler", desc = "Besitze 5 verschiedene Pets.", kind = "pets", target = 5, money = 750000, xp = 600 },
+	{ id = "m_pets5", name = "Pet-Sammler", desc = "Entdecke 5 verschiedene Pets.", kind = "pets", target = 5, money = 750000, xp = 600 },
 	{ id = "m_stage9", name = "Dönerkaiser", desc = "Erreiche Unternehmensstufe 9 – das Dönerimperium.", kind = "stage", target = 9, money = 5000000, xp = 1500 },
 }
 

@@ -59,15 +59,16 @@ function Data.defaultData()
 		Upgrades = {},
 		Receipts = {},
 		Stats = { Sales = 0, PlayTime = 0, Joins = 0, ManualServes = 0, Produced = 0, QuizCorrect = 0, QuizAnswered = 0 },
-		Settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, UIScale = 1 },
+		Settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, ReduceFX = false, Sounds = true, RareAnnounce = true, UIScale = 1 },
 		XP = 0,
 		StaffCounter = -1, -- -1 = automatisch (so viele Mitarbeiter an die Theke wie moeglich)
 		-- Quests: Claimed = abgeholte Meilensteine, Rounds = laufende wiederholbare Aufgaben
 		Quests = { Claimed = {}, Rounds = {} },
 		-- Quiz: Rewarded = Fragen, fuer die es schon eine Belohnung gab; NextAt = Cooldown (os.time)
 		Quiz = { Rewarded = {}, NextAt = 0 },
-		-- Pets: Owned = gekaufte Pets, Equipped = ausgeruestete Pet-IDs (Liste)
-		Pets = { Owned = {}, Equipped = {} },
+		-- Pets: Inventory = Exemplare { [uid] = { Id, Egg, Rarity, Multiplier, At } },
+		-- Equipped = Liste ausgeruesteter uids (siehe KebabPets)
+		Pets = { Inventory = {}, Equipped = {}, NextId = 0, SlotUpgrades = 0, Hatched = 0, Opened = {}, Unlocked = {}, Discovered = {} },
 	}
 end
 
@@ -120,7 +121,7 @@ function Data.sanitize(raw: any)
 		end
 	end
 	if type(raw.Settings) == "table" then
-		for _, key in { "Popups", "Arrow", "DayNight", "ShowPets" } do
+		for _, key in { "Popups", "Arrow", "DayNight", "ShowPets", "ReduceFX", "Sounds", "RareAnnounce" } do
 			if type(raw.Settings[key]) == "boolean" then
 				data.Settings[key] = raw.Settings[key]
 			end
@@ -173,18 +174,85 @@ function Data.sanitize(raw: any)
 		end
 	end
 	if type(raw.Pets) == "table" then
-		if type(raw.Pets.Owned) == "table" then
-			for id, value in raw.Pets.Owned do
-				if value == true and PetConfig.PetsById[id] then
-					data.Pets.Owned[id] = true
+		local pets = data.Pets
+		local src = raw.Pets
+		if isFiniteNumber(src.NextId) then
+			pets.NextId = math.max(0, math.floor(src.NextId))
+		end
+		if isFiniteNumber(src.Hatched) then
+			pets.Hatched = math.max(0, math.floor(src.Hatched))
+		end
+		if isFiniteNumber(src.SlotUpgrades) then
+			pets.SlotUpgrades = math.clamp(math.floor(src.SlotUpgrades), 0, #PetConfig.SlotUpgrades)
+		end
+		local count = 0
+		if type(src.Inventory) == "table" then
+			for uid, entry in src.Inventory do
+				if type(uid) == "string" and #uid <= 20 and type(entry) == "table" and PetConfig.PetsById[entry.Id] and count < PetConfig.MaxInventory then
+					local pet = PetConfig.PetsById[entry.Id]
+					pets.Inventory[uid] = {
+						Id = pet.id,
+						Egg = pet.egg,
+						Rarity = pet.rarity,
+						Multiplier = pet.multiplier,
+						At = isFiniteNumber(entry.At) and math.floor(entry.At) or 0,
+					}
+					count += 1
+					-- NextId muss groesser als jede vorhandene Nummer sein
+					local n = tonumber(string.match(uid, "^p(%d+)$"))
+					if n and n > pets.NextId then
+						pets.NextId = n
+					end
 				end
 			end
 		end
-		if type(raw.Pets.Equipped) == "table" then
-			for _, id in raw.Pets.Equipped do
-				-- nur eigene, existierende Pets, keine Doppelten, max. Anzahl
-				if data.Pets.Owned[id] and not table.find(data.Pets.Equipped, id) and #data.Pets.Equipped < PetConfig.MaxEquipped then
-					table.insert(data.Pets.Equipped, id)
+		-- Alter Spielstand (Version mit Direktkauf): gekaufte Pets werden zu Exemplaren
+		local legacyEquipped = {}
+		if type(src.Owned) == "table" then
+			for id, value in src.Owned do
+				local pet = PetConfig.PetsById[id]
+				if value == true and pet and count < PetConfig.MaxInventory then
+					pets.NextId += 1
+					local uid = "p" .. pets.NextId
+					pets.Inventory[uid] = { Id = pet.id, Egg = pet.egg, Rarity = pet.rarity, Multiplier = pet.multiplier, At = 0 }
+					legacyEquipped[id] = uid
+					count += 1
+				end
+			end
+		end
+		for _, key in { "Opened" } do
+			if type(src[key]) == "table" then
+				for eggId, n in src[key] do
+					if PetConfig.EggsById[eggId] and isFiniteNumber(n) then
+						pets[key][eggId] = math.max(0, math.floor(n))
+					end
+				end
+			end
+		end
+		if type(src.Unlocked) == "table" then
+			for eggId, value in src.Unlocked do
+				if value == true and PetConfig.EggsById[eggId] then
+					pets.Unlocked[eggId] = true
+				end
+			end
+		end
+		if type(src.Discovered) == "table" then
+			for petId, value in src.Discovered do
+				if value == true and PetConfig.PetsById[petId] then
+					pets.Discovered[petId] = true
+				end
+			end
+		end
+		for _, entry in pets.Inventory do
+			pets.Discovered[entry.Id] = true
+		end
+		if type(src.Equipped) == "table" then
+			local slots = PetConfig.slotsFor(pets.SlotUpgrades)
+			for _, value in src.Equipped do
+				-- neue Form: uid; alte Form: Pet-ID
+				local uid = (type(value) == "string" and pets.Inventory[value]) and value or legacyEquipped[value]
+				if uid and not table.find(pets.Equipped, uid) and #pets.Equipped < slots then
+					table.insert(pets.Equipped, uid)
 				end
 			end
 		end

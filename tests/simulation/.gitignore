@@ -4,3 +4,4 @@ globalTypes.d.luau
 scene*.json
 shots/
 three.module.js
+gallery.json

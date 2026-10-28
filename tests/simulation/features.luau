@@ -133,31 +133,36 @@ r = invoke("QuizAnswer", { choice = 1 })
 check(not r.ok and r.nextIn, "timed out answer rejected")
 
 -------------------------------------------------------------------------------
--- Pets
+-- Eier & Pets (fruehe Phase: Eier noch gesperrt)
 -------------------------------------------------------------------------------
 local stage = state().stats.stage
 check(stage < 3, "test runs before stage 3 (stage " .. stage .. ")")
-r = invoke("PetBuy", { id = "fox" })
-check(not r.ok and string.find(r.message, "stufe"), "locked pet rejected: " .. tostring(r.message))
-check(not invoke("PetBuy", { id = "unicorn" }).ok and not invoke("PetBuy", { id = 3 }).ok, "unknown pet rejected")
-data.Money = 100
-r = invoke("PetBuy", { id = "dog" })
-check(not r.ok and not data.Pets.Owned.dog, "pet needs money")
-data.Money = 5000
-local before = state().bonus.petIncomePct
-r = invoke("PetBuy", { id = "dog" })
-check(r.ok and data.Pets.Owned.dog and data.Money == 5000 - 750, "dog bought for 750")
-check(alice:GetAttribute("EquippedPets") == "dog", "dog auto-equipped")
-check(state().bonus.petIncomePct > before, "pet bonus applied")
-check(not invoke("PetBuy", { id = "dog" }).ok and data.Money == 4250, "no double purchase")
-check(not invoke("PetEquip", { id = "dog" }).ok, "already equipped")
-check(not invoke("PetEquip", { id = "cat" }).ok, "cannot equip unowned pet")
-r = invoke("PetUnequip", { id = "dog" })
-check(r.ok and alice:GetAttribute("EquippedPets") == "" and state().bonus.petIncomePct == 0, "unequip removes bonus")
-check(not invoke("PetUnequip", { id = "dog" }).ok, "cannot unequip twice")
-check(invoke("PetBuy", { id = "cat" }).ok, "buy cat")
-check(invoke("PetEquip", { id = "dog" }).ok, "re-equip dog")
-check(alice:GetAttribute("EquippedPets") == "cat,dog", "two pets equipped: " .. tostring(alice:GetAttribute("EquippedPets")))
+local moneyBefore = data.Money
+r = invoke("EggHatch", { egg = "basic", requestId = "early-1" })
+check(not r.ok and string.find(r.message, "stufe") ~= nil, "locked egg rejected: " .. tostring(r.message))
+check(data.Money == moneyBefore and data.Pets.Hatched == 0, "locked egg costs nothing")
+for _, bad in { "nope", 5, nil, {}, "legendary\0" } do
+	check(not invoke("EggHatch", { egg = bad }).ok, "invalid egg rejected: " .. tostring(bad))
+end
+check(not invoke("EggHatch", nil).ok, "missing payload rejected")
+check(not invoke("PetEquip", { uid = "p999" }).ok and not invoke("PetEquip", { uid = 7 }).ok, "unknown pet uid rejected")
+-- Testaufbau: zwei Pets direkt ins Inventar legen (wie nach einer Ziehung)
+data.Pets.Inventory.p901 = { Id = "dog", Egg = "basic", Rarity = "Common", Multiplier = 1.05, At = 0 }
+data.Pets.Inventory.p902 = { Id = "cat", Egg = "basic", Rarity = "Uncommon", Multiplier = 1.1, At = 0 }
+local before = state().stats.salePrice
+r = invoke("PetEquip", { uid = "p901" })
+check(r.ok and alice:GetAttribute("EquippedPets") == "dog", "equip by uid")
+check(math.abs(state().bonus.petMultiplier - 1.05) < 1e-9, "single pet multiplier x1.05")
+check(math.abs(state().stats.salePrice / before - 1.05) < 1e-6, "multiplier affects sale price")
+check(not invoke("PetEquip", { uid = "p901" }).ok, "already equipped")
+check(invoke("PetEquip", { uid = "p902" }).ok, "equip second pet")
+check(math.abs(state().bonus.petMultiplier - 1.15) < 1e-9, "pets add up (1 + 0.05 + 0.10), not multiply: " .. state().bonus.petMultiplier)
+check(not invoke("PetRelease", { uid = "p901" }).ok, "equipped pet cannot be released")
+r = invoke("PetUnequip", { uid = "p902" })
+check(r.ok and alice:GetAttribute("EquippedPets") == "dog", "unequip")
+check(not invoke("PetUnequip", { uid = "p902" }).ok, "cannot unequip twice")
+check(invoke("PetEquip", { uid = "p902" }).ok, "re-equip")
+check(alice:GetAttribute("EquippedPets") == "dog,cat", "two pets equipped: " .. tostring(alice:GetAttribute("EquippedPets")))
 
 -- Client: Pets erscheinen und folgen
 Sim.advance(1)
@@ -194,15 +199,15 @@ alice:SetAttribute("KS_ShowPets", true)
 r = invoke("SaveSettings", { ShowPets = false })
 check(r.ok and data.Settings.ShowPets == false, "ShowPets setting saved")
 invoke("SaveSettings", { ShowPets = true })
--- Pet-Stand-Anzeige beim Client
-local stall = Sim.Workspace.KebabWorld.PetPlaza.PetStall_tiere
-local foundOwned = false
-for _, x in stall:GetDescendants() do
-	if x.Name == "Status" and string.find(x.Text, "Ausgeruestet") then
-		foundOwned = true
+-- Ei-Station zeigt "gesperrt" fuer diesen Spieler
+local station = Sim.Workspace.KebabWorld.PetPlaza.EggStation_basic
+local foundLocked = false
+for _, x in station:GetDescendants() do
+	if x.Name == "Status" and string.find(x.Text, "ab Unternehmensstufe 3") then
+		foundLocked = true
 	end
 end
-check(foundOwned, "stall shows owned/equipped status")
+check(foundLocked, "egg station shows locked status")
 
 -------------------------------------------------------------------------------
 -- Team-Einteilung (Theke / Kueche)

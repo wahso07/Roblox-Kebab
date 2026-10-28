@@ -27,6 +27,7 @@ local main = Sim.createScript("Script", "KebabMain", SSS, SRC .. "ServerScriptSe
 Sim.clientModules = {
 	Sim.createScript("ModuleScript", "KebabUIKit", SPS, SRC .. "StarterPlayerScripts/KebabUIKit.luau"),
 	Sim.createScript("ModuleScript", "KebabPanels", SPS, SRC .. "StarterPlayerScripts/KebabPanels.luau"),
+	Sim.createScript("ModuleScript", "KebabHatch", SPS, SRC .. "StarterPlayerScripts/KebabHatch.luau"),
 }
 Sim.clientScripts = {
 	Sim.createScript("LocalScript", "KebabClient", SPS, SRC .. "StarterPlayerScripts/KebabClient.client.luau"),
@@ -34,7 +35,7 @@ Sim.clientScripts = {
 	Sim.createScript("LocalScript", "KebabPetFollow", SPS, SRC .. "StarterPlayerScripts/KebabPetFollow.client.luau"),
 }
 Sim.mainScript = main
-local scenario = __load(HERE .. "scenario.luau", nil)
+local scenario = __load(HERE .. (SCENARIO_FILE or "scenario.luau"), nil)
 local ok, err = pcall(scenario, Sim)
 if not ok then
 	print("[SCENARIO CRASH] " .. tostring(err))

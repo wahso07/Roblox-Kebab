@@ -56,11 +56,14 @@ local function milestoneProgress(quest, data, stats): number
 		end
 		return count
 	elseif kind == "pets" then
+		-- verschiedene entdeckte Pet-Arten
 		local count = 0
-		for _ in data.Pets.Owned do
+		for _ in data.Pets.Discovered do
 			count += 1
 		end
 		return count
+	elseif kind == "hatched" then
+		return data.Pets.Hatched
 	end
 	return 0
 end

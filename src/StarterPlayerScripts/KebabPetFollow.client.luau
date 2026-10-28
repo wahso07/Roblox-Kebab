@@ -28,13 +28,13 @@ local FOLLOW_SPEED = 9 -- je hoeher, desto direkter folgt das Pet
 local TURN_SPEED = 8
 local MAX_DISTANCE = 220 -- weiter entfernte Pets werden nicht animiert
 local TELEPORT_DISTANCE = 60 -- springt der Spieler weit (Teleport), springt das Pet mit
-local FLYING = { dragon = true }
-
--- Positionen hinter dem Spieler (rechts, links, mittig) relativ zum Root
+-- Formation hinter dem Spieler (bis zu 5 Plaetze) relativ zum Root
 local SLOT_OFFSETS = {
 	Vector3.new(3.2, 0, 3.2),
 	Vector3.new(-3.2, 0, 3.2),
-	Vector3.new(0, 0, 5.4),
+	Vector3.new(0, 0, 5.6),
+	Vector3.new(5.8, 0, 6.2),
+	Vector3.new(-5.8, 0, 6.2),
 }
 
 local folder = Instance.new("Folder")
@@ -88,6 +88,16 @@ local function groundY(position: Vector3, fallback: number): number
 	return fallback
 end
 
+-- "Effekte reduzieren": Partikel und Lichter der Pets aus
+local function applyEffects(model: Model)
+	local enabled = localPlayer:GetAttribute("KS_ReduceFX") ~= true
+	for _, x in model:GetDescendants() do
+		if x:IsA("ParticleEmitter") or x:IsA("PointLight") then
+			x.Enabled = enabled
+		end
+	end
+end
+
 local function rebuild(player: Player)
 	local entry = owners[player]
 	if not entry then
@@ -112,6 +122,13 @@ local function rebuild(player: Player)
 				local root = rootOf(player)
 				local start = root and (root.CFrame * CFrame.new(SLOT_OFFSETS[count])).Position or Vector3.zero
 				local height = model:GetAttribute("Height")
+				local fx = {}
+				for _, x in model:GetChildren() do
+					if x:IsA("BasePart") and x:GetAttribute("FX") then
+						table.insert(fx, { part = x, base = x.Transparency })
+					end
+				end
+				applyEffects(model)
 				model:PivotTo(CFrame.new(start))
 				model.Parent = folder
 				table.insert(entry.pets, {
@@ -123,6 +140,8 @@ local function rebuild(player: Player)
 					height = type(height) == "number" and height or 2,
 					phase = math.random() * math.pi * 2,
 					placed = root ~= nil,
+					fly = PetConfig.PetsById[id].fly == true,
+					fx = fx,
 				})
 			end
 		end
@@ -166,6 +185,15 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerAdded:Connect(track)
 Players.PlayerRemoving:Connect(untrack)
+localPlayer:GetAttributeChangedSignal("KS_ReduceFX"):Connect(function()
+	for _, entry in owners do
+		for _, pet in entry.pets do
+			if pet.model then
+				applyEffects(pet.model)
+			end
+		end
+	end
+end)
 localPlayer:GetAttributeChangedSignal("KS_ShowPets"):Connect(function()
 	for player in owners do
 		rebuild(player)
@@ -212,7 +240,7 @@ RunService.RenderStepped:Connect(function(dt)
 						local floor = groundY(pet.position, rootCf.Position.Y - 3)
 						local moving = (target - pet.position).Magnitude > 0.6
 						local hover
-						if FLYING[pet.id] then
+						if pet.fly then
 							hover = 3.5 + math.sin(clock * 2.2 + pet.phase) * 0.6
 						elseif moving then
 							hover = math.abs(math.sin(clock * 9 + pet.phase)) * 0.6 -- kleine Huepfer beim Laufen
@@ -230,6 +258,10 @@ RunService.RenderStepped:Connect(function(dt)
 						local diff = (wantYaw - pet.yaw + math.pi) % (2 * math.pi) - math.pi
 						pet.yaw += diff * turnAlpha
 						model:PivotTo(CFrame.new(pet.position.X, floor + hover, pet.position.Z) * CFrame.Angles(0, pet.yaw, 0))
+						-- Aura pulsiert (Epic/Legendary)
+						for _, fx in pet.fx do
+							fx.part.Transparency = math.clamp(fx.base + math.sin(clock * 3 + pet.phase) * 0.15, 0, 1)
+						end
 					end
 				end
 			end

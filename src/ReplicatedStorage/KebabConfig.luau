@@ -498,14 +498,17 @@ end
 	upgrades = { [upgradeId] = level }
 	passes   = { [passKey] = true }
 	mods     = optionale Zusatzwerte (vom Server berechnet):
-	           incomePct    +% auf alle Einnahmen (Pets + Level, bereits gedeckelt)
+	           incomePct    +% auf alle Einnahmen (Level-Bonus, gedeckelt)
+	           petMultiplier Pet-Multiplikator (additiv berechnet und gedeckelt in
+	                        KebabPetConfig.totalMultiplier), wirkt einmal zusaetzlich
 	           counterStaff wie viele Mitarbeiter an der Theke arbeiten sollen
 	                        (Rest arbeitet in der Produktion), nil = automatisch
 ]]
 function Config.computeStats(owned: { [string]: boolean }, upgrades: { [string]: number }, passes: { [string]: boolean }?, mods: { [string]: any }?)
 	passes = passes or {}
 	mods = mods or {}
-	local incomeMultiplier = 1 + math.clamp(tonumber(mods.incomePct) or 0, 0, Config.MaxIncomeBonusPct) / 100
+	local petMultiplier = math.clamp(tonumber(mods.petMultiplier) or 1, 1, 50)
+	local incomeMultiplier = (1 + math.clamp(tonumber(mods.incomePct) or 0, 0, Config.MaxIncomeBonusPct) / 100) * petMultiplier
 	local tier, stage = 0, 0
 	local salePct, ratePct, prepPct, passive, staff = 0, 0, 0, 0, 0
 
@@ -545,6 +548,7 @@ function Config.computeStats(owned: { [string]: boolean }, upgrades: { [string]:
 		extraStaff = 0,
 		estimatedIncome = 0,
 		incomeBonusPct = (incomeMultiplier - 1) * 100,
+		petMultiplier = petMultiplier,
 	}
 
 	local tierInfo = Config.SalesTiers[tier]
@@ -598,8 +602,7 @@ end
 -------------------------------------------------------------------------------
 -- Erfahrung (XP) und Level
 -------------------------------------------------------------------------------
-Config.MaxIncomeBonusPct = 45 -- Obergrenze aller Einnahmen-Boni (Pets + Level)
-Config.MaxPetBonusPct = 25 -- Obergrenze der Pet-Boni
+Config.MaxIncomeBonusPct = 20 -- Obergrenze des prozentualen Einnahmen-Bonus (Level)
 Config.LevelBonusPct = 1 -- +1% Einnahmen pro Level ab Level 2 ...
 Config.MaxLevelBonusPct = 20 -- ... hoechstens +20%
 Config.XP = { sale = 1, quizEasy = 15, quizMedium = 25, quizHard = 40 }

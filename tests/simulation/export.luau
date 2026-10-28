@@ -5,6 +5,11 @@ for _, x in ws:GetDescendants() do
 	if Sim.isA(x.ClassName, "BasePart") and x.ClassName ~= "Terrain" and x.Transparency < 0.99 then
 		local c = x.CFrame
 		local shape = x.ClassName == "WedgePart" and "Wedge" or ((x.ClassName == "Part" or x.ClassName == "SpawnLocation" or x.ClassName == "Seat") and x.Shape and x.Shape.Name or "Block")
+		-- SpecialMesh "Sphere" (Ei-Schalen) -> Ellipsoid
+		local mesh = x:FindFirstChildOfClass("SpecialMesh")
+		if mesh and mesh.MeshType == Sim.Enum.MeshType.Sphere then
+			shape = "Ellipsoid"
+		end
 		local col = x.Color
 		local mat = x.Material and x.Material.Name or "Plastic"
 		table.insert(out, string.format('[%q,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.2f,%q]',

@@ -173,6 +173,7 @@ local function onPlayerRemoving(player: Player)
 	Economy.cleanup(player)
 	Quests.cleanup(player)
 	Quiz.cleanup(player)
+	Pets.cleanup(player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -234,7 +235,7 @@ handlers.SaveSettings = function(player: Player, payload)
 	if not data or type(payload) ~= "table" then
 		return { ok = false }
 	end
-	for _, key in { "Popups", "Arrow", "DayNight", "ShowPets" } do
+	for _, key in { "Popups", "Arrow", "DayNight", "ShowPets", "ReduceFX", "Sounds", "RareAnnounce" } do
 		if type(payload[key]) == "boolean" then
 			data.Settings[key] = payload[key]
 		end
@@ -262,18 +263,33 @@ handlers.QuizAnswer = function(player: Player, payload)
 	return Quiz.answer(player, payload and payload.choice)
 end
 
-handlers.PetBuy = function(player: Player, payload)
-	local ok, message = Pets.buy(player, payload and payload.id)
-	return { ok = ok, message = message }
+-- Egg-System: Ziehung, Abbuchung und Pruefung komplett in KebabPets
+handlers.EggHatch = function(player: Player, payload)
+	return Pets.hatch(player, payload and payload.egg, payload and payload.requestId)
 end
 
 handlers.PetEquip = function(player: Player, payload)
-	local ok, message = Pets.equip(player, payload and payload.id)
+	local ok, message = Pets.equip(player, payload and payload.uid)
 	return { ok = ok, message = message }
 end
 
 handlers.PetUnequip = function(player: Player, payload)
-	local ok, message = Pets.unequip(player, payload and payload.id)
+	local ok, message = Pets.unequip(player, payload and payload.uid)
+	return { ok = ok, message = message }
+end
+
+handlers.PetRelease = function(player: Player, payload)
+	local ok, message = Pets.release(player, payload and payload.uid)
+	return { ok = ok, message = message }
+end
+
+handlers.PetEquipBest = function(player: Player)
+	local ok, message = Pets.equipBest(player)
+	return { ok = ok, message = message }
+end
+
+handlers.PetBuySlot = function(player: Player)
+	local ok, message = Pets.buySlot(player)
 	return { ok = ok, message = message }
 end
 

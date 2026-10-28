@@ -1412,6 +1412,29 @@ function Impl.PVInstance.PivotTo(inst, target)
 		d.propsSet.WorldPivot = true
 	end
 end
+Impl.Model = {}
+function Impl.Model.GetScale(inst)
+	return data[inst].scale or 1
+end
+function Impl.Model.ScaleTo(inst, newScale)
+	if type(newScale) ~= "number" or newScale <= 0 then
+		fail("ScaleTo expects a positive number", 2)
+	end
+	local d = data[inst]
+	local factor = newScale / (d.scale or 1)
+	d.scale = newScale
+	local pivot = Impl.PVInstance.GetPivot(inst)
+	for _, p in partsOf(inst) do
+		local pd = data[p]
+		local cf = pd.props.CFrame or CFrame.identity
+		local rel = pivot:ToObjectSpace(cf)
+		local pos = rel.Position * factor
+		pd.props.CFrame = pivot * (CFrame.new(pos.X, pos.Y, pos.Z) * rel.Rotation)
+		pd.props.Size = (pd.props.Size or Vector3.new(4, 1, 2)) * factor
+		pd.propsSet.CFrame = true
+		pd.propsSet.Size = true
+	end
+end
 Impl.BasePart = {}
 function Impl.BasePart.SetNetworkOwner(inst, owner) end
 function Impl.BasePart.GetMass()

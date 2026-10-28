@@ -24,6 +24,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
 local Panels = require(script.Parent:WaitForChild("KebabPanels"))
+local Hatch = require(script.Parent:WaitForChild("KebabHatch"))
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
 local Request = remotes:WaitForChild("Request") :: RemoteFunction
@@ -38,7 +39,7 @@ local state = nil
 local quests = nil
 local owned = {}
 local passSet = {}
-local settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, UIScale = 1 }
+local settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, ReduceFX = false, Sounds = true, RareAnnounce = true, UIScale = 1 }
 local tutorialStep: number? = nil
 local tutorialTarget: Vector3? = nil
 
@@ -91,6 +92,8 @@ local KIND = {
 	money = { color = Color3.fromRGB(205, 160, 30), icon = "💰" },
 	stage = { color = T.Purple, icon = "🎉" },
 	info = { color = T.Blue, icon = "ℹ️" },
+	legendary = { color = Color3.fromRGB(255, 195, 40), icon = "🌟" },
+	epic = { color = Color3.fromRGB(185, 90, 245), icon = "💜" },
 }
 local toastOrder = 0
 local function toast(text: string, kind: string?)
@@ -204,7 +207,7 @@ local function upgradeEffect(upgradeId: string): string
 	if not state then
 		return ""
 	end
-	local mods = { incomePct = state.bonus.incomePct, counterStaff = state.staffCounter >= 0 and state.staffCounter or nil }
+	local mods = { incomePct = state.bonus.levelPct, petMultiplier = state.bonus.petMultiplier, counterStaff = state.staffCounter >= 0 and state.staffCounter or nil }
 	local levels = state.upgrades
 	local before = Config.computeStats(owned, levels, passSet, mods)
 	local nextLevels = table.clone(levels)
@@ -238,6 +241,7 @@ local function pushSettingsLocal()
 	player:SetAttribute("KS_DayNight", settings.DayNight ~= false)
 	player:SetAttribute("KS_Arrow", settings.Arrow ~= false)
 	player:SetAttribute("KS_ShowPets", settings.ShowPets ~= false)
+	player:SetAttribute("KS_ReduceFX", settings.ReduceFX == true)
 	Kit.userScale = settings.UIScale or 1
 	Kit.updateScale()
 end
@@ -275,8 +279,28 @@ local ctx = {
 	tutorialStep = function()
 		return tutorialStep
 	end,
+	-- Ei-Menue (Phase 1) oeffnen; die Ziehung macht der Server
+	hatchConfirm = function(eggId: string)
+		closePanels()
+		Hatch.confirm(eggId)
+	end,
 }
 panels = Panels.build(ctx)
+Hatch.init({
+	gui = gui,
+	request = request,
+	toast = toast,
+	money = money,
+	getState = function()
+		return state
+	end,
+	settings = function()
+		return settings
+	end,
+	onLegendary = function(pet)
+		toast("🌟 LEGENDÄR! Du hast " .. pet.name .. " gezogen – eine Chance von 0,1 %!", "legendary")
+	end,
+})
 
 -------------------------------------------------------------------------------
 -- Menueleisten
@@ -321,7 +345,7 @@ menuButton(leftMenu, 3, "👨‍🍳", "Team", T.Teal, function()
 	openPanel("Team")
 end)
 menuButton(leftMenu, 4, "🐾", "Pets", T.Pink, function()
-	openPanel("Pets", { tab = "mine" })
+	openPanel("Pets", { tab = "eggs" })
 end)
 menuButton(leftMenu, 5, "📜", "Aufgaben", T.Orange, function()
 	openPanel("Quests")
@@ -650,6 +674,10 @@ remotes:WaitForChild("Quests").OnClientEvent:Connect(function(snapshot)
 end)
 remotes:WaitForChild("Notify").OnClientEvent:Connect(function(payload)
 	if type(payload) == "table" and type(payload.text) == "string" then
+		-- Servermeldungen ueber seltene Pets anderer Spieler sind abschaltbar
+		if payload.announce and settings.RareAnnounce == false then
+			return
+		end
 		toast(payload.text, payload.kind)
 	end
 end)
@@ -673,9 +701,11 @@ player:GetAttributeChangedSignal("XP"):Connect(updateXP)
 
 -- Knoepfe in der Welt: Pet-Staende, Quiz-Stand, Shop-Terminals
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
-	local petId = prompt:GetAttribute("OpenPet")
-	if type(petId) == "string" then
-		openPanel("Pets", { pet = petId })
+	local eggId = prompt:GetAttribute("OpenEgg")
+	if type(eggId) == "string" then
+		if not Hatch.isOpen() then
+			openPanel("Pets", { egg = eggId })
+		end
 		return
 	end
 	if prompt:GetAttribute("OpenQuiz") then

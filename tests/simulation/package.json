@@ -6,7 +6,8 @@
     "api": "curl -sS -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau && python3 genapi.py globalTypes.d.luau",
     "test": "node run.mjs",
     "balance": "RUNNER=balance.luau node run.mjs",
-    "render": "cp node_modules/three/build/three.module.js . && node run.mjs && node render.mjs '{\"uebersicht\":[1100,900,-1500,0,0,0,55]}'"
+    "render": "cp node_modules/three/build/three.module.js . && node run.mjs && node render.mjs '{\"uebersicht\":[1100,900,-1500,0,0,0,55]}'",
+    "balance-eggs": "RUNNER=balance_eggs.luau node run.mjs"
   },
   "dependencies": {
     "@luau-rs/luau": "0.739.0",
