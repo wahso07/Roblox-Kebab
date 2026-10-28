@@ -1,0 +1,263 @@
+--[[
+	KebabMain  (Script – serverseitig)
+	Ort: ServerScriptService > KebabMain
+
+	Startpunkt des Spiels. Verbindet alle Module:
+	  Welt bauen -> Shop-Pads -> Systeme starten -> Spieler verwalten.
+
+	Erzeugt selbst alle RemoteEvents in ReplicatedStorage > KebabRemotes,
+	man muss sie also NICHT von Hand anlegen.
+
+	Jede Anfrage vom Client wird hier geprueft (Typ, Rate-Limit) und an das
+	zustaendige Modul weitergegeben. Kein Client kann Geld oder Kaeufe festlegen.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
+
+local modules = script.Parent
+local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+local World = require(modules:WaitForChild("KebabWorld"))
+local Data = require(modules:WaitForChild("KebabData"))
+local Economy = require(modules:WaitForChild("KebabEconomy"))
+local Plots = require(modules:WaitForChild("KebabPlots"))
+local Customers = require(modules:WaitForChild("KebabCustomers"))
+local Tutorial = require(modules:WaitForChild("KebabTutorial"))
+local Shop = require(modules:WaitForChild("KebabShop"))
+local Monetization = require(modules:WaitForChild("KebabMonetization"))
+
+-------------------------------------------------------------------------------
+-- RemoteEvents (werden automatisch erzeugt)
+-------------------------------------------------------------------------------
+local remotesFolder = ReplicatedStorage:FindFirstChild("KebabRemotes") or Instance.new("Folder")
+remotesFolder.Name = "KebabRemotes"
+
+local function remote(className: string, name: string)
+	local existing = remotesFolder:FindFirstChild(name)
+	if existing then
+		return existing
+	end
+	local instance = Instance.new(className)
+	instance.Name = name
+	instance.Parent = remotesFolder
+	return instance
+end
+
+local Remotes = {
+	State = remote("RemoteEvent", "State"), -- Server -> Client: kompletter Status
+	Notify = remote("RemoteEvent", "Notify"), -- Server -> Client: Meldungen
+	SaleFx = remote("RemoteEvent", "SaleFx"), -- Server -> Client: "+$" Anzeige
+	Tutorial = remote("RemoteEvent", "Tutorial"), -- Server -> Client: Tutorial-Schritt
+	Effect = remote("RemoteEvent", "Effect"), -- Server -> alle: Feuerwerk, Stufenaufstieg
+	Request = remote("RemoteFunction", "Request"), -- Client -> Server: Aktionen
+}
+remotesFolder.Parent = ReplicatedStorage
+
+-------------------------------------------------------------------------------
+-- Module verbinden
+-------------------------------------------------------------------------------
+local dependencies = {
+	World = World,
+	Data = Data,
+	Economy = Economy,
+	Plots = Plots,
+	Customers = Customers,
+	Tutorial = Tutorial,
+	Shop = Shop,
+	Monetization = Monetization,
+	Remotes = Remotes,
+}
+for _, module in { Economy, Plots, Customers, Tutorial, Shop, Monetization } do
+	module.init(dependencies)
+end
+
+-- Kamera: weit genug zum Ueberblicken, aber nicht hinter die Berge
+StarterPlayer.CameraMaxZoomDistance = 260
+
+World.build()
+Shop.build()
+Data.start()
+Economy.start()
+Customers.start()
+Tutorial.startWatcher()
+Monetization.start()
+
+-------------------------------------------------------------------------------
+-- Spieler
+-------------------------------------------------------------------------------
+local function teleportHome(player: Player)
+	local index = Plots.getIndex(player)
+	local character = player.Character
+	if index and character and character:FindFirstChild("HumanoidRootPart") then
+		character:PivotTo(Plots.spawnCFrame(index))
+	end
+end
+
+local function onCharacterAdded(player: Player, character: Model)
+	Customers.tagCharacter(character)
+	-- Wer das Tutorial schon kennt, startet direkt auf dem eigenen Grundstueck.
+	-- Neue Spieler starten am Brunnen und folgen dem Pfeil.
+	task.defer(function()
+		character:WaitForChild("HumanoidRootPart", 10)
+		if Tutorial.isDone(player) or (Data.get(player) and Data.get(player).Owned.stand) then
+			task.wait(0.1)
+			teleportHome(player)
+		end
+	end)
+end
+
+local function onPlayerAdded(player: Player)
+	-- 1) Grundstueck vergeben (synchron, nie doppelt)
+	local index = Plots.assign(player)
+	if not index then
+		player:Kick("Dieser Server ist voll: Alle 4 Grundstücke sind vergeben. Bitte tritt einem anderen Server bei.")
+		return
+	end
+	player.CharacterAdded:Connect(function(character)
+		onCharacterAdded(player, character)
+	end)
+	if player.Character then
+		onCharacterAdded(player, player.Character)
+	end
+
+	-- 2) Spielstand laden (kann einige Sekunden dauern)
+	Economy.setup(player)
+	local profile = Data.load(player)
+	if not player.Parent then
+		-- Hat das Spiel waehrend des Ladens verlassen: Sitzungssperre wieder freigeben
+		Data.release(player)
+		return
+	end
+
+	-- 3) Werte berechnen, Game Passes pruefen, Grundstueck wiederherstellen
+	Economy.recompute(player)
+	Monetization.checkPasses(player)
+	Plots.restore(player)
+	Customers.setupPlot(player, index)
+	Tutorial.start(player)
+	player:SetAttribute("Ready", true)
+	Economy.pushState(player)
+
+	if profile.status == "loaded" then
+		Economy.notify(player, "💾 Willkommen zurück! Spielstand geladen.", "success")
+	elseif profile.status == "new" then
+		Economy.notify(player, "Willkommen bei " .. Config.GameName .. "!", "info")
+	else
+		Economy.notify(player, "⚠ " .. profile.message, "warning")
+	end
+
+	if player.Character and (Tutorial.isDone(player) or Data.get(player).Owned.stand) then
+		teleportHome(player)
+	end
+end
+
+local function onPlayerRemoving(player: Player)
+	local index = Plots.getIndex(player)
+	if index then
+		Customers.clearPlot(index)
+	end
+	Data.release(player) -- speichert und gibt die Sitzungssperre frei
+	Plots.release(player)
+	Economy.cleanup(player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+Players.PlayerRemoving:Connect(onPlayerRemoving)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+
+-------------------------------------------------------------------------------
+-- Anfragen vom Client (RemoteFunction "Request")
+-------------------------------------------------------------------------------
+local RATE_LIMIT = 8 -- Anfragen pro Sekunde
+local requestBuckets = {} -- [Player] = { tokens, last }
+
+local function allowRequest(player: Player): boolean
+	local now = os.clock()
+	local bucket = requestBuckets[player]
+	if not bucket then
+		bucket = { tokens = RATE_LIMIT, last = now }
+		requestBuckets[player] = bucket
+	end
+	bucket.tokens = math.min(RATE_LIMIT, bucket.tokens + (now - bucket.last) * RATE_LIMIT)
+	bucket.last = now
+	if bucket.tokens < 1 then
+		return false
+	end
+	bucket.tokens -= 1
+	return true
+end
+Players.PlayerRemoving:Connect(function(player)
+	requestBuckets[player] = nil
+end)
+
+local lastTeleport = {}
+
+local handlers = {}
+
+handlers.GetState = function(player: Player)
+	return { ok = true, state = Economy.snapshot(player) }
+end
+
+handlers.BuyItem = function(player: Player, payload)
+	local ok, message = Economy.purchaseItem(player, payload and payload.id, "menu")
+	return { ok = ok, message = message }
+end
+
+handlers.BuyUpgrade = function(player: Player, payload)
+	local ok, message = Economy.purchaseUpgrade(player, payload and payload.id)
+	return { ok = ok, message = message }
+end
+
+handlers.Tutorial = function(player: Player, payload)
+	local ok = Tutorial.handleClient(player, payload and payload.action)
+	return { ok = ok }
+end
+
+handlers.SaveSettings = function(player: Player, payload)
+	local data = Data.get(player)
+	if not data or type(payload) ~= "table" then
+		return { ok = false }
+	end
+	for _, key in { "Popups", "Arrow", "DayNight" } do
+		if type(payload[key]) == "boolean" then
+			data.Settings[key] = payload[key]
+		end
+	end
+	if type(payload.UIScale) == "number" and payload.UIScale == payload.UIScale then
+		data.Settings.UIScale = math.clamp(payload.UIScale, 0.7, 1.4)
+	end
+	return { ok = true }
+end
+
+handlers.TeleportHome = function(player: Player)
+	if os.clock() - (lastTeleport[player] or 0) < 5 then
+		return { ok = false, message = "Bitte warte kurz." }
+	end
+	lastTeleport[player] = os.clock()
+	teleportHome(player)
+	return { ok = true }
+end
+Players.PlayerRemoving:Connect(function(player)
+	lastTeleport[player] = nil
+end)
+
+Remotes.Request.OnServerInvoke = function(player: Player, action: any, payload: any)
+	if type(action) ~= "string" or not handlers[action] then
+		return { ok = false, message = "Unbekannte Aktion." }
+	end
+	if payload ~= nil and type(payload) ~= "table" then
+		return { ok = false, message = "Ungültige Daten." }
+	end
+	if not allowRequest(player) then
+		return { ok = false, message = "Zu viele Anfragen – bitte langsamer." }
+	end
+	local ok, result = pcall(handlers[action], player, payload)
+	if not ok then
+		warn("[KebabMain] Fehler bei " .. action .. ": " .. tostring(result))
+		return { ok = false, message = "Serverfehler." }
+	end
+	return result
+end
