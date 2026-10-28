@@ -57,8 +57,9 @@ Sounds.Volume = {
 
 local lastPlayed: { [string]: number } = {}
 
--- Spielt einen Sound (nur auf dem Client). parent = BasePart fuer 3D-Ton.
-function Sounds.play(key: string, parent: Instance?): Sound?
+-- Spielt einen Sound (nur auf dem Client). parent = BasePart fuer 3D-Ton,
+-- speed = Abspielgeschwindigkeit/Tonhoehe (1 = normal).
+function Sounds.play(key: string, parent: Instance?, speed: number?): Sound?
 	if not RunService:IsClient() then
 		return nil
 	end
@@ -79,6 +80,7 @@ function Sounds.play(key: string, parent: Instance?): Sound?
 	sound.Name = "KebabSound_" .. key
 	sound.SoundId = id
 	sound.Volume = Sounds.Volume[key] or Sounds.Volume.default
+	sound.PlaybackSpeed = math.clamp(speed or 1, 0.5, 2)
 	sound.Parent = if parent and parent:IsA("BasePart") then parent else SoundService
 	sound:Play()
 	sound.Ended:Connect(function()

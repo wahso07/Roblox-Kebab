@@ -20,7 +20,7 @@ du musst in Studio nichts von Hand bauen, sondern nur die Scripts an die richtig
 | ![](docs/bilder/02_kreisverkehr.png) | ![](docs/bilder/03_tor.png) | ![](docs/bilder/04_doenerstand.png) |
 | **Dönerladen (Stufe 2)** | **Voll ausgebautes Imperium** | **Hauptstraße** |
 | ![](docs/bilder/04b_doenerladen.png) | ![](docs/bilder/05_imperium.png) | ![](docs/bilder/06_strasse.png) |
-| **🆕 Bauplan-Hologramm am ersten Baupunkt** | **🆕 Bau-Animation (Stand mitten im Aufbau)** | **🆕 Marktbesucher am Brunnen** |
+| **🆕 Bauplan-Hologramm am ersten Baupunkt** | **🆕 Bau-Animation: Teile fliegen heran (0,5 s nach dem Kauf)** | **🆕 Marktbesucher am Brunnen** |
 | ![](docs/bilder/11_bauplan.png) | ![](docs/bilder/12_bauanimation.png) | ![](docs/bilder/13_marktbesucher.png) |
 | **🆕 Stufen-Laternen entlang der Einfahrt** | | |
 | ![](docs/bilder/14_stufenlaternen.png) | | |
@@ -57,7 +57,8 @@ du musst in Studio nichts von Hand bauen, sondern nur die Scripts an die richtig
 | **Grafik (neu)** | Fahrzeuge in 5 Typen (Limousine, Kleinwagen, Transporter, Taxi, Pickup) mit Scheiben, Säulen, Felgen, Scheinwerfern, Rücklichtern, Grill, Spiegeln und Kennzeichen – im Straßenverkehr, auf dem Parkplatz und am Drive-In; Hallen mit Fassadendetails, Fenstern, Eingängen, Vordächern; Lager mit Regalen und Paletten; Lieferwagen mit Details. Kunden-NPCs mit vielen Farbpaletten (Haut, Haare, Kleidung) und **Accessoires** (Mützen, Caps, Brillen, Rucksäcke …) aus Parts – keine externen Assets nötig. |
 | **Grundstücke** | Max. 4 Spieler, jeder genau ein Grundstück (serverseitig); 5. Spieler wird höflich abgewiesen; Grundstück wird beim Verlassen freigegeben und aufgeräumt. |
 | **Spielstart & Tutorial (neu)** | Kompakte Begrüßung *„Dein eigenes Dönerimperium beginnt jetzt!“* mit **„Los geht's!“** → Blende → du stehst **direkt vor deinem ersten Baupunkt** (Pfeil, leuchtender Ring, Bauplan-Hologramm). Aktionsbasiert in 3 Schritten (bauen → erster Kunde kommt durchs Tor → verkaufen → verbessern) mit schmalem Hinweis-Banner, Fortschrittspunkten, Entfernung, „📍 Hinbringen“ und Tipps, falls man hängt. Erstes Geld fliegt sichtbar in die Geldanzeige, einmaliger **Startbonus $75**. Wird gespeichert, erscheint **nur einmal**, jederzeit überspringbar. Details in Abschnitt 9. |
-| **Animationen (neu)** | **Bau-Animation** für alle Gebäude, Maschinen, Erweiterungen, Lager, Fabriken und Deko (Teile senken sich an ihren Platz, Staub, Funken, Lichtring, Banner mit Namen) – **nur nach erfolgreichem Server-Kauf**. Pads reagieren beim Betreten, wackeln rot bei zu wenig Geld (mit Fehlbetrag), neue Pads steigen aus dem Boden. Mitarbeiter erscheinen mit Funkeln, Upgrades mit Funkenwelle, Stufenaufstieg mit großem Banner + Konfetti, Geld-Meilensteine, Quest-Belohnungen (Münzen fliegen zur Geldanzeige), Schiebetüren, Teleport mit Blende, Pets ploppen beim Ausrüsten auf. Übersicht in Abschnitt 9. |
+| **Animationen (neu)** | **Bau-Animation** für alle Gebäude, Maschinen, Erweiterungen, Lager, Fabriken und Deko: Die Teile **fliegen von dir aus im Bogen heran**, schweben kurz und **plumpsen gemeinsam an ihren Platz** (Staub, Funken, Lichtring, Banner mit Namen) – **nur nach erfolgreichem Server-Kauf**. Mehrere Käufe hintereinander klingen immer etwas höher. Pads reagieren beim Betreten, wackeln rot bei zu wenig Geld (mit Fehlbetrag), neue Pads steigen aus dem Boden. Mitarbeiter erscheinen mit Funkeln, Upgrades mit Funkenwelle, Stufenaufstieg mit großem Banner + Konfetti, Geld-Meilensteine, Quest-Belohnungen (Münzen fliegen zur Geldanzeige), Schiebetüren, Teleport mit Blende, Pets ploppen beim Ausrüsten auf. Übersicht in Abschnitt 9. |
+| **Stand-Anzeige & NEU-Hinweise (neu)** | Über deiner Theke erscheint in der Nähe eine **Anzeige mit Verkaufswert pro Döner** (hüpft bei jedem Verkauf), Zubereitungszeit, Kundenandrang und **Knöpfen für „Preis ⬆“ und „Tempo ⬆“** – verbessern direkt am Stand. Wird ein neuer Kauf freigeschaltet, bekommt sein Pad einen **leuchtenden Umriss** und ein **„NEU!“-Zeiger** am Bildschirmrand zeigt die Richtung. Kannst du dir den nächsten Kauf länger als 12 s leisten, kommt ein kurzer Hinweis. |
 | **Ziel-Karte (neu)** | Oben im HUD immer sichtbar: **nächster Meilenstein** aus dem bestehenden Quest-System (mit „🎁 Abholen“ direkt dort) und **nächster Kauf** mit Fortschrittsbalken und 📍-Wegweiser zum Pad. Drei neue frühe Meilensteine für schnelle Erfolgserlebnisse. Kein Quiz als Ziel. |
 | **Lebendige Welt (neu)** | Mitarbeiter mit erkennbaren Tätigkeiten (bedienen, schneiden, Maschine, packen, tragen, Büro, Pause), Kunden jubeln/winken mit Döner in der Hand und werden sichtbar ungeduldig, **Marktbesucher** schlendern um den Brunnen und schauen sich Ei-Stationen und Quiz an, **Stufen-Laternen** entlang der Einfahrt (jede Stufe verändert sichtbar die Welt), Produktionsanzeige über der Fabrik, Pets springen bei Verkäufen vor Freude und setzen sich hin, wenn du stehst. |
 | **Sounds & eigene Modelle (neu)** | Alle Soundeffekte zentral in `KebabSounds` (**leer – keine erfundenen IDs**, einfach eintragen). Pets, Eier und Autos lassen sich **ohne Code-Änderung** durch Modelle aus dem Creator Store ersetzen (`KebabAssetOverrides`, fremde Scripts werden automatisch entfernt). Abschnitt 10. |
@@ -110,7 +111,8 @@ StarterPlayer
     ├── KebabUIKit         (ModuleScript)  UI-Bausteine (Panels, Knöpfe, Balken, Skalierung)
     ├── KebabPanels        (ModuleScript)  alle Menüs (Shop, Team, Pets & Eier, Aufgaben, Quiz …)
     ├── KebabHatch         (ModuleScript)  Ei-Öffnung: Bestätigung, Animation, Ergebnis
-    ├── KebabFX 🆕         (ModuleScript)  Animations-Baukasten: Bau-Animation, Partikel, Banner, Münzflug, Blende
+    ├── KebabFX 🆕         (ModuleScript)  Animations-Baukasten: Bau-Animation, Partikel, Banner, Münzflug, Blende, NEU-Hinweise
+    ├── KebabStandBoard 🆕 (ModuleScript)  Anzeige über der eigenen Theke: Verkaufswert, Preis-/Tempo-Upgrade
     ├── KebabClient        (LocalScript)   HUD, Ziel-Karte, Menüleisten, Tutorial, Meldungen, Banner
     ├── KebabWorldFX       (LocalScript)   Welt-Effekte: Bau-Animationen, Pads, Mitarbeiter, Türen, Spieße, Verkehr, Tag/Nacht
     └── KebabPetFollow     (LocalScript)   Pets folgen ihren Besitzern, Aus-/Abrüst-Animation, Freudensprung
@@ -137,7 +139,7 @@ Mit der fertigen Place-Datei oder Rojo (Abschnitt 4) liegt alles automatisch ric
 | `KebabQuestConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabQuestConfig.luau`](src/ReplicatedStorage/KebabQuestConfig.luau) | 110 |
 | `KebabPetModels` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabPetModels.luau`](src/ReplicatedStorage/KebabPetModels.luau) | 778 |
 | `KebabVehicleModels` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabVehicleModels.luau`](src/ReplicatedStorage/KebabVehicleModels.luau) | 163 |
-| `KebabSounds` 🆕 | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabSounds.luau`](src/ReplicatedStorage/KebabSounds.luau) | 106 |
+| `KebabSounds` 🆕 | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabSounds.luau`](src/ReplicatedStorage/KebabSounds.luau) | 108 |
 | `KebabAssets` 🆕 | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabAssets.luau`](src/ReplicatedStorage/KebabAssets.luau) | 124 |
 | `KebabMain` | **Script** | ServerScriptService | [`src/ServerScriptService/KebabMain.server.luau`](src/ServerScriptService/KebabMain.server.luau) | 350 |
 | `KebabLayout` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabLayout.luau`](src/ServerScriptService/KebabLayout.luau) | 223 |
@@ -159,12 +161,13 @@ Mit der fertigen Place-Datei oder Rojo (Abschnitt 4) liegt alles automatisch ric
 | `KebabUIKit` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabUIKit.luau`](src/StarterPlayerScripts/KebabUIKit.luau) | 337 |
 | `KebabPanels` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabPanels.luau`](src/StarterPlayerScripts/KebabPanels.luau) | 1070 |
 | `KebabHatch` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabHatch.luau`](src/StarterPlayerScripts/KebabHatch.luau) | 569 |
-| `KebabFX` 🆕 | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabFX.luau`](src/StarterPlayerScripts/KebabFX.luau) | 861 |
-| `KebabClient` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabClient.client.luau`](src/StarterPlayerScripts/KebabClient.client.luau) | 1241 |
-| `KebabWorldFX` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabWorldFX.client.luau`](src/StarterPlayerScripts/KebabWorldFX.client.luau) | 1066 |
+| `KebabFX` 🆕 | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabFX.luau`](src/StarterPlayerScripts/KebabFX.luau) | 1215 |
+| `KebabStandBoard` 🆕 | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabStandBoard.luau`](src/StarterPlayerScripts/KebabStandBoard.luau) | 245 |
+| `KebabClient` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabClient.client.luau`](src/StarterPlayerScripts/KebabClient.client.luau) | 1315 |
+| `KebabWorldFX` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabWorldFX.client.luau`](src/StarterPlayerScripts/KebabWorldFX.client.luau) | 1080 |
 | `KebabPetFollow` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabPetFollow.client.luau`](src/StarterPlayerScripts/KebabPetFollow.client.luau) | 463 |
 
-🆕 = neu in dieser Version. **Achtung:** `KebabUIKit`, `KebabPanels`, `KebabHatch` und `KebabFX` sind **ModuleScripts**, die direkt **neben** `KebabClient` in `StarterPlayerScripts` liegen müssen (die Client-Scripts laden sie mit `script.Parent`).
+🆕 = neu in dieser Version. **Achtung:** `KebabUIKit`, `KebabPanels`, `KebabHatch`, `KebabFX` und `KebabStandBoard` sind **ModuleScripts**, die direkt **neben** `KebabClient` in `StarterPlayerScripts` liegen müssen (die Client-Scripts laden sie mit `script.Parent`).
 
 Sonst brauchst du **keine** Objekte von Hand anzulegen: Welt, Remotes, NPC-Vorlagen und Kollisionsgruppen erzeugt das Spiel selbst.
 
@@ -174,7 +177,7 @@ Sonst brauchst du **keine** Objekte von Hand anzulegen: Welt, Remotes, NPC-Vorla
 
 **Variante A – fertige Place-Datei (empfohlen):**
 1. [`build/KebabEmpire.rbxlx`](build/KebabEmpire.rbxlx) herunterladen (auf GitHub: Datei öffnen → „Download raw file“).
-2. Roblox Studio → *Datei → Öffnen* (bzw. *Open from File*) → `KebabEmpire.rbxlx`. Alle **31 Scripts** liegen am richtigen Ort.
+2. Roblox Studio → *Datei → Öffnen* (bzw. *Open from File*) → `KebabEmpire.rbxlx`. Alle **32 Scripts** liegen am richtigen Ort.
 3. Einmal **Play** (F5) drücken und prüfen, dass im *Output*-Fenster keine roten Fehler stehen (Warnungen zum Speichern sind in Studio normal, siehe Abschnitt 5).
 4. *Datei → Publish to Roblox* → neue Experience anlegen. Erst danach funktionieren DataStores und Robux-Produkte.
 5. Nach eigenen Code-Änderungen im Repository die Datei neu erzeugen: `python3 tools/build_place.py`.
@@ -373,8 +376,8 @@ XP gibt es für Verkäufe, Quiz und Quests. Jedes Level bringt +1 % Einnahmen (m
 
 1. **Sofortiges Feedback (Client):** Beim Betreten drückt sich das Pad ein, ein grüner Ring erscheint (rein optisch – kauft nichts).
 2. **Server prüft:** Besitzer, Geld, Voraussetzungen, Pad-Abklingzeit (1,2 s). Nur bei Erfolg wird abgebucht und die Gebäudegruppe neu aufgebaut. Der Server vergleicht alte und neue Teile und **markiert nur die wirklich neuen** (Attribut `Built`), dazu `BuildSeq` und `BuildTime` am Modell.
-3. **Animation (Client):** Nur frische Bauten (jünger als 4 s) werden animiert – wer später beitritt oder respawnt, sieht fertige Gebäude. Drei Stile: **Gebäude** (Teile senken sich von unten nach oben an ihren Platz), **Mitarbeiter** (steigen mit Funkeln aus dem Boden), **Deko** (wachsen mit Wippen). Dauer 0,9–2,1 s (mit „Effekte reduzieren“ 0,45 s). Dazu Staubwolke, Funken, Lichtring, Lichtsäule am Pad und ein Banner mit dem Namen.
-4. **Am Ende steht jedes Teil exakt dort, wo der Server es gebaut hat** (per Test geprüft: Vergleich mit einem frischen Server-Neubau). Teile, die andere Effekte bewegen (Spieße, Rotoren, Förderband-Ware), werden nicht animiert; Schilder, Lichter und Partikel werden während des Aufbaus ausgeblendet und danach wieder eingeschaltet.
+3. **Animation (Client):** Nur frische Bauten (jünger als 4 s) werden animiert – wer später beitritt oder respawnt, sieht fertige Gebäude. **Gebäude, Maschinen und Deko:** Die Teile fliegen **von der Position des Besitzers** (ist er weiter als 160 Studs weg: von oben) in einem Bogen und mit Drehung heran – von unten nach oben nacheinander, die größten 140 Teile fliegen, kleine Details blenden am Platz ein. Nach 1,5 s schweben alle 2 Studs über ihrem Platz und **fallen gemeinsam herunter** („Plumps“ mit Staub, Funken und Lichtring). **Mitarbeiter** steigen mit Funkeln aus dem Boden. Dauer ca. 1,9 s (mit „Effekte reduzieren“ 0,45 s ohne Flug). Dazu eine Lichtsäule am Pad und ein Banner mit dem Namen.
+4. **Am Ende steht jedes Teil exakt dort, wo der Server es gebaut hat** (per Test geprüft: Vergleich mit einem frischen Server-Neubau). Verändert wird nur der lokale `LocalTransparencyModifier`, nie die echte Transparenz. Solange Teile fliegen, halten **unsichtbare Kollisions-Kopien** am Zielort den Platz frei (niemand läuft durch ein entstehendes Gebäude); sie werden danach entfernt. Teile, die andere Effekte bewegen (Spieße, Rotoren, Förderband-Ware), werden nicht animiert; Schilder, Lichter und Partikel werden während des Aufbaus ausgeblendet und danach wieder eingeschaltet.
 5. **Abgelehnter Kauf:** keine Markierung, **keine Bau-Animation**, nichts abgebucht. Das Pad wackelt rot, dazu die Meldung *„Nicht genug Geld: … (dir fehlen $X)“* – beim Draufstehen höchstens alle 3 s.
 6. **Keine Doppelzahlung:** Pad-Abklingzeit + Server prüft, ob schon gekauft. Doppeltes Antippen bucht genau einmal ab (getestet).
 7. **Viele Klicks / schnelle Käufe:** Ein neuer Aufbau desselben Modells beendet den alten sofort sauber; Animationen blockieren nie Eingaben, Speichern oder die Wirtschaft – bricht eine ab, steht das Gebäude trotzdem fertig da.
@@ -386,7 +389,10 @@ XP gibt es für Verkäufe, Quiz und Quests. Jedes Level bringt +1 % Einnahmen (m
 | Kauf-Pad betreten / „Kaufen“ halten | Pad drückt sich ein, Ring, Sound `padStep` |
 | Neues Pad erscheint | steigt aus dem Boden, „✨ NEU“ |
 | Zu wenig Geld / gesperrt | Pad wackelt und leuchtet rot, Meldung mit Fehlbetrag bzw. Voraussetzung |
-| Gebäude, Maschine, Erweiterung, Lager, Fabrik, Deko | Bau-Animation, Staub, Funken, Lichtring, Lichtsäule, Banner mit Namen |
+| Gebäude, Maschine, Erweiterung, Lager, Fabrik, Deko | Teile fliegen vom Spieler heran und plumpsen an ihren Platz, Staub, Funken, Lichtring, Lichtsäule, Banner mit Namen |
+| Mehrere Käufe/Upgrades hintereinander | der Kauf-Ton wird bei jedem weiteren Kauf innerhalb von 2 s etwas höher |
+| Neuer Kauf freigeschaltet | leuchtender Umriss am Pad (auch durch Wände sichtbar) + „NEU!“-Zeiger am Bildschirmrand; verschwindet, wenn du da bist oder gekauft hast (max. 3 gleichzeitig, nach 40 s) |
+| An der eigenen Theke | Stand-Anzeige: Verkaufswert hüpft bei jedem Verkauf, Münzen steigen auf, „Preis ⬆“/„Tempo ⬆“ direkt kaufen |
 | Mitarbeiter einstellen | Figur steigt mit Funkeln aus dem Boden, Banner „… eingestellt!“ |
 | Upgrade kaufen | Funken + Ringwelle am Verkaufsgebäude, schwebender Text „⬆ Name · Stufe X“ |
 | Geld verdienen | Zähl-Animation der Geldanzeige, „+$“ über dem Kunden; beim eigenen Verkauf fliegen Münzen und deine Pets springen vor Freude |
@@ -448,6 +454,20 @@ Lautstärken stehen darunter in `Sounds.Volume`. Spieler können Sounds in *Opti
 3. Schaut es in die falsche Richtung: am Modell das Attribut **`YawOffset`** (Zahl, z. B. `90` oder `180`) setzen.
 4. Größe, Pivot und Ausrichtung passt das Spiel automatisch an. **Alle Scripts im Modell werden entfernt** (kein fremder Code), alle Teile verankert, Pets/Eier ohne Kollision. Ohne Ordner bleiben die eingebauten Modelle.
 
+### Referenz „Sell Lemons“ (ehrlich)
+
+Als Referenz habe ich eine Place-Datei von **„Sell Lemons“** bekommen. Es ist eine **dekompilierte Kopie des echten Roblox-Spiels** (im Code steht der Hinweis eines Decompilers, die Datei enthält auch Namen echter Mitspieler). Code, Modelle, Bilder und Sounds daraus gehören den Entwicklern von Sell Lemons; eine solche Kopie zu verwenden verstößt gegen die Roblox-Regeln und das Urheberrecht. Ich habe die Datei deshalb **nur gelesen und als Ideen-Referenz** genutzt – **nichts daraus übernommen** (kein Code, keine Asset-IDs, keine Namen). Übernommen wurden nur Ideen, alles ist neu programmiert:
+
+| Idee aus der Referenz | Umsetzung hier |
+|---|---|
+| Gekaufte Teile fliegen vom Spieler im Bogen heran, schweben kurz und fallen gemeinsam an ihren Platz; dabei nur der lokale Transparenz-Faktor; Kollisions-Ersatz während des Flugs | `KebabFX.animateBuild` (Einflug-Stil) |
+| Kauf-Ton steigt bei schnellen Kauf-Serien | `KebabFX.comboSound` |
+| Neu freigeschaltete Käufe: Umriss am Objekt + Zeiger am Bildschirmrand | `KebabFX.newHint` |
+| Erinnerung, wenn man sich ein Einkommens-Objekt schon länger leisten kann | Kaufkraft-Hinweis in der Ziel-Karte (12 s) |
+| Anzeige direkt am Einkommens-Objekt mit Einnahme, Fortschritt und Upgrade-Knopf | `KebabStandBoard` (Verkaufswert, Preis-/Tempo-Upgrade) |
+
+**Bewusst nicht übernommen** (andere Spielmechanik, bräuchte deine Entscheidung): Wiedergeburt/„Ascension“, Investoren, Minispiele, Handy-Angebote, Offline-Einnahmen, Freundes-Bonus.
+
 ### Referenzen (ehrlich)
 
 Ich konnte weder Roblox Studio noch die Toolbox öffnen – **es sind keine Creator-Store-Modelle oder -Sounds eingebaut**, nur die Möglichkeit, sie ohne Code-Änderung einzusetzen. Die Bau-Animation folgt dem in der Roblox-Community üblichen Vorgehen für Tycoon-Käufe (Endposition merken, Teile versetzen und unsichtbar machen, zurück-tweenen und **am Ende exakt zurücksetzen**, weil Tweens nicht immer genau ankommen), vgl. die DevForum-Threads [„How to make animations for tycoon purchases“](https://devforum.roblox.com/t/how-to-make-animations-for-tycoon-purchases/913573) und [„How to tween parts in a model for a tycoon game“](https://devforum.roblox.com/t/how-to-tween-parts-in-a-model-for-a-tycoon-game/1393412). Die Ei-Animation orientiert sich am bekannten Muster von Pet-Spielen (Ei zittert stärker, Blitz, Seltenheitsfarben).
@@ -459,9 +479,11 @@ Ich konnte weder Roblox Studio noch die Toolbox öffnen – **es sind keine Crea
 Ich konnte **nicht in echtem Roblox** spielen. Stattdessen:
 
 1. **Typprüfung** aller Dateien mit dem offiziellen Luau-Analyzer gegen Roblox-API-Definitionen (luau-lsp) – keine echten Typfehler (nur Hinweise wie ungenutzte Variablen).
-2. **Laufzeit-Simulation** (`tests/simulation`): eine nachgebaute Roblox-Umgebung mit virtueller Zeit, die die **echten** Spieldateien ausführt (Server, alle drei LocalScripts und die Client-Module) und **jede gesetzte Eigenschaft, Klasse und jeden Enum-Wert gegen die Roblox-API prüft**. Tweens laufen dort wie in Roblox schrittweise (mit Easing). Aktueller Stand: **0 Laufzeitfehler, 0 fehlgeschlagene Prüfungen (13.340 Einzelprüfungen)**. Geprüft u. a.:
+2. **Laufzeit-Simulation** (`tests/simulation`): eine nachgebaute Roblox-Umgebung mit virtueller Zeit, die die **echten** Spieldateien ausführt (Server, alle drei LocalScripts und die Client-Module) und **jede gesetzte Eigenschaft, Klasse und jeden Enum-Wert gegen die Roblox-API prüft**. Tweens laufen dort wie in Roblox schrittweise (mit Easing). Aktueller Stand: **0 Laufzeitfehler, 0 fehlgeschlagene Prüfungen (13.388 Einzelprüfungen)**. Geprüft u. a.:
    - 🆕 **Spielstart:** Begrüßung mit „Los geht's“ sichtbar; vorher steht der Spieler noch nicht auf dem Grundstück; danach direkt neben dem ersten Pad (Schritt 2), „continue“ nur einmal; Pfeil, Zielring und Banner vorhanden; Bauplan-Hologramm am Pad.
-   - 🆕 **Bau-Animation:** neue Teile sind markiert (`Built`, `BuildSeq`, `BuildTime`), die Animation läuft im Client, und **danach steht jedes Teil exakt an der Server-Position** (Vergleich mit einem frischen Server-Neubau, ~100 Teile); ein normaler Neubau (z. B. beim Beitritt) wird nicht animiert.
+   - 🆕 **Bau-Animation:** neue Teile sind markiert (`Built`, `BuildSeq`, `BuildTime`), die Animation läuft im Client (Teile im Flug, nur lokal ausgeblendet, unsichtbare Kollisions-Kopien vorhanden), und **danach steht jedes Teil exakt an der Server-Position** mit unveränderter Transparenz und Kollision (Vergleich mit einem frischen Server-Neubau); die Kollisions-Kopien sind wieder weg; ein normaler Neubau (z. B. beim Beitritt) wird nicht animiert.
+   - 🆕 **NEU-Hinweise:** Ein Kauf, der etwas Neues freischaltet, erzeugt Umriss und Zeiger mit dem Namen des neuen Objekts; geht man hin, verschwindet beides. **Kaufkraft-Erinnerung** nach 12 s; Ziel-Karte zeigt „Jetzt kaufbar“.
+   - 🆕 **Stand-Anzeige:** nur in der Nähe der eigenen Theke sichtbar, zeigt den Verkaufswert; mit zu wenig Geld steht „Fehlt $X“ und nichts wird gekauft; mit genug Geld kauft „Preis ⬆“ das Upgrade über den Server.
    - 🆕 **Abgelehnter Kauf:** nichts gekauft, nichts abgebucht, genau eine Ablehnung mit Fehlbetrag, **kein Bau-Effekt, keine Bau-Markierung**; Mehrfach-Antippen begrenzt; der Pad-Knopf kehrt exakt in seine Ruhelage zurück (kein schrittweises Absinken) und bekommt seine Farbe zurück.
    - 🆕 **Erfolgreicher Kauf per Pad:** doppeltes Antippen bucht genau einmal ab, genau ein Bau-Effekt für den Besitzer, Banner mit dem Namen des Gebäudes.
    - 🆕 **Tutorial:** Tutorial-Kunde kommt schnell durch das Tor; erster Verkauf = $15 + $75 Startbonus; danach ist der nächste Kauf bezahlbar; Startbonus wird auch bei zurückgesetztem Schritt **nie zweimal** gezahlt.
@@ -515,7 +537,8 @@ Diese Punkte kann eine Simulation **nicht** beweisen – bitte einmal in Studio 
 | 6b | Pets folgen | Laufen, springen, Treppen, Rampen, Fahrbahn – Pets dürfen nicht im Boden stecken oder zittern; 5 Pets in Formation; Effekte reduzieren testen. |
 | 6c | Sounds | Eigene Sound-IDs in `KebabSounds` eintragen (Abschnitt 10) und anhören. |
 | 6d | 🆕 Erste Minuten | Mit neuem Spielstand (oder `STORE_NAME` ändern): Begrüßung → „Los geht's“ → stehst du vor dem Pad? Pfeil/Ring/Hologramm sichtbar? Bau-Animation flüssig? Kommt der Kunde durchs Tor? Fliegen die Münzen nach dem Verkauf? Bonus da? Shop-Hinweis verständlich? |
-| 6e | 🆕 Bau-Animationen | Ein Gebäude, eine Maschine, einen Mitarbeiter und Deko kaufen – sieht der Aufbau gut aus, steht danach alles richtig, flackern Schilder/Lichter nicht? Mit zu wenig Geld aufs Pad stellen: wackelt es rot, kommt die Meldung, wird **nichts** gebaut? |
+| 6e | 🆕 Bau-Animationen | Ein Gebäude, eine Maschine, einen Mitarbeiter und Deko kaufen – fliegen die Teile schön heran, steht danach alles richtig, flackern Schilder/Lichter nicht? Bei großen Gebäuden (Fabrik, Zentrale) auf die Bildrate achten. Mit zu wenig Geld aufs Pad stellen: wackelt es rot, kommt die Meldung, wird **nichts** gebaut? |
+| 6h | 🆕 Stand-Anzeige & NEU | An die eigene Theke gehen: Anzeige lesbar, hüpft bei Verkäufen, „Preis ⬆“ funktioniert (auch per Touch)? Nach einem Kauf, der etwas freischaltet: Umriss und „NEU!“-Zeiger sichtbar und verständlich? |
 | 6f | 🆕 Lebendige Welt | Schiebetüren an Laden/Halle/Zentrale, Mitarbeiter-Bewegungen, Marktbesucher am Brunnen, Laternen je Stufe, Pets (Ausrüsten/Ablegen, Sprung nach Verkauf, Hinsetzen). |
 | 6g | 🆕 Effekte reduzieren | In *Optionen* einschalten: Animationen kürzer, weniger Partikel – läuft es auf schwachen Geräten flüssiger? |
 | 7 | Speichern | API-Zugriff an (Abschnitt 5), spielen, Stop, wieder Play: Geld, Gebäude, Pets, Quests, Quiz bleiben. |
@@ -542,7 +565,7 @@ Diese Punkte kann eine Simulation **nicht** beweisen – bitte einmal in Studio 
 
 | Meldung / Problem | Lösung |
 |---|---|
-| `Infinite yield possible on ... WaitForChild("KebabXYZ")` | Datei fehlt oder ist falsch benannt/am falschen Ort (Tabelle in Abschnitt 3). Häufig: `KebabUIKit`/`KebabPanels`/`KebabFX` nicht neben `KebabClient`, oder `KebabSounds`/`KebabAssets` fehlen in ReplicatedStorage. |
+| `Infinite yield possible on ... WaitForChild("KebabXYZ")` | Datei fehlt oder ist falsch benannt/am falschen Ort (Tabelle in Abschnitt 3). Häufig: `KebabUIKit`/`KebabPanels`/`KebabFX`/`KebabStandBoard` nicht neben `KebabClient`, oder `KebabSounds`/`KebabAssets` fehlen in ReplicatedStorage. |
 | „Speichern ist in dieser Umgebung nicht erlaubt“ | Studio-API-Zugriff einschalten oder veröffentlicht testen (Abschnitt 5). |
 | „Dein Spielstand konnte nicht geladen werden …“ | Roblox-DataStores gerade gestört. Später neu beitreten – der alte Spielstand bleibt unangetastet. |
 | Keine UI sichtbar | `KebabClient` muss ein **LocalScript** in `StarterPlayerScripts` sein. |
@@ -560,4 +583,4 @@ Diese Punkte kann eine Simulation **nicht** beweisen – bitte einmal in Studio 
 
 ## 15. Anhang: Einrichtung auf dem iPad (Studio Lite)
 
-Wie Variante C in Abschnitt 4: jede Datei als passendes Objekt anlegen, exakt benennen, Inhalt einfügen (auf GitHub „Raw“ → alles kopieren; prüfen, dass die letzte Zeile mitkopiert wurde – bei Modulen `return …`). Falls `StarterPlayerScripts` fehlt, die drei LocalScripts **und** die vier Client-ModuleScripts (`KebabUIKit`, `KebabPanels`, `KebabHatch`, `KebabFX`) gemeinsam in `StarterGui` legen. Game Settings, die in Studio Lite fehlen, lassen sich im Creator Dashboard im Browser einstellen.
+Wie Variante C in Abschnitt 4: jede Datei als passendes Objekt anlegen, exakt benennen, Inhalt einfügen (auf GitHub „Raw“ → alles kopieren; prüfen, dass die letzte Zeile mitkopiert wurde – bei Modulen `return …`). Falls `StarterPlayerScripts` fehlt, die drei LocalScripts **und** die fünf Client-ModuleScripts (`KebabUIKit`, `KebabPanels`, `KebabHatch`, `KebabFX`, `KebabStandBoard`) gemeinsam in `StarterGui` legen. Game Settings, die in Studio Lite fehlen, lassen sich im Creator Dashboard im Browser einstellen.

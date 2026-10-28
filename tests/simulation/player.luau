@@ -73,19 +73,38 @@ local sales = plot.Buildings:FindFirstChild("sales")
 check(sales ~= nil, "stand built")
 local seq = sales and sales:GetAttribute("BuildSeq")
 check(seq ~= nil and sales:GetAttribute("BuildTime") ~= nil, "new building carries a build stamp")
-local marked, hiddenNow = 0, 0
+local marked, hiddenNow, flying = 0, 0, 0
+local midPos = {}
 if sales then
 	for _, d in sales:GetDescendants() do
 		if Sim.isA(d.ClassName, "BasePart") and d:GetAttribute("Built") == seq then
 			marked += 1
-			if d.Transparency >= 0.99 then
+			midPos[d] = d.Position
+			-- nur lokal ausgeblendet: die echte Transparenz bleibt unangetastet
+			if d.LocalTransparencyModifier >= 0.99 then
 				hiddenNow += 1
+			end
+			if not d.CanCollide and d.LocalTransparencyModifier < 0.99 then
+				flying += 1
 			end
 		end
 	end
 end
 check(marked > 10, "new parts are marked for the build animation: " .. marked)
 check(hiddenNow > 0, "client build animation is running (" .. hiddenNow .. " parts still hidden)")
+check(flying > 0, "build pieces are in flight (" .. flying .. ")")
+-- unsichtbare Kollisions-Kopien halten den Platz frei, solange Teile fliegen
+local ghosts = 0
+local localFx = ws:FindFirstChild("KebabLocalFX")
+if localFx then
+	for _, g in localFx:GetChildren() do
+		if g.Name == "BuildGhost" then
+			ghosts += 1
+			check(g.Transparency == 1 and g.CanCollide and #g:GetChildren() == 0 and #g:GetTags() == 0, "collision ghost is invisible, solid and bare")
+		end
+	end
+end
+check(ghosts > 0, "collision ghosts exist during the flight: " .. ghosts)
 -- Bild: Stand mitten im Aufbau (ca. 0,5 s nach dem Kauf)
 Sim.advance(0.2, 0.05)
 Sim.exportName = "scene_bau.json"
@@ -117,12 +136,20 @@ do
 		for _, d in model:GetDescendants() do
 			if Sim.isA(d.ClassName, "BasePart") and not skip(d) then
 				local rel = frame:ToObjectSpace(d.CFrame)
-				table.insert(list, string.format("%s|%.2f|%.2f|%.2f|%.2f|%.2f", d.Name, rel.X, rel.Y, rel.Z, d.Transparency, rel.LookVector.Y))
+				table.insert(list, string.format("%s|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%s", d.Name, rel.X, rel.Y, rel.Z, d.Transparency, d.LocalTransparencyModifier, rel.LookVector.Y, tostring(d.CanCollide)))
 			end
 		end
 		table.sort(list)
 		return list
 	end
+	-- waehrend der Animation waren viele Teile noch unterwegs (nicht an ihrem Platz)
+	local away = 0
+	for d, pos in midPos do
+		if d.Parent and (d.Position - pos).Magnitude > 2 then
+			away += 1
+		end
+	end
+	check(away >= 5, "pieces flew in from elsewhere (" .. away .. " parts were away from their place)")
 	local animated = snapshot(sales)
 	local fresh = Plots.rebuildGroup(alice, "sales")
 	Sim.advance(0.1)
@@ -137,6 +164,13 @@ do
 		end
 	end
 	check(same, "after the build animation every part is exactly at its server position (" .. #animated .. " parts) " .. tostring(firstDiff))
+	local leftover = 0
+	for _, g in (ws:FindFirstChild("KebabLocalFX") and ws.KebabLocalFX:GetChildren() or {}) do
+		if g.Name == "BuildGhost" then
+			leftover += 1
+		end
+	end
+	check(leftover == 0, "collision ghosts are removed after the animation (" .. leftover .. ")")
 	sales = fresh
 end
 -- Auf den Tutorial-Kunden warten (kommt sofort durch das Tor)

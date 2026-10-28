@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX32"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">KebabAssets</string><ProtectedString name="Source"><![CDATA[--[[
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX33"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">KebabAssets</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabAssets  (ModuleScript)
 	Ort: ReplicatedStorage > KebabAssets
 
@@ -122,7 +122,7 @@ function Assets.prepare(source: Model, options: { [string]: any }): Model?
 end
 
 return Assets
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">KebabConfig</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">KebabConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabConfig
 
@@ -789,7 +789,7 @@ function Config.stageProgress(owned: { [string]: boolean }, stage: number): (num
 end
 
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">KebabPetConfig</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">KebabPetConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPetConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabPetConfig
 
@@ -973,7 +973,7 @@ function PetConfig.eggStatus(egg, stage: number): string
 end
 
 return PetConfig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">KebabPetModels</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">KebabPetModels</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPetModels  (ModuleScript)
 	Ort: ReplicatedStorage > KebabPetModels
 
@@ -1751,7 +1751,7 @@ function PetModels.eggIds(): { string }
 end
 
 return PetModels
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">KebabQuestConfig</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">KebabQuestConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabQuestConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabQuestConfig
 
@@ -1861,7 +1861,7 @@ function QuestConfig.roundFor(quest, stage: number, income: number, saleValue: n
 end
 
 return QuestConfig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">KebabSounds</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX31"><Properties><string name="Name">KebabSounds</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabSounds  (ModuleScript)
 	Ort: ReplicatedStorage > KebabSounds
 
@@ -1920,8 +1920,9 @@ Sounds.Volume = {
 
 local lastPlayed: { [string]: number } = {}
 
--- Spielt einen Sound (nur auf dem Client). parent = BasePart fuer 3D-Ton.
-function Sounds.play(key: string, parent: Instance?): Sound?
+-- Spielt einen Sound (nur auf dem Client). parent = BasePart fuer 3D-Ton,
+-- speed = Abspielgeschwindigkeit/Tonhoehe (1 = normal).
+function Sounds.play(key: string, parent: Instance?, speed: number?): Sound?
 	if not RunService:IsClient() then
 		return nil
 	end
@@ -1942,6 +1943,7 @@ function Sounds.play(key: string, parent: Instance?): Sound?
 	sound.Name = "KebabSound_" .. key
 	sound.SoundId = id
 	sound.Volume = Sounds.Volume[key] or Sounds.Volume.default
+	sound.PlaybackSpeed = math.clamp(speed or 1, 0.5, 2)
 	sound.Parent = if parent and parent:IsA("BasePart") then parent else SoundService
 	sound:Play()
 	sound.Ended:Connect(function()
@@ -1967,7 +1969,7 @@ function Sounds.configured(): number
 end
 
 return Sounds
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX31"><Properties><string name="Name">KebabVehicleModels</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX32"><Properties><string name="Name">KebabVehicleModels</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabVehicleModels  (ModuleScript)
 	Ort: ReplicatedStorage > KebabVehicleModels
 
@@ -2130,7 +2132,7 @@ function VehicleModels.place(model: Model, cf: CFrame)
 end
 
 return VehicleModels
-]]></ProtectedString></Properties></Item></Item><Item class="ServerScriptService" referent="RBX33"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">KebabAmbient</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item></Item><Item class="ServerScriptService" referent="RBX34"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">KebabAmbient</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabAmbient  (ModuleScript)
 	Ort: ServerScriptService > KebabAmbient
 
@@ -9992,7 +9994,7 @@ function World.build()
 end
 
 return World
-]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX35"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX34"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX18"><Properties><string name="Name">KebabClient</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX36"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX35"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX18"><Properties><string name="Name">KebabClient</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabClient  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabClient
 	Benoetigt im selben Ordner: KebabUIKit, KebabPanels, KebabHatch, KebabFX (ModuleScripts)
@@ -10024,6 +10026,7 @@ local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
 local Panels = require(script.Parent:WaitForChild("KebabPanels"))
 local Hatch = require(script.Parent:WaitForChild("KebabHatch"))
 local FX = require(script.Parent:WaitForChild("KebabFX"))
+local StandBoard = require(script.Parent:WaitForChild("KebabStandBoard"))
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local QuestConfig = require(ReplicatedStorage:WaitForChild("KebabQuestConfig"))
 local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
@@ -10344,6 +10347,8 @@ Hatch.init({
 	end,
 })
 FX.attachGui(gui, { money = moneyPill, level = levelPill })
+-- Anzeige mit Verbesserungen direkt an der eigenen Theke
+StandBoard.init(ctx)
 
 -------------------------------------------------------------------------------
 -- Teleport mit Blende (Heim / Markt / Tutorial-Ziel)
@@ -10629,6 +10634,10 @@ end
 -- Was der Spieler im aktuellen Schritt tun soll (kurz, 1–2 Saetze)
 local stepStarted = os.clock()
 local hintShown: { [string]: boolean } = {}
+-- seit wann ist der naechste Kauf bezahlbar? (fuer die Kaufkraft-Erinnerung)
+local affordableGoal: string? = nil
+local affordableAt = 0
+local affordHinted: { [string]: boolean } = {}
 local customerWaitingSince: number? = nil
 
 local function counterHasCustomer(): boolean
@@ -10726,6 +10735,14 @@ task.spawn(function()
 			elseif step == 4 and waited > 30 then
 				showHint("upgrade", "Tipp: Im 🛒 Shop siehst du alles, was du dir gerade leisten kannst.")
 			end
+		elseif not tutorialActive() then
+			-- naechster Kauf ist schon laenger bezahlbar -> einmal freundlich erinnern
+			local item = Config.nextGoal(owned)
+			if item and affordableGoal == item.id and os.clock() - affordableAt > 12 and not affordHinted[item.id] and money() >= item.price then
+				affordHinted[item.id] = true
+				toast(string.format("Du kannst dir jetzt „%s“ leisten! Tippe in der Ziel-Karte auf 📍 – ein Pfeil zeigt dir den Weg.", item.name), "hint")
+				FX.pulse(navFace, 0.25)
+			end
 		end
 	end
 end)
@@ -10820,7 +10837,7 @@ local function pickGoal()
 end
 
 -- Wo steht das Pad eines Items? (eigenes Grundstueck oder Kaufzentrum)
-local function padPosition(itemId: string): Vector3?
+local function findPadModel(itemId: string): Model?
 	local item = Config.ItemsById[itemId]
 	if not item then
 		return nil
@@ -10831,20 +10848,45 @@ local function padPosition(itemId: string): Vector3?
 		local plot = index and plots and plots:FindFirstChild("Plot" .. tostring(index))
 		local pads = plot and plot:FindFirstChild("Pads")
 		local pad = pads and pads:FindFirstChild("Pad_" .. itemId)
-		local base = pad and pad:FindFirstChild("Base")
-		return if base and base:IsA("BasePart") then base.Position else nil
+		return if pad and pad:IsA("Model") then pad else nil
 	end
 	local world = Workspace:FindFirstChild("KebabWorld")
 	local shopPads = world and world:FindFirstChild("ShopPads")
 	if shopPads then
 		for _, d in shopPads:GetDescendants() do
 			if d:IsA("Model") and d:GetAttribute("ItemId") == itemId then
-				local base = d:FindFirstChild("Base")
-				return if base and base:IsA("BasePart") then base.Position else nil
+				return d
 			end
 		end
 	end
 	return nil
+end
+
+local function padPosition(itemId: string): Vector3?
+	local pad = findPadModel(itemId)
+	local base = pad and pad:FindFirstChild("Base")
+	return if base and base:IsA("BasePart") then base.Position else nil
+end
+
+-- Neu freigeschalteter Kauf: Umriss am Pad + "NEU!"-Zeiger (nach dem Tutorial)
+local function showNewHint(itemId: string)
+	local item = Config.ItemsById[itemId]
+	if not item or settings.Arrow == false or tutorialActive() then
+		return
+	end
+	task.spawn(function()
+		-- das Pad entsteht auf dem Server im selben Moment; kurz darauf warten
+		for _ = 1, 25 do
+			local pad = findPadModel(itemId)
+			if pad then
+				FX.newHint(pad, item.name, Panels.ItemIcons[itemId], function()
+					return owned[itemId] == true
+				end)
+				return
+			end
+			task.wait(0.2)
+		end
+	end)
 end
 
 local function updateGoalCard()
@@ -10875,10 +10917,22 @@ local function updateGoalCard()
 	local item = Config.nextGoal(owned)
 	if item then
 		local current = money()
-		buyLabel.Text = string.format("🛒 Nächster Kauf: %s %s", Panels.ItemIcons[item.id] or "", item.name)
-		setBuyProgress(current / item.price, Config.formatMoney(math.min(current, item.price)) .. " / " .. Config.formatMoney(item.price))
+		local affordable = current >= item.price
+		buyLabel.Text = string.format("%s Nächster Kauf: %s %s", if affordable then "✅" else "🛒", Panels.ItemIcons[item.id] or "", item.name)
+		buyLabel.TextColor3 = if affordable then T.Money else T.SubText
+		setBuyProgress(current / item.price, if affordable then "Jetzt kaufbar!" else Config.formatMoney(math.min(current, item.price)) .. " / " .. Config.formatMoney(item.price))
+		if affordable then
+			if affordableGoal ~= item.id then
+				affordableGoal = item.id
+				affordableAt = os.clock()
+				FX.pulse(goalCard, 0.06)
+			end
+		else
+			affordableGoal = nil
+		end
 		navControl.Holder.Visible = true
 	else
+		affordableGoal = nil
 		buyLabel.Text = "🏆 Alles gebaut! Verbessere deine Upgrades."
 		setBuyProgress(1, "")
 		navControl.Holder.Visible = false
@@ -10960,6 +11014,7 @@ local function updateMoney(newMoney: number)
 	end
 	if state then
 		updateGoalCard()
+		StandBoard.refresh()
 	end
 end
 
@@ -10998,6 +11053,8 @@ local function setTutorial(step: number?, target: Vector3?)
 	updateTutorialUI()
 end
 
+local availableBefore: { [string]: boolean }? = nil
+
 local function applyState(newState)
 	if type(newState) ~= "table" or not newState.ready then
 		return
@@ -11034,8 +11091,24 @@ local function applyState(newState)
 		navTarget = nil
 		refreshArrow()
 	end
+	-- neu freigeschaltete Kaeufe bekommen einen "NEU!"-Hinweis (nicht beim Beitreten)
+	local availableNow = {}
+	for _, item in Config.Items do
+		if Config.itemStatus(item, owned) == "available" then
+			availableNow[item.id] = true
+		end
+	end
+	if availableBefore then
+		for id in availableNow do
+			if not availableBefore[id] then
+				showNewHint(id)
+			end
+		end
+	end
+	availableBefore = availableNow
 	updateGoalCard()
 	refreshOpenPanel(true)
+	StandBoard.refresh()
 end
 
 remotes:WaitForChild("State").OnClientEvent:Connect(applyState)
@@ -11120,15 +11193,18 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 		if item then
 			local verb = if item.category == "Mitarbeiter" then "eingestellt" elseif item.category == "Gebäude" then "gebaut" else "gekauft"
 			local important = item.category == "Gebäude" or item.category == "Mitarbeiter" or item.category == "Fahrzeuge"
+			-- Kauf-Serie: jeder weitere Kauf kurz danach klingt etwas hoeher
+			FX.comboSound("purchase")
 			FX.banner({
 				title = string.format("%s %s %s!", Panels.ItemIcons[item.id] or "🏗️", item.name, verb),
 				subtitle = item.desc,
 				icon = Panels.ItemIcons[item.id] or "🏗️",
 				color = CATEGORY_COLORS[item.category] or T.Gold,
 				duration = if important then nil else 1.8,
-				sound = "purchase",
 			})
 		end
+	elseif payload.kind == "upgrade" and mine then
+		FX.comboSound("purchase")
 	elseif payload.kind == "stage" and mine then
 		local unlocked = type(payload.unlocked) == "table" and payload.unlocked or {}
 		local list = {}
@@ -11243,7 +11319,8 @@ local _ = CollectionService
 	  UI:  Banner (mit Warteschlange, antippen = schliessen), Konfetti,
 	       fliegende Muenzen zur Geldanzeige, Bildschirm-Blende (Teleport),
 	       Hervorheben von Knoepfen (Rahmen + Pfeil), Puls-Effekt
-	  Bau: Aufbau-Animation fuer neue Gebaeudeteile (Attribut "Built"),
+	  Bau: Einflug-Animation fuer neue Gebaeudeteile (Attribut "Built"):
+	       Teile fliegen vom Spieler heran und plumpsen an ihren Platz;
 	       Pad gedrueckt / abgelehnt, neues Pad erscheint
 	Alles beachtet die Einstellung "Effekte reduzieren" (Attribut KS_ReduceFX):
 	kuerzere Animationen, weniger Partikel.
@@ -11271,8 +11348,22 @@ function FX.reduced(): boolean
 	return player:GetAttribute("KS_ReduceFX") == true
 end
 
-function FX.sound(key: string, parent: Instance?)
-	return Sounds.play(key, parent)
+function FX.sound(key: string, parent: Instance?, speed: number?)
+	return Sounds.play(key, parent, speed)
+end
+
+-- Kauf-Serie: jeder weitere Kauf innerhalb von 2 s klingt etwas hoeher
+-- (bis zur doppelten Tonhoehe), danach beginnt die Serie von vorn.
+local combo = { count = 0, last = -math.huge }
+function FX.comboSound(key: string)
+	local now = os.clock()
+	if now - combo.last > 2 then
+		combo.count = 0
+	end
+	combo.last = now
+	local speed = math.min(2, 1 + combo.count / 12)
+	combo.count += 1
+	return FX.sound(key, nil, speed), speed
 end
 
 local function tween(instance: Instance, time: number, goal: { [string]: any }, style: Enum.EasingStyle?, direction: Enum.EasingDirection?): Tween
@@ -11761,6 +11852,204 @@ function FX.bannerPending(): number
 end
 
 -------------------------------------------------------------------------------
+-- "NEU!"-Hinweis: Umriss um ein Objekt in der Welt + Zeiger, der am
+-- Bildschirmrand in seine Richtung zeigt (wenn es nicht zu sehen ist)
+-------------------------------------------------------------------------------
+local NEW_HINT_MAX = 3
+local NEW_HINT_LIFETIME = 40
+local NEW_HINT_NEAR = 18
+local newHints = {}
+
+local function hintPosition(target: Instance): Vector3?
+	if not target.Parent then
+		return nil
+	end
+	if target:IsA("BasePart") then
+		return target.Position
+	elseif target:IsA("Model") then
+		local base = target:FindFirstChild("Base")
+		if base and base:IsA("BasePart") then
+			return base.Position
+		end
+		return target:GetPivot().Position
+	end
+	return nil
+end
+
+local function removeHint(hint, instant: boolean?)
+	if hint.removed then
+		return
+	end
+	hint.removed = true
+	hint.highlight:Destroy()
+	if instant then
+		hint.frame:Destroy()
+		return
+	end
+	tween(hint.scale, 0.3, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	task.delay(0.32, function()
+		hint.frame:Destroy()
+	end)
+end
+
+--[[
+	target: Pad-Modell oder Teil; title: kurzer Name; icon: Emoji;
+	isDone: optional, true = Hinweis entfernen (z. B. gekauft)
+]]
+function FX.newHint(target: Instance, title: string, icon: string?, isDone: (() -> boolean)?)
+	if not layer then
+		return
+	end
+	for _, hint in newHints do
+		if hint.target == target and not hint.removed then
+			return -- gibt es schon
+		end
+	end
+	-- hoechstens 3 gleichzeitig: den aeltesten entfernen
+	local active = {}
+	for _, hint in newHints do
+		if not hint.removed then
+			table.insert(active, hint)
+		end
+	end
+	if #active >= NEW_HINT_MAX then
+		removeHint(active[1], true)
+	end
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "KebabNewHint"
+	highlight.Adornee = target
+	highlight.FillColor = Color3.fromRGB(255, 215, 80)
+	highlight.FillTransparency = 0.7
+	highlight.OutlineColor = Color3.fromRGB(255, 248, 200)
+	highlight.OutlineTransparency = 0
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Parent = FX.folder()
+	local frame = new("Frame", {
+		Name = "NewHint",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(150, 74),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 60,
+		Parent = layer,
+	})
+	local scale = new("UIScale", { Scale = 0, Parent = frame })
+	local badge = new("Frame", {
+		Name = "Badge",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromOffset(150, 36),
+		BackgroundColor3 = Color3.fromRGB(255, 196, 40),
+		ZIndex = 61,
+		Parent = frame,
+	}, { Kit.corner(18), Kit.stroke(Color3.fromRGB(255, 255, 255), 2.5) })
+	label({
+		Name = "Label",
+		Text = "NEU! " .. (icon or "✨") .. " " .. title,
+		Font = Kit.TitleFont,
+		TextSize = 16,
+		TextColor3 = Color3.fromRGB(70, 40, 10),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Size = UDim2.new(1, -10, 1, 0),
+		Position = UDim2.fromOffset(5, 0),
+		ZIndex = 62,
+		Parent = badge,
+	})
+	local arrow = label({
+		Name = "Arrow",
+		Text = "▼",
+		Font = Kit.TitleFont,
+		TextSize = 30,
+		TextColor3 = Color3.fromRGB(255, 210, 60),
+		TextStrokeTransparency = 0.2,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(36, 36),
+		Position = UDim2.new(0.5, 0, 0, 56),
+		ZIndex = 62,
+		Parent = frame,
+	})
+	tween(scale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+	FX.sound("questDone")
+	table.insert(newHints, {
+		target = target,
+		highlight = highlight,
+		frame = frame,
+		scale = scale,
+		arrow = arrow,
+		started = os.clock(),
+		isDone = isDone,
+	})
+end
+
+function FX.clearNewHints()
+	for _, hint in newHints do
+		removeHint(hint, true)
+	end
+	table.clear(newHints)
+end
+
+RunService.RenderStepped:Connect(function()
+	if #newHints == 0 or not layer then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local size = layer.AbsoluteSize
+	local bob = math.sin(os.clock() * 6) * 5
+	for i = #newHints, 1, -1 do
+		local hint = newHints[i]
+		if hint.removed then
+			table.remove(newHints, i)
+			continue
+		end
+		local position = hintPosition(hint.target)
+		local done = position == nil
+			or os.clock() - hint.started > NEW_HINT_LIFETIME
+			or (hint.isDone ~= nil and hint.isDone())
+			or (root ~= nil and root:IsA("BasePart") and (root.Position - position).Magnitude < NEW_HINT_NEAR)
+		if done then
+			removeHint(hint)
+			table.remove(newHints, i)
+			continue
+		end
+		if camera and position then
+			local point = camera:WorldToScreenPoint(position + Vector3.new(0, 4, 0))
+			local p = Vector2.new(point.X, point.Y) - layer.AbsolutePosition
+			if point.Z < 0 then
+				p = size - p -- hinter der Kamera: Richtung spiegeln
+			end
+			local margin = 70
+			local inside = point.Z > 0 and p.X > margin and p.X < size.X - margin and p.Y > margin and p.Y < size.Y - margin
+			local frame, arrow = hint.frame, hint.arrow
+			frame.Visible = true
+			if inside then
+				-- ueber dem Objekt, Pfeil zeigt nach unten
+				frame.Position = UDim2.fromOffset(p.X, p.Y - 70 + bob)
+				arrow.Rotation = 0
+				arrow.Position = UDim2.new(0.5, 0, 0, 56)
+			else
+				-- am Bildschirmrand festhalten, Pfeil zeigt in die Richtung
+				local center = size / 2
+				local dir = p - center
+				if dir.Magnitude < 1 then
+					dir = Vector2.new(0, 1)
+				end
+				local half = center - Vector2.new(margin, margin)
+				local factor = math.min(half.X / math.max(math.abs(dir.X), 1e-3), half.Y / math.max(math.abs(dir.Y), 1e-3))
+				local edge = center + dir * math.min(factor, 1e6)
+				frame.Position = UDim2.fromOffset(edge.X, edge.Y)
+				arrow.Rotation = math.deg(math.atan2(-dir.X, dir.Y))
+				local unit = dir.Unit
+				arrow.Position = UDim2.new(0.5, unit.X * 46, 0.5, unit.Y * 46 + bob * 0.3)
+			end
+		end
+	end
+end)
+
+-------------------------------------------------------------------------------
 -- Hervorhebung eines UI-Elements (Tutorial): pulsierender Rahmen + Pfeil
 -------------------------------------------------------------------------------
 local highlights: { [GuiObject]: { frame: Frame, arrow: TextLabel } } = {}
@@ -11875,12 +12164,64 @@ end
 
 --[[
 	Laesst die neuen Teile (Attribut Built == seq) eines Modells entstehen.
-	style: "building" (von unten nach oben herabsenken), "worker" (aus dem
-	Boden mit Funkeln), "decor" (wachsen mit Wippen).
-	Die Teile stehen am Ende exakt dort, wo der Server sie gebaut hat.
+
+	style "building" / "decor" (Einflug): Die Teile fliegen von "origin"
+	(Position des Besitzers) in einem Bogen und mit Drehung heran, schweben
+	kurz ueber ihrem Platz und fallen dann alle gemeinsam an ihre Stelle
+	("Plumps"). Ist der Besitzer weit weg, kommen sie von oben.
+	style "worker": Figur steigt mit Funkeln aus dem Boden.
+
+	Es wird nur LocalTransparencyModifier (rein lokal) veraendert, nie die
+	echte Transparenz. Waehrend des Flugs halten unsichtbare Kopien die
+	Kollision am Zielort (niemand laeuft durch ein entstehendes Gebaeude).
+	Am Ende steht jedes Teil exakt dort, wo der Server es gebaut hat.
 	Rueckgabe: Dauer in Sekunden (0 = nichts zu tun)
 ]]
-function FX.animateBuild(model: Model, seq: number, style: string?): number
+local MAX_FLYING = 140 -- mehr Teile fliegen nicht (die uebrigen blenden am Platz ein)
+local ORIGIN_RANGE = 160 -- weiter weg: Teile kommen von oben statt vom Spieler
+
+local function cubicOut(t: number): number
+	local u = 1 - t
+	return 1 - u * u * u
+end
+
+local function quartIn(t: number): number
+	return t * t * t * t
+end
+
+local function bezier(t: number, a: Vector3, c: Vector3, b: Vector3): Vector3
+	local u = 1 - t
+	return a * (u * u) + c * (2 * u * t) + b * (t * t)
+end
+
+-- unsichtbare Kollisions-Kopie am Zielort (ohne Kinder, Tags und Attribute)
+local function makeGhost(part: BasePart, goal: CFrame): BasePart?
+	local ok, ghost = pcall(function()
+		return part:Clone()
+	end)
+	if not ok or not ghost then
+		return nil
+	end
+	ghost:ClearAllChildren()
+	for _, tag in ghost:GetTags() do
+		ghost:RemoveTag(tag)
+	end
+	for name in ghost:GetAttributes() do
+		ghost:SetAttribute(name, nil)
+	end
+	ghost.Name = "BuildGhost"
+	ghost.Anchored = true
+	ghost.CanCollide = true
+	ghost.CanQuery = false
+	ghost.CanTouch = false
+	ghost.CastShadow = false
+	ghost.Transparency = 1
+	ghost.CFrame = goal
+	ghost.Parent = FX.folder()
+	return ghost
+end
+
+function FX.animateBuild(model: Model, seq: number, style: string?, origin: Vector3?): number
 	FX.finishBuild(model)
 	local parts = {}
 	for _, d in model:GetDescendants() do
@@ -11908,37 +12249,92 @@ function FX.animateBuild(model: Model, seq: number, style: string?): number
 	end
 	style = style or "building"
 	local reduced = FX.reduced()
-	local total = if reduced then 0.45 else math.clamp(0.7 + #parts * 0.006, 0.9, 2.1)
-	local height = math.max(maxY - minY, 0.1)
+	local worker = style == "worker"
+	local ground = Vector3.new(center.X, minY, center.Z)
+	local radius = math.clamp(math.max(maxX - minX, maxZ - minZ) / 2, 3, 45)
+
+	-- Zeitplan (Sekunden)
+	local fly = if reduced or worker then 0 else 1.0 -- Flugdauer je Teil
+	local stagger = if reduced or worker then 0 else 0.5 -- Teile starten nacheinander
+	local dropStart = if reduced then 0.25 elseif worker then 0.12 else 1.5
+	local dropTime = if reduced then 0.2 elseif worker then 0.35 else 0.4
+	local total = dropStart + dropTime
+	local float = if worker then -3.5 else 2 -- Hoehe ueber (unter) dem Ziel vor dem "Plumps"
+
+	if origin == nil or (origin - center).Magnitude > ORIGIN_RANGE then
+		origin = Vector3.new(center.X, maxY + 45, center.Z)
+	end
+
+	-- Teile vorbereiten
 	local entries = {}
+	local movers = {}
 	local hidden = {}
+	local ghosts = {}
 	for _, p in parts do
 		local cf = p.CFrame
-		local rel = (p.Position.Y - minY) / height
-		local entry = { part = p, cf = cf, transparency = p.Transparency, collide = p.CanCollide }
+		local entry = { part = p, cf = cf, collide = p.CanCollide, modifier = p.LocalTransparencyModifier, mover = false }
 		restOf[p] = cf
-		if style == "worker" then
-			entry.delay = rng:NextNumber(0, 0.12)
-			entry.start = cf - Vector3.new(0, 3.5, 0)
-		elseif style == "decor" then
-			entry.delay = rng:NextNumber(0, total * 0.6)
-			entry.start = cf - Vector3.new(0, 2.5, 0)
-		else
-			entry.delay = rel * total * 0.75 + rng:NextNumber(0, 0.08)
-			entry.start = cf + Vector3.new(0, 4 + rel * 3, 0)
+		table.insert(entries, entry)
+		if p.Transparency < 0.98 then
+			table.insert(movers, entry)
 		end
-		p.CFrame = entry.start
-		p.Transparency = 1
-		p.CanCollide = false
 		for _, child in p:GetChildren() do
 			if child:IsA("SurfaceGui") or child:IsA("BillboardGui") or child:IsA("Light") or child:IsA("ParticleEmitter") then
 				table.insert(hidden, { instance = child, enabled = (child :: any).Enabled })
 				;(child :: any).Enabled = false
+			elseif child:IsA("Decal") then
+				table.insert(hidden, { instance = child, modifier = child.LocalTransparencyModifier })
+				child.LocalTransparencyModifier = 1
 			end
 		end
-		table.insert(entries, entry)
+		p.LocalTransparencyModifier = 1
+	end
+	-- nur die groessten Teile fliegen, kleine Details blenden am Platz ein
+	table.sort(movers, function(a, b)
+		local sa, sb = a.part.Size, b.part.Size
+		return sa.X * sa.Y * sa.Z > sb.X * sb.Y * sb.Z
+	end)
+	for i = #movers, MAX_FLYING + 1, -1 do
+		table.remove(movers, i)
+	end
+	-- von unten nach oben starten
+	table.sort(movers, function(a, b)
+		return a.cf.Position.Y < b.cf.Position.Y
+	end)
+	for i, entry in movers do
+		entry.mover = true
+	end
+	-- kleine sichtbare Teile, die nicht fliegen, blenden am Platz ein
+	local faders = {}
+	for _, entry in entries do
+		if not entry.mover and entry.part.Transparency < 0.98 then
+			table.insert(faders, entry)
+		end
+	end
+	for i, entry in movers do
+		entry.start = (i - 1) / math.max(#movers - 1, 1) * stagger
+		entry.float = entry.cf + Vector3.new(0, float, 0)
+		if fly > 0 then
+			local floatPos = entry.float.Position
+			entry.from = origin + Vector3.new(rng:NextNumber(-3, 3), rng:NextNumber(-3, 3), rng:NextNumber(-3, 3))
+			entry.fromRot = CFrame.Angles(rng:NextNumber(-math.pi, math.pi), rng:NextNumber(-math.pi, math.pi), rng:NextNumber(-math.pi, math.pi))
+			entry.goalRot = entry.cf.Rotation
+			local flat = Vector3.new(floatPos.X - entry.from.X, 0, floatPos.Z - entry.from.Z).Magnitude
+			entry.control = Vector3.new((entry.from.X + floatPos.X) / 2, math.max(entry.from.Y, floatPos.Y) + math.min(flat * 0.5, 40), (entry.from.Z + floatPos.Z) / 2)
+			entry.part.CFrame = CFrame.new(entry.from) * entry.fromRot
+		else
+			entry.part.CFrame = entry.float
+		end
+		if entry.collide then
+			entry.part.CanCollide = false
+			local ghost = makeGhost(entry.part, entry.cf)
+			if ghost then
+				table.insert(ghosts, ghost)
+			end
+		end
 	end
 
+	local connection: RBXScriptConnection? = nil
 	local finished = false
 	local function finish()
 		if finished then
@@ -11946,53 +12342,87 @@ function FX.animateBuild(model: Model, seq: number, style: string?): number
 		end
 		finished = true
 		running[model] = nil
+		if connection then
+			connection:Disconnect()
+		end
 		for _, entry in entries do
 			restOf[entry.part] = nil
-			if entry.tween then
-				entry.tween:Cancel()
-			end
 			if entry.part.Parent then
 				entry.part.CFrame = entry.cf
-				entry.part.Transparency = entry.transparency
+				entry.part.LocalTransparencyModifier = entry.modifier
 				entry.part.CanCollide = entry.collide
 			end
 		end
 		for _, h in hidden do
 			if h.instance.Parent then
-				(h.instance :: any).Enabled = h.enabled
+				if h.modifier ~= nil then
+					(h.instance :: any).LocalTransparencyModifier = h.modifier
+				else
+					(h.instance :: any).Enabled = h.enabled
+				end
 			end
+		end
+		for _, ghost in ghosts do
+			ghost:Destroy()
 		end
 	end
 	running[model] = finish
 
-	for _, entry in entries do
-		task.delay(entry.delay, function()
-			if finished or not entry.part.Parent then
-				return
+	local started = os.clock()
+	local function step()
+		local t = os.clock() - started
+		if t >= total then
+			finish()
+			if not worker then
+				FX.burst(Vector3.new(center.X, maxY + 1, center.Z), Color3.fromRGB(255, 220, 90), 30, 14)
+				FX.ring(ground + Vector3.new(0, 0.4, 0), Color3.fromRGB(120, 255, 140), radius * 1.4, 0.7)
+				FX.dust(ground, radius)
 			end
-			entry.tween = tween(entry.part, if reduced then 0.2 else 0.38, { CFrame = entry.cf, Transparency = entry.transparency }, Enum.EasingStyle.Back)
-		end)
+			FX.sound("buildDone")
+			return
+		end
+		if t >= dropStart then
+			-- alle gemeinsam an ihren Platz fallen lassen (Mitarbeiter: weich aus dem Boden)
+			local k = math.clamp((t - dropStart) / dropTime, 0, 1)
+			local a = if worker then cubicOut(k) else quartIn(k)
+			for _, entry in movers do
+				if entry.part.Parent then
+					entry.part.CFrame = entry.float:Lerp(entry.cf, a)
+					entry.part.LocalTransparencyModifier = 0
+				end
+			end
+		else
+			for _, entry in movers do
+				local p = entry.part
+				if p.Parent and t >= entry.start then
+					if fly > 0 and t - entry.start < fly then
+						local k = cubicOut((t - entry.start) / fly)
+						p.CFrame = CFrame.new(bezier(k, entry.from, entry.control, entry.float.Position)) * entry.fromRot:Lerp(entry.goalRot, k)
+						p.LocalTransparencyModifier = 1 - k
+					else
+						p.CFrame = entry.float
+						p.LocalTransparencyModifier = if fly > 0 then 0 else 1 - math.clamp(t / dropStart, 0, 1)
+					end
+				end
+			end
+		end
+		-- kleine Teile (nicht fliegend) blenden waehrenddessen am Platz ein
+		local fade = math.clamp(t / total, 0, 1)
+		for _, entry in faders do
+			if entry.part.Parent then
+				entry.part.LocalTransparencyModifier = 1 - fade
+			end
+		end
 	end
+	connection = RunService.RenderStepped:Connect(step)
+	step()
 
-	local ground = Vector3.new(center.X, minY, center.Z)
-	local radius = math.clamp(math.max(maxX - minX, maxZ - minZ) / 2, 3, 45)
 	FX.sound("build")
-	if style == "worker" then
+	if worker then
 		FX.burst(center + Vector3.new(0, 2, 0), Color3.fromRGB(255, 230, 120), 24, 10)
 		FX.ring(ground + Vector3.new(0, 0.3, 0), Color3.fromRGB(255, 210, 80), 4, 0.5)
-	else
-		FX.dust(ground, radius)
 	end
-	local duration = total + 0.45
-	task.delay(duration, function()
-		finish()
-		if style ~= "worker" then
-			FX.burst(Vector3.new(center.X, maxY + 1, center.Z), Color3.fromRGB(255, 220, 90), 30, 14)
-			FX.ring(ground + Vector3.new(0, 0.4, 0), Color3.fromRGB(120, 255, 140), radius * 1.4, 0.7)
-		end
-		FX.sound("buildDone")
-	end)
-	return duration
+	return total
 end
 
 -- Ruhelage eines Pad-Teils: beim ersten Kontakt gemerkt, damit Druecken,
@@ -13667,7 +14097,7 @@ function Panels.build(ctx)
 			end
 			for _, entry in {
 				{ "Popups", "💵 Geld-Anzeige bei Verkäufen" },
-				{ "Arrow", "➡ Wegweiser-Pfeil (Tutorial und nächstes Ziel)" },
+				{ "Arrow", "➡ Wegweiser-Pfeil und „NEU!“-Hinweise" },
 				{ "DayNight", "🌙 Tag-/Nacht-Wechsel" },
 				{ "ShowPets", "🐾 Pets anderer Spieler anzeigen" },
 				{ "ReduceFX", "✨ Effekte reduzieren (kürzere Animationen, weniger Partikel)" },
@@ -14196,7 +14626,252 @@ task.spawn(function()
 		refreshFilter()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">KebabUIKit</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">KebabStandBoard</string><ProtectedString name="Source"><![CDATA[--[[
+	KebabStandBoard  (ModuleScript)
+	Ort: StarterPlayer > StarterPlayerScripts > KebabStandBoard
+	(liegt neben KebabClient, der es startet)
+
+	Anzeige direkt ueber der eigenen Verkaufstheke – nur fuer den Besitzer und
+	nur, wenn er in der Naehe steht:
+	  * Verkaufswert pro Doener (huepft bei jedem Verkauf, Muenzen steigen auf)
+	  * Zubereitungszeit und Kundenandrang
+	  * zwei Knoepfe fuer die wichtigsten Verbesserungen: Preis (Geheimrezept)
+	    und Tempo (schnellere Zubereitung), mit Preis bzw. "Fehlt $X"
+	Gekauft wird genau wie im Menue ueber den Server (Anfrage "BuyUpgrade");
+	der Server prueft Geld, Voraussetzungen und Hoechststufe.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
+local FX = require(script.Parent:WaitForChild("KebabFX"))
+local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+
+local StandBoard = {}
+
+local T = Kit.Theme
+local new = Kit.new
+local player = Players.LocalPlayer
+
+local SHOW_DISTANCE = 55 -- so nah muss man an der Theke stehen
+local BUTTONS = {
+	{ id = "price", text = "Preis ⬆" },
+	{ id = "speed", text = "Tempo ⬆" },
+}
+
+local ctx
+local board: BillboardGui? = nil
+local anchor: Part? = nil
+local refs: { [string]: any } = { buttons = {} }
+local busy = false
+local lastPop = 0
+local rng = Random.new()
+
+-- Mitte der Bestellschalter des eigenen Grundstuecks (dort steht man zum Verkaufen)
+local function counterCenter(): Vector3?
+	local index = player:GetAttribute("PlotIndex")
+	local plots = Workspace:FindFirstChild("KebabPlots")
+	local plot = index and plots and plots:FindFirstChild("Plot" .. tostring(index))
+	local buildings = plot and plot:FindFirstChild("Buildings")
+	local service = plot and plot:FindFirstChild("Service")
+	if not buildings or not buildings:FindFirstChild("sales") or not service then
+		return nil
+	end
+	local sum, count = Vector3.zero, 0
+	for _, part in service:GetChildren() do
+		if part:IsA("BasePart") then
+			sum += part.Position
+			count += 1
+		end
+	end
+	return if count > 0 then sum / count else nil
+end
+
+local function textLabel(props: { [string]: any }): TextLabel
+	props.BackgroundTransparency = 1
+	props.TextScaled = true
+	props.Font = props.Font or Kit.BoldFont
+	props.TextColor3 = props.TextColor3 or T.Text
+	return new("TextLabel", props)
+end
+
+local function build()
+	local part = Instance.new("Part")
+	part.Name = "StandBoardAnchor"
+	part.Size = Vector3.new(1, 1, 1)
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Parent = FX.folder()
+	anchor = part
+
+	local gui = new("BillboardGui", {
+		Name = "StandBoard",
+		Adornee = part,
+		Size = UDim2.fromScale(12, 6.4),
+		MaxDistance = 90,
+		LightInfluence = 0,
+		AlwaysOnTop = false,
+		Enabled = false,
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+	board = gui
+	local card = new("Frame", {
+		Name = "Card",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = T.Panel,
+		BackgroundTransparency = 0.06,
+		Parent = gui,
+	}, { new("UICorner", { CornerRadius = UDim.new(0.12, 0) }), Kit.stroke(T.Gold, 3), Kit.gradient(T.PanelTop, T.Panel) })
+	refs.title = textLabel({ Name = "Title", Text = "🥙 Dein Dönerstand", Font = Kit.TitleFont, TextColor3 = T.Gold, Size = UDim2.fromScale(0.9, 0.16), Position = UDim2.fromScale(0.05, 0.04), Parent = card })
+	local earn = textLabel({ Name = "Earn", Text = "$0 pro Döner", Font = Kit.TitleFont, TextColor3 = T.Money, Size = UDim2.fromScale(0.9, 0.24), Position = UDim2.fromScale(0.05, 0.2), Parent = card })
+	new("UIStroke", { Color = Color3.fromRGB(10, 40, 10), Thickness = 2, Parent = earn })
+	refs.earn = earn
+	refs.pop = new("UIScale", { Parent = earn })
+	refs.info = textLabel({ Name = "Info", Text = "", Font = Kit.BodyFont, TextColor3 = T.SubText, Size = UDim2.fromScale(0.9, 0.12), Position = UDim2.fromScale(0.05, 0.45), Parent = card })
+	refs.coins = new("Frame", { Name = "Coins", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = card })
+
+	for i, def in BUTTONS do
+		local button = new("TextButton", {
+			Name = "Upgrade_" .. def.id,
+			Text = "",
+			AutoButtonColor = true,
+			BackgroundColor3 = T.Gray,
+			Size = UDim2.fromScale(0.43, 0.33),
+			Position = UDim2.fromScale(if i == 1 then 0.05 else 0.52, 0.61),
+			Parent = card,
+		}, { new("UICorner", { CornerRadius = UDim.new(0.22, 0) }), Kit.stroke(Color3.new(1, 1, 1), 2, 0.3) })
+		local title = textLabel({ Name = "Title", Text = def.text, Font = Kit.TitleFont, Size = UDim2.fromScale(0.9, 0.48), Position = UDim2.fromScale(0.05, 0.06), Parent = button })
+		local cost = textLabel({ Name = "Cost", Text = "", Font = Kit.BoldFont, Size = UDim2.fromScale(0.9, 0.38), Position = UDim2.fromScale(0.05, 0.56), Parent = button })
+		local entry = { button = button, title = title, cost = cost, enabled = false }
+		refs.buttons[def.id] = entry
+		button.Activated:Connect(function()
+			if busy or not entry.enabled then
+				return
+			end
+			busy = true
+			local result = ctx.request("BuyUpgrade", { id = def.id })
+			busy = false
+			if result.ok then
+				FX.pulse(button, 0.2)
+			elseif result.message then
+				ctx.toast(result.message, "warning")
+			end
+			StandBoard.refresh()
+		end)
+	end
+end
+
+-- Texte und Knoepfe auf den aktuellen Stand bringen (nur wenn sichtbar)
+function StandBoard.refresh()
+	if not board or not board.Enabled or not ctx then
+		return
+	end
+	local state = ctx.getState()
+	if not state or not state.stats then
+		return
+	end
+	local stats = state.stats
+	local owned = ctx.ownedSet()
+	refs.title.Text = if owned.restaurant then "🍽️ Dein Restaurant" elseif owned.shop then "🏪 Dein Dönerladen" else "🥙 Dein Dönerstand"
+	refs.earn.Text = Config.formatMoney(Config.saleValue(stats)) .. " pro Döner"
+	local perMinute = if stats.spawnInterval == math.huge then 0 else 60 / stats.spawnInterval * stats.orderMultiplier
+	refs.info.Text = string.format("⏱ %.1fs Zubereitung  ·  👥 %.1f Kunden/min", stats.prepTime, perMinute)
+	local money = ctx.money()
+	for _, def in BUTTONS do
+		local entry = refs.buttons[def.id]
+		local upgrade = Config.UpgradesById[def.id]
+		local level = (state.upgrades and state.upgrades[def.id]) or 0
+		local cost = Config.upgradeCost(def.id, level)
+		local locked = #Config.missingRequirements(upgrade.requires, owned) > 0
+		local text, color
+		entry.enabled = false
+		if locked then
+			text, color = "🔒 gesperrt", T.Gray
+		elseif not cost then
+			text, color = "MAX", T.Gray
+		elseif money >= cost then
+			text, color = Config.formatMoney(cost), T.Green
+			entry.enabled = true
+		else
+			text, color = "Fehlt " .. Config.formatMoney(cost - money), T.Orange
+		end
+		entry.title.Text = string.format("%s %s  %d/%d", upgrade.icon, def.text, level, upgrade.maxLevel)
+		entry.cost.Text = text
+		entry.button.BackgroundColor3 = color
+		entry.button.AutoButtonColor = entry.enabled
+	end
+end
+
+-- Verkauf: Wert huepft, ein paar Muenzen steigen auf
+local function pop()
+	if not board or not board.Enabled or os.clock() - lastPop < 0.25 then
+		return
+	end
+	lastPop = os.clock()
+	refs.pop.Scale = 1.35
+	FX.tween(refs.pop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	if FX.reduced() then
+		return
+	end
+	for _ = 1, 3 do
+		local x = rng:NextNumber(0.2, 0.8)
+		local coin = new("TextLabel", {
+			Name = "Coin",
+			Text = "💰",
+			TextScaled = true,
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromScale(0.09, 0.16),
+			Position = UDim2.fromScale(x, 0.36),
+			ZIndex = 6,
+			Parent = refs.coins,
+		})
+		FX.tween(coin, 0.7, { Position = UDim2.fromScale(x + rng:NextNumber(-0.08, 0.08), -0.05), TextTransparency = 1 })
+		task.delay(0.75, function()
+			coin:Destroy()
+		end)
+	end
+end
+
+function StandBoard.init(context)
+	ctx = context
+	build()
+	local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
+	remotes:WaitForChild("SaleFx").OnClientEvent:Connect(pop)
+	-- sichtbar nur in der Naehe der eigenen Theke (und nicht ganz am Anfang des Tutorials)
+	task.spawn(function()
+		while board and board.Parent do
+			task.wait(0.25)
+			local center = counterCenter()
+			local step = ctx.tutorialStep()
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local show = false
+			if center and root and root:IsA("BasePart") and (step == nil or step >= 4) and anchor then
+				local position = center + Vector3.new(0, 9, 0)
+				if (anchor.Position - position).Magnitude > 0.01 then
+					anchor.CFrame = CFrame.new(position)
+				end
+				show = (root.Position - position).Magnitude < SHOW_DISTANCE
+			end
+			if show ~= board.Enabled then
+				board.Enabled = show
+				StandBoard.refresh()
+			end
+		end
+	end)
+end
+
+return StandBoard
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">KebabUIKit</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabUIKit  (ModuleScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabUIKit
 
@@ -14533,7 +15208,7 @@ function Kit.updateScale()
 end
 
 return Kit
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX24"><Properties><string name="Name">KebabWorldFX</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX25"><Properties><string name="Name">KebabWorldFX</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabWorldFX  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabWorldFX
 	(Alternative, falls StarterPlayerScripts in Studio Lite fehlt: StarterGui)
@@ -15098,6 +15773,20 @@ local GROUP_STYLE = {
 	stagelights = "decor",
 }
 
+-- Von hier fliegen die Bauteile los: Position des Grundstuecksbesitzers
+local function ownerOrigin(model: Instance): Vector3?
+	local buildings = model.Parent
+	local plot = buildings and buildings.Parent
+	local ownerId = plot and plot:GetAttribute("OwnerUserId")
+	local owner = if type(ownerId) == "number" then Players:GetPlayerByUserId(ownerId) else nil
+	local character = owner and owner.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root.Position
+	end
+	return nil
+end
+
 local function onBuildingAdded(model: Instance)
 	if not model:IsA("Model") then
 		return
@@ -15120,7 +15809,7 @@ local function onBuildingAdded(model: Instance)
 	if Workspace:GetServerTimeNow() - builtAt > 4 then
 		return
 	end
-	FX.animateBuild(model, seq, GROUP_STYLE[model.Name] or "building")
+	FX.animateBuild(model, seq, GROUP_STYLE[model.Name] or "building", ownerOrigin(model))
 end
 
 task.spawn(function()

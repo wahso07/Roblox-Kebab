@@ -1002,7 +1002,7 @@ function Panels.build(ctx)
 			end
 			for _, entry in {
 				{ "Popups", "💵 Geld-Anzeige bei Verkäufen" },
-				{ "Arrow", "➡ Wegweiser-Pfeil (Tutorial und nächstes Ziel)" },
+				{ "Arrow", "➡ Wegweiser-Pfeil und „NEU!“-Hinweise" },
 				{ "DayNight", "🌙 Tag-/Nacht-Wechsel" },
 				{ "ShowPets", "🐾 Pets anderer Spieler anzeigen" },
 				{ "ReduceFX", "✨ Effekte reduzieren (kürzere Animationen, weniger Partikel)" },

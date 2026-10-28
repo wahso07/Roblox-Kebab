@@ -30,6 +30,7 @@ local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
 local Panels = require(script.Parent:WaitForChild("KebabPanels"))
 local Hatch = require(script.Parent:WaitForChild("KebabHatch"))
 local FX = require(script.Parent:WaitForChild("KebabFX"))
+local StandBoard = require(script.Parent:WaitForChild("KebabStandBoard"))
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local QuestConfig = require(ReplicatedStorage:WaitForChild("KebabQuestConfig"))
 local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
@@ -350,6 +351,8 @@ Hatch.init({
 	end,
 })
 FX.attachGui(gui, { money = moneyPill, level = levelPill })
+-- Anzeige mit Verbesserungen direkt an der eigenen Theke
+StandBoard.init(ctx)
 
 -------------------------------------------------------------------------------
 -- Teleport mit Blende (Heim / Markt / Tutorial-Ziel)
@@ -635,6 +638,10 @@ end
 -- Was der Spieler im aktuellen Schritt tun soll (kurz, 1–2 Saetze)
 local stepStarted = os.clock()
 local hintShown: { [string]: boolean } = {}
+-- seit wann ist der naechste Kauf bezahlbar? (fuer die Kaufkraft-Erinnerung)
+local affordableGoal: string? = nil
+local affordableAt = 0
+local affordHinted: { [string]: boolean } = {}
 local customerWaitingSince: number? = nil
 
 local function counterHasCustomer(): boolean
@@ -732,6 +739,14 @@ task.spawn(function()
 			elseif step == 4 and waited > 30 then
 				showHint("upgrade", "Tipp: Im 🛒 Shop siehst du alles, was du dir gerade leisten kannst.")
 			end
+		elseif not tutorialActive() then
+			-- naechster Kauf ist schon laenger bezahlbar -> einmal freundlich erinnern
+			local item = Config.nextGoal(owned)
+			if item and affordableGoal == item.id and os.clock() - affordableAt > 12 and not affordHinted[item.id] and money() >= item.price then
+				affordHinted[item.id] = true
+				toast(string.format("Du kannst dir jetzt „%s“ leisten! Tippe in der Ziel-Karte auf 📍 – ein Pfeil zeigt dir den Weg.", item.name), "hint")
+				FX.pulse(navFace, 0.25)
+			end
 		end
 	end
 end)
@@ -826,7 +841,7 @@ local function pickGoal()
 end
 
 -- Wo steht das Pad eines Items? (eigenes Grundstueck oder Kaufzentrum)
-local function padPosition(itemId: string): Vector3?
+local function findPadModel(itemId: string): Model?
 	local item = Config.ItemsById[itemId]
 	if not item then
 		return nil
@@ -837,20 +852,45 @@ local function padPosition(itemId: string): Vector3?
 		local plot = index and plots and plots:FindFirstChild("Plot" .. tostring(index))
 		local pads = plot and plot:FindFirstChild("Pads")
 		local pad = pads and pads:FindFirstChild("Pad_" .. itemId)
-		local base = pad and pad:FindFirstChild("Base")
-		return if base and base:IsA("BasePart") then base.Position else nil
+		return if pad and pad:IsA("Model") then pad else nil
 	end
 	local world = Workspace:FindFirstChild("KebabWorld")
 	local shopPads = world and world:FindFirstChild("ShopPads")
 	if shopPads then
 		for _, d in shopPads:GetDescendants() do
 			if d:IsA("Model") and d:GetAttribute("ItemId") == itemId then
-				local base = d:FindFirstChild("Base")
-				return if base and base:IsA("BasePart") then base.Position else nil
+				return d
 			end
 		end
 	end
 	return nil
+end
+
+local function padPosition(itemId: string): Vector3?
+	local pad = findPadModel(itemId)
+	local base = pad and pad:FindFirstChild("Base")
+	return if base and base:IsA("BasePart") then base.Position else nil
+end
+
+-- Neu freigeschalteter Kauf: Umriss am Pad + "NEU!"-Zeiger (nach dem Tutorial)
+local function showNewHint(itemId: string)
+	local item = Config.ItemsById[itemId]
+	if not item or settings.Arrow == false or tutorialActive() then
+		return
+	end
+	task.spawn(function()
+		-- das Pad entsteht auf dem Server im selben Moment; kurz darauf warten
+		for _ = 1, 25 do
+			local pad = findPadModel(itemId)
+			if pad then
+				FX.newHint(pad, item.name, Panels.ItemIcons[itemId], function()
+					return owned[itemId] == true
+				end)
+				return
+			end
+			task.wait(0.2)
+		end
+	end)
 end
 
 local function updateGoalCard()
@@ -881,10 +921,22 @@ local function updateGoalCard()
 	local item = Config.nextGoal(owned)
 	if item then
 		local current = money()
-		buyLabel.Text = string.format("🛒 Nächster Kauf: %s %s", Panels.ItemIcons[item.id] or "", item.name)
-		setBuyProgress(current / item.price, Config.formatMoney(math.min(current, item.price)) .. " / " .. Config.formatMoney(item.price))
+		local affordable = current >= item.price
+		buyLabel.Text = string.format("%s Nächster Kauf: %s %s", if affordable then "✅" else "🛒", Panels.ItemIcons[item.id] or "", item.name)
+		buyLabel.TextColor3 = if affordable then T.Money else T.SubText
+		setBuyProgress(current / item.price, if affordable then "Jetzt kaufbar!" else Config.formatMoney(math.min(current, item.price)) .. " / " .. Config.formatMoney(item.price))
+		if affordable then
+			if affordableGoal ~= item.id then
+				affordableGoal = item.id
+				affordableAt = os.clock()
+				FX.pulse(goalCard, 0.06)
+			end
+		else
+			affordableGoal = nil
+		end
 		navControl.Holder.Visible = true
 	else
+		affordableGoal = nil
 		buyLabel.Text = "🏆 Alles gebaut! Verbessere deine Upgrades."
 		setBuyProgress(1, "")
 		navControl.Holder.Visible = false
@@ -966,6 +1018,7 @@ local function updateMoney(newMoney: number)
 	end
 	if state then
 		updateGoalCard()
+		StandBoard.refresh()
 	end
 end
 
@@ -1004,6 +1057,8 @@ local function setTutorial(step: number?, target: Vector3?)
 	updateTutorialUI()
 end
 
+local availableBefore: { [string]: boolean }? = nil
+
 local function applyState(newState)
 	if type(newState) ~= "table" or not newState.ready then
 		return
@@ -1040,8 +1095,24 @@ local function applyState(newState)
 		navTarget = nil
 		refreshArrow()
 	end
+	-- neu freigeschaltete Kaeufe bekommen einen "NEU!"-Hinweis (nicht beim Beitreten)
+	local availableNow = {}
+	for _, item in Config.Items do
+		if Config.itemStatus(item, owned) == "available" then
+			availableNow[item.id] = true
+		end
+	end
+	if availableBefore then
+		for id in availableNow do
+			if not availableBefore[id] then
+				showNewHint(id)
+			end
+		end
+	end
+	availableBefore = availableNow
 	updateGoalCard()
 	refreshOpenPanel(true)
+	StandBoard.refresh()
 end
 
 remotes:WaitForChild("State").OnClientEvent:Connect(applyState)
@@ -1126,15 +1197,18 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 		if item then
 			local verb = if item.category == "Mitarbeiter" then "eingestellt" elseif item.category == "Gebäude" then "gebaut" else "gekauft"
 			local important = item.category == "Gebäude" or item.category == "Mitarbeiter" or item.category == "Fahrzeuge"
+			-- Kauf-Serie: jeder weitere Kauf kurz danach klingt etwas hoeher
+			FX.comboSound("purchase")
 			FX.banner({
 				title = string.format("%s %s %s!", Panels.ItemIcons[item.id] or "🏗️", item.name, verb),
 				subtitle = item.desc,
 				icon = Panels.ItemIcons[item.id] or "🏗️",
 				color = CATEGORY_COLORS[item.category] or T.Gold,
 				duration = if important then nil else 1.8,
-				sound = "purchase",
 			})
 		end
+	elseif payload.kind == "upgrade" and mine then
+		FX.comboSound("purchase")
 	elseif payload.kind == "stage" and mine then
 		local unlocked = type(payload.unlocked) == "table" and payload.unlocked or {}
 		local list = {}

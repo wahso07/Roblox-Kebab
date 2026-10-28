@@ -178,6 +178,7 @@ Tutorial.onSale(alice)
 check(spendable() == before, "start bonus is never paid twice")
 check(data.Tutorial.Step == 4, "tutorial step still advances")
 data.Tutorial.Step = step0
+Tutorial.send(alice) -- Client wieder auf den echten Schritt bringen
 
 -------------------------------------------------------------------------------
 -- 5) Teleport zum Markt und zurueck (mit Abklingzeit)
@@ -217,6 +218,137 @@ Economy.addMoney(alice, 20, "sale")
 local goals = effectsSince(logBefore, "moneyGoal", alice)
 check(#goals == 1 and goals[1].amount == nextMark and data.Stats.MoneyMark == nextMark, "money goal celebrated once (" .. nextMark .. ")")
 Sim.advance(3)
+
+-------------------------------------------------------------------------------
+-- 7) "NEU!"-Hinweis fuer neu freigeschaltete Kaeufe (Umriss + Zeiger)
+-------------------------------------------------------------------------------
+local function status(id)
+	return Config.itemStatus(Config.ItemsById[id], data.Owned)
+end
+local unlockA, unlockB
+for _, b in Config.Items do
+	if not unlockA and status(b.id) == "locked" then
+		local missing = Config.missingRequirements(b.requires, data.Owned)
+		if #missing == 1 and status(missing[1]) == "available" then
+			unlockA, unlockB = Config.ItemsById[missing[1]], b
+		end
+	end
+end
+check(unlockA ~= nil, "found a purchase that unlocks something new")
+-- Der UI-Test hat vorher alle Optionen umgeschaltet: Wegweiser wieder an
+invoke("SaveSettings", { Arrow = true, Popups = true, ReduceFX = false })
+Economy.pushState(alice)
+Sim.advance(0.5)
+if unlockA and unlockB then
+	-- weit weg stehen (am Brunnen), damit der Hinweis nicht sofort "erreicht" ist
+	alice.Character:PivotTo(Sim.CFrame.new(Layout.SPAWN_POSITION))
+	Economy.addMoney(alice, unlockA.price + 10, "reward")
+	Sim.advance(3.2)
+	local r = invoke("BuyItem", { id = unlockA.id })
+	check(r.ok, "buy " .. unlockA.id .. " (unlocks " .. unlockB.id .. "): " .. tostring(r.message))
+	Sim.advance(1.5)
+	-- (es koennen mehrere Hinweise gleichzeitig da sein: gezielt den neuen suchen)
+	local highlight
+	for _, h in ws.KebabLocalFX:GetChildren() do
+		if h.ClassName == "Highlight" and h.Name == "KebabNewHint" and h.Adornee and h.Adornee:GetAttribute("ItemId") == unlockB.id then
+			highlight = h
+		end
+	end
+	check(highlight ~= nil, "NEU outline on the pad of " .. unlockB.id)
+	local pointer
+	for _, f in ui:GetDescendants() do
+		local l = f.Name == "NewHint" and f:FindFirstChild("Label", true)
+		if l and string.find(l.Text, unlockB.name, 1, true) then
+			pointer = f
+		end
+	end
+	check(pointer ~= nil and pointer.Visible, "NEU pointer names the new item (" .. unlockB.name .. ")")
+	-- hingehen -> Hinweis verschwindet
+	if highlight and highlight.Adornee then
+		alice.Character:PivotTo(Sim.CFrame.new(highlight.Adornee:GetPivot().Position + Sim.Vector3.new(5, 3, 5)))
+		Sim.advance(1)
+		check(highlight.Parent == nil, "NEU hint disappears when the player arrives")
+	end
+end
+
+-------------------------------------------------------------------------------
+-- 8) Kaufkraft-Erinnerung: naechster Kauf 12 s bezahlbar -> ein Hinweis
+-------------------------------------------------------------------------------
+-- (je Kauf wird nur einmal erinnert; das gerade freigeschaltete Objekt war noch nie
+-- Ziel -> billigere Ziele vorher kaufen, bis es das naechste Ziel ist)
+local goalItem = Config.nextGoal(data.Owned)
+for _ = 1, 20 do
+	if not goalItem or not unlockB or goalItem.id == unlockB.id then
+		break
+	end
+	Economy.addMoney(alice, goalItem.price, "reward")
+	Sim.advance(0.4)
+	invoke("BuyItem", { id = goalItem.id })
+	Sim.advance(0.4)
+	goalItem = Config.nextGoal(data.Owned)
+end
+check(goalItem ~= nil and unlockB ~= nil and goalItem.id == unlockB.id, "newly unlocked item is now the next goal")
+if goalItem then
+	Sim.advance(1)
+	Economy.addMoney(alice, goalItem.price * 2, "reward")
+	Sim.advance(13.5)
+	local found = false
+	for _, x in ui:GetDescendants() do
+		if x.ClassName == "TextLabel" and string.find(x.Text, "leisten", 1, true) and string.find(x.Text, goalItem.name, 1, true) then
+			found = true
+		end
+	end
+	check(found, "affordability reminder for " .. goalItem.name)
+	local buyLabel2 = ui:FindFirstChild("BuyLabel", true)
+	check(buyLabel2 ~= nil and string.find(buyLabel2.Text, "✅", 1, true) ~= nil, "goal card marks the next purchase as affordable")
+end
+
+-------------------------------------------------------------------------------
+-- 9) Stand-Anzeige an der Theke: Verkaufswert + Upgrades direkt in der Welt
+-------------------------------------------------------------------------------
+local board = alice.PlayerGui:FindFirstChild("StandBoard")
+check(board ~= nil and board.ClassName == "BillboardGui", "stand board exists")
+if board then
+	local sum, n = Sim.Vector3.new(0, 0, 0), 0
+	for _, part in plot.Service:GetChildren() do
+		if Sim.isA(part.ClassName, "BasePart") then
+			sum += part.Position
+			n += 1
+		end
+	end
+	local counter = sum / math.max(n, 1)
+	alice.Character:PivotTo(Sim.CFrame.new(counter + Sim.Vector3.new(120, 3, 0)))
+	Sim.advance(0.6)
+	check(not board.Enabled, "stand board hidden when far away")
+	alice.Character:PivotTo(Sim.CFrame.new(counter + Sim.Vector3.new(8, 3, 0)))
+	Sim.advance(0.6)
+	check(board.Enabled, "stand board shown at the own counter")
+	local earn = board:FindFirstChild("Earn", true)
+	check(earn ~= nil and string.find(earn.Text, "pro Döner", 1, true) ~= nil, "stand board shows the sale value: " .. tostring(earn and earn.Text))
+	local priceButton = board:FindFirstChild("Upgrade_price", true)
+	check(priceButton ~= nil, "price upgrade button on the board")
+	if priceButton then
+		-- zu wenig Geld: nichts passiert
+		Sim.advance(0.3)
+		local level0 = data.Upgrades.price or 0
+		local cost = Config.upgradeCost("price", level0)
+		data.Money = 0
+		Economy.addMoney(alice, 1, "reward")
+		Sim.advance(0.3)
+		Sim.getSignal(priceButton, "Activated"):Fire()
+		Sim.advance(0.5)
+		check((data.Upgrades.price or 0) == level0, "no upgrade without enough money")
+		check(string.find(priceButton:FindFirstChild("Cost").Text, "Fehlt", 1, true) ~= nil, "board shows the missing amount")
+		-- genug Geld: Upgrade direkt an der Theke
+		if cost then
+			Economy.addMoney(alice, cost + 5, "reward")
+			Sim.advance(0.3)
+			Sim.getSignal(priceButton, "Activated"):Fire()
+			Sim.advance(0.5)
+			check((data.Upgrades.price or 0) == level0 + 1, "price upgrade bought at the counter board")
+		end
+	end
+end
 
 check(#Sim.errors == errorsBefore, "no errors in animation/feel tests")
 for i = errorsBefore + 1, #Sim.errors do

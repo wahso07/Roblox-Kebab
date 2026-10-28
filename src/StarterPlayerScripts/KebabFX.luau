@@ -8,7 +8,8 @@
 	  UI:  Banner (mit Warteschlange, antippen = schliessen), Konfetti,
 	       fliegende Muenzen zur Geldanzeige, Bildschirm-Blende (Teleport),
 	       Hervorheben von Knoepfen (Rahmen + Pfeil), Puls-Effekt
-	  Bau: Aufbau-Animation fuer neue Gebaeudeteile (Attribut "Built"),
+	  Bau: Einflug-Animation fuer neue Gebaeudeteile (Attribut "Built"):
+	       Teile fliegen vom Spieler heran und plumpsen an ihren Platz;
 	       Pad gedrueckt / abgelehnt, neues Pad erscheint
 	Alles beachtet die Einstellung "Effekte reduzieren" (Attribut KS_ReduceFX):
 	kuerzere Animationen, weniger Partikel.
@@ -36,8 +37,22 @@ function FX.reduced(): boolean
 	return player:GetAttribute("KS_ReduceFX") == true
 end
 
-function FX.sound(key: string, parent: Instance?)
-	return Sounds.play(key, parent)
+function FX.sound(key: string, parent: Instance?, speed: number?)
+	return Sounds.play(key, parent, speed)
+end
+
+-- Kauf-Serie: jeder weitere Kauf innerhalb von 2 s klingt etwas hoeher
+-- (bis zur doppelten Tonhoehe), danach beginnt die Serie von vorn.
+local combo = { count = 0, last = -math.huge }
+function FX.comboSound(key: string)
+	local now = os.clock()
+	if now - combo.last > 2 then
+		combo.count = 0
+	end
+	combo.last = now
+	local speed = math.min(2, 1 + combo.count / 12)
+	combo.count += 1
+	return FX.sound(key, nil, speed), speed
 end
 
 local function tween(instance: Instance, time: number, goal: { [string]: any }, style: Enum.EasingStyle?, direction: Enum.EasingDirection?): Tween
@@ -526,6 +541,204 @@ function FX.bannerPending(): number
 end
 
 -------------------------------------------------------------------------------
+-- "NEU!"-Hinweis: Umriss um ein Objekt in der Welt + Zeiger, der am
+-- Bildschirmrand in seine Richtung zeigt (wenn es nicht zu sehen ist)
+-------------------------------------------------------------------------------
+local NEW_HINT_MAX = 3
+local NEW_HINT_LIFETIME = 40
+local NEW_HINT_NEAR = 18
+local newHints = {}
+
+local function hintPosition(target: Instance): Vector3?
+	if not target.Parent then
+		return nil
+	end
+	if target:IsA("BasePart") then
+		return target.Position
+	elseif target:IsA("Model") then
+		local base = target:FindFirstChild("Base")
+		if base and base:IsA("BasePart") then
+			return base.Position
+		end
+		return target:GetPivot().Position
+	end
+	return nil
+end
+
+local function removeHint(hint, instant: boolean?)
+	if hint.removed then
+		return
+	end
+	hint.removed = true
+	hint.highlight:Destroy()
+	if instant then
+		hint.frame:Destroy()
+		return
+	end
+	tween(hint.scale, 0.3, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	task.delay(0.32, function()
+		hint.frame:Destroy()
+	end)
+end
+
+--[[
+	target: Pad-Modell oder Teil; title: kurzer Name; icon: Emoji;
+	isDone: optional, true = Hinweis entfernen (z. B. gekauft)
+]]
+function FX.newHint(target: Instance, title: string, icon: string?, isDone: (() -> boolean)?)
+	if not layer then
+		return
+	end
+	for _, hint in newHints do
+		if hint.target == target and not hint.removed then
+			return -- gibt es schon
+		end
+	end
+	-- hoechstens 3 gleichzeitig: den aeltesten entfernen
+	local active = {}
+	for _, hint in newHints do
+		if not hint.removed then
+			table.insert(active, hint)
+		end
+	end
+	if #active >= NEW_HINT_MAX then
+		removeHint(active[1], true)
+	end
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "KebabNewHint"
+	highlight.Adornee = target
+	highlight.FillColor = Color3.fromRGB(255, 215, 80)
+	highlight.FillTransparency = 0.7
+	highlight.OutlineColor = Color3.fromRGB(255, 248, 200)
+	highlight.OutlineTransparency = 0
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Parent = FX.folder()
+	local frame = new("Frame", {
+		Name = "NewHint",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(150, 74),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 60,
+		Parent = layer,
+	})
+	local scale = new("UIScale", { Scale = 0, Parent = frame })
+	local badge = new("Frame", {
+		Name = "Badge",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromOffset(150, 36),
+		BackgroundColor3 = Color3.fromRGB(255, 196, 40),
+		ZIndex = 61,
+		Parent = frame,
+	}, { Kit.corner(18), Kit.stroke(Color3.fromRGB(255, 255, 255), 2.5) })
+	label({
+		Name = "Label",
+		Text = "NEU! " .. (icon or "✨") .. " " .. title,
+		Font = Kit.TitleFont,
+		TextSize = 16,
+		TextColor3 = Color3.fromRGB(70, 40, 10),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Size = UDim2.new(1, -10, 1, 0),
+		Position = UDim2.fromOffset(5, 0),
+		ZIndex = 62,
+		Parent = badge,
+	})
+	local arrow = label({
+		Name = "Arrow",
+		Text = "▼",
+		Font = Kit.TitleFont,
+		TextSize = 30,
+		TextColor3 = Color3.fromRGB(255, 210, 60),
+		TextStrokeTransparency = 0.2,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(36, 36),
+		Position = UDim2.new(0.5, 0, 0, 56),
+		ZIndex = 62,
+		Parent = frame,
+	})
+	tween(scale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+	FX.sound("questDone")
+	table.insert(newHints, {
+		target = target,
+		highlight = highlight,
+		frame = frame,
+		scale = scale,
+		arrow = arrow,
+		started = os.clock(),
+		isDone = isDone,
+	})
+end
+
+function FX.clearNewHints()
+	for _, hint in newHints do
+		removeHint(hint, true)
+	end
+	table.clear(newHints)
+end
+
+RunService.RenderStepped:Connect(function()
+	if #newHints == 0 or not layer then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local size = layer.AbsoluteSize
+	local bob = math.sin(os.clock() * 6) * 5
+	for i = #newHints, 1, -1 do
+		local hint = newHints[i]
+		if hint.removed then
+			table.remove(newHints, i)
+			continue
+		end
+		local position = hintPosition(hint.target)
+		local done = position == nil
+			or os.clock() - hint.started > NEW_HINT_LIFETIME
+			or (hint.isDone ~= nil and hint.isDone())
+			or (root ~= nil and root:IsA("BasePart") and (root.Position - position).Magnitude < NEW_HINT_NEAR)
+		if done then
+			removeHint(hint)
+			table.remove(newHints, i)
+			continue
+		end
+		if camera and position then
+			local point = camera:WorldToScreenPoint(position + Vector3.new(0, 4, 0))
+			local p = Vector2.new(point.X, point.Y) - layer.AbsolutePosition
+			if point.Z < 0 then
+				p = size - p -- hinter der Kamera: Richtung spiegeln
+			end
+			local margin = 70
+			local inside = point.Z > 0 and p.X > margin and p.X < size.X - margin and p.Y > margin and p.Y < size.Y - margin
+			local frame, arrow = hint.frame, hint.arrow
+			frame.Visible = true
+			if inside then
+				-- ueber dem Objekt, Pfeil zeigt nach unten
+				frame.Position = UDim2.fromOffset(p.X, p.Y - 70 + bob)
+				arrow.Rotation = 0
+				arrow.Position = UDim2.new(0.5, 0, 0, 56)
+			else
+				-- am Bildschirmrand festhalten, Pfeil zeigt in die Richtung
+				local center = size / 2
+				local dir = p - center
+				if dir.Magnitude < 1 then
+					dir = Vector2.new(0, 1)
+				end
+				local half = center - Vector2.new(margin, margin)
+				local factor = math.min(half.X / math.max(math.abs(dir.X), 1e-3), half.Y / math.max(math.abs(dir.Y), 1e-3))
+				local edge = center + dir * math.min(factor, 1e6)
+				frame.Position = UDim2.fromOffset(edge.X, edge.Y)
+				arrow.Rotation = math.deg(math.atan2(-dir.X, dir.Y))
+				local unit = dir.Unit
+				arrow.Position = UDim2.new(0.5, unit.X * 46, 0.5, unit.Y * 46 + bob * 0.3)
+			end
+		end
+	end
+end)
+
+-------------------------------------------------------------------------------
 -- Hervorhebung eines UI-Elements (Tutorial): pulsierender Rahmen + Pfeil
 -------------------------------------------------------------------------------
 local highlights: { [GuiObject]: { frame: Frame, arrow: TextLabel } } = {}
@@ -640,12 +853,64 @@ end
 
 --[[
 	Laesst die neuen Teile (Attribut Built == seq) eines Modells entstehen.
-	style: "building" (von unten nach oben herabsenken), "worker" (aus dem
-	Boden mit Funkeln), "decor" (wachsen mit Wippen).
-	Die Teile stehen am Ende exakt dort, wo der Server sie gebaut hat.
+
+	style "building" / "decor" (Einflug): Die Teile fliegen von "origin"
+	(Position des Besitzers) in einem Bogen und mit Drehung heran, schweben
+	kurz ueber ihrem Platz und fallen dann alle gemeinsam an ihre Stelle
+	("Plumps"). Ist der Besitzer weit weg, kommen sie von oben.
+	style "worker": Figur steigt mit Funkeln aus dem Boden.
+
+	Es wird nur LocalTransparencyModifier (rein lokal) veraendert, nie die
+	echte Transparenz. Waehrend des Flugs halten unsichtbare Kopien die
+	Kollision am Zielort (niemand laeuft durch ein entstehendes Gebaeude).
+	Am Ende steht jedes Teil exakt dort, wo der Server es gebaut hat.
 	Rueckgabe: Dauer in Sekunden (0 = nichts zu tun)
 ]]
-function FX.animateBuild(model: Model, seq: number, style: string?): number
+local MAX_FLYING = 140 -- mehr Teile fliegen nicht (die uebrigen blenden am Platz ein)
+local ORIGIN_RANGE = 160 -- weiter weg: Teile kommen von oben statt vom Spieler
+
+local function cubicOut(t: number): number
+	local u = 1 - t
+	return 1 - u * u * u
+end
+
+local function quartIn(t: number): number
+	return t * t * t * t
+end
+
+local function bezier(t: number, a: Vector3, c: Vector3, b: Vector3): Vector3
+	local u = 1 - t
+	return a * (u * u) + c * (2 * u * t) + b * (t * t)
+end
+
+-- unsichtbare Kollisions-Kopie am Zielort (ohne Kinder, Tags und Attribute)
+local function makeGhost(part: BasePart, goal: CFrame): BasePart?
+	local ok, ghost = pcall(function()
+		return part:Clone()
+	end)
+	if not ok or not ghost then
+		return nil
+	end
+	ghost:ClearAllChildren()
+	for _, tag in ghost:GetTags() do
+		ghost:RemoveTag(tag)
+	end
+	for name in ghost:GetAttributes() do
+		ghost:SetAttribute(name, nil)
+	end
+	ghost.Name = "BuildGhost"
+	ghost.Anchored = true
+	ghost.CanCollide = true
+	ghost.CanQuery = false
+	ghost.CanTouch = false
+	ghost.CastShadow = false
+	ghost.Transparency = 1
+	ghost.CFrame = goal
+	ghost.Parent = FX.folder()
+	return ghost
+end
+
+function FX.animateBuild(model: Model, seq: number, style: string?, origin: Vector3?): number
 	FX.finishBuild(model)
 	local parts = {}
 	for _, d in model:GetDescendants() do
@@ -673,37 +938,92 @@ function FX.animateBuild(model: Model, seq: number, style: string?): number
 	end
 	style = style or "building"
 	local reduced = FX.reduced()
-	local total = if reduced then 0.45 else math.clamp(0.7 + #parts * 0.006, 0.9, 2.1)
-	local height = math.max(maxY - minY, 0.1)
+	local worker = style == "worker"
+	local ground = Vector3.new(center.X, minY, center.Z)
+	local radius = math.clamp(math.max(maxX - minX, maxZ - minZ) / 2, 3, 45)
+
+	-- Zeitplan (Sekunden)
+	local fly = if reduced or worker then 0 else 1.0 -- Flugdauer je Teil
+	local stagger = if reduced or worker then 0 else 0.5 -- Teile starten nacheinander
+	local dropStart = if reduced then 0.25 elseif worker then 0.12 else 1.5
+	local dropTime = if reduced then 0.2 elseif worker then 0.35 else 0.4
+	local total = dropStart + dropTime
+	local float = if worker then -3.5 else 2 -- Hoehe ueber (unter) dem Ziel vor dem "Plumps"
+
+	if origin == nil or (origin - center).Magnitude > ORIGIN_RANGE then
+		origin = Vector3.new(center.X, maxY + 45, center.Z)
+	end
+
+	-- Teile vorbereiten
 	local entries = {}
+	local movers = {}
 	local hidden = {}
+	local ghosts = {}
 	for _, p in parts do
 		local cf = p.CFrame
-		local rel = (p.Position.Y - minY) / height
-		local entry = { part = p, cf = cf, transparency = p.Transparency, collide = p.CanCollide }
+		local entry = { part = p, cf = cf, collide = p.CanCollide, modifier = p.LocalTransparencyModifier, mover = false }
 		restOf[p] = cf
-		if style == "worker" then
-			entry.delay = rng:NextNumber(0, 0.12)
-			entry.start = cf - Vector3.new(0, 3.5, 0)
-		elseif style == "decor" then
-			entry.delay = rng:NextNumber(0, total * 0.6)
-			entry.start = cf - Vector3.new(0, 2.5, 0)
-		else
-			entry.delay = rel * total * 0.75 + rng:NextNumber(0, 0.08)
-			entry.start = cf + Vector3.new(0, 4 + rel * 3, 0)
+		table.insert(entries, entry)
+		if p.Transparency < 0.98 then
+			table.insert(movers, entry)
 		end
-		p.CFrame = entry.start
-		p.Transparency = 1
-		p.CanCollide = false
 		for _, child in p:GetChildren() do
 			if child:IsA("SurfaceGui") or child:IsA("BillboardGui") or child:IsA("Light") or child:IsA("ParticleEmitter") then
 				table.insert(hidden, { instance = child, enabled = (child :: any).Enabled })
 				;(child :: any).Enabled = false
+			elseif child:IsA("Decal") then
+				table.insert(hidden, { instance = child, modifier = child.LocalTransparencyModifier })
+				child.LocalTransparencyModifier = 1
 			end
 		end
-		table.insert(entries, entry)
+		p.LocalTransparencyModifier = 1
+	end
+	-- nur die groessten Teile fliegen, kleine Details blenden am Platz ein
+	table.sort(movers, function(a, b)
+		local sa, sb = a.part.Size, b.part.Size
+		return sa.X * sa.Y * sa.Z > sb.X * sb.Y * sb.Z
+	end)
+	for i = #movers, MAX_FLYING + 1, -1 do
+		table.remove(movers, i)
+	end
+	-- von unten nach oben starten
+	table.sort(movers, function(a, b)
+		return a.cf.Position.Y < b.cf.Position.Y
+	end)
+	for i, entry in movers do
+		entry.mover = true
+	end
+	-- kleine sichtbare Teile, die nicht fliegen, blenden am Platz ein
+	local faders = {}
+	for _, entry in entries do
+		if not entry.mover and entry.part.Transparency < 0.98 then
+			table.insert(faders, entry)
+		end
+	end
+	for i, entry in movers do
+		entry.start = (i - 1) / math.max(#movers - 1, 1) * stagger
+		entry.float = entry.cf + Vector3.new(0, float, 0)
+		if fly > 0 then
+			local floatPos = entry.float.Position
+			entry.from = origin + Vector3.new(rng:NextNumber(-3, 3), rng:NextNumber(-3, 3), rng:NextNumber(-3, 3))
+			entry.fromRot = CFrame.Angles(rng:NextNumber(-math.pi, math.pi), rng:NextNumber(-math.pi, math.pi), rng:NextNumber(-math.pi, math.pi))
+			entry.goalRot = entry.cf.Rotation
+			local flat = Vector3.new(floatPos.X - entry.from.X, 0, floatPos.Z - entry.from.Z).Magnitude
+			entry.control = Vector3.new((entry.from.X + floatPos.X) / 2, math.max(entry.from.Y, floatPos.Y) + math.min(flat * 0.5, 40), (entry.from.Z + floatPos.Z) / 2)
+			entry.part.CFrame = CFrame.new(entry.from) * entry.fromRot
+		else
+			entry.part.CFrame = entry.float
+		end
+		if entry.collide then
+			entry.part.CanCollide = false
+			local ghost = makeGhost(entry.part, entry.cf)
+			if ghost then
+				table.insert(ghosts, ghost)
+			end
+		end
 	end
 
+	local connection: RBXScriptConnection? = nil
 	local finished = false
 	local function finish()
 		if finished then
@@ -711,53 +1031,87 @@ function FX.animateBuild(model: Model, seq: number, style: string?): number
 		end
 		finished = true
 		running[model] = nil
+		if connection then
+			connection:Disconnect()
+		end
 		for _, entry in entries do
 			restOf[entry.part] = nil
-			if entry.tween then
-				entry.tween:Cancel()
-			end
 			if entry.part.Parent then
 				entry.part.CFrame = entry.cf
-				entry.part.Transparency = entry.transparency
+				entry.part.LocalTransparencyModifier = entry.modifier
 				entry.part.CanCollide = entry.collide
 			end
 		end
 		for _, h in hidden do
 			if h.instance.Parent then
-				(h.instance :: any).Enabled = h.enabled
+				if h.modifier ~= nil then
+					(h.instance :: any).LocalTransparencyModifier = h.modifier
+				else
+					(h.instance :: any).Enabled = h.enabled
+				end
 			end
+		end
+		for _, ghost in ghosts do
+			ghost:Destroy()
 		end
 	end
 	running[model] = finish
 
-	for _, entry in entries do
-		task.delay(entry.delay, function()
-			if finished or not entry.part.Parent then
-				return
+	local started = os.clock()
+	local function step()
+		local t = os.clock() - started
+		if t >= total then
+			finish()
+			if not worker then
+				FX.burst(Vector3.new(center.X, maxY + 1, center.Z), Color3.fromRGB(255, 220, 90), 30, 14)
+				FX.ring(ground + Vector3.new(0, 0.4, 0), Color3.fromRGB(120, 255, 140), radius * 1.4, 0.7)
+				FX.dust(ground, radius)
 			end
-			entry.tween = tween(entry.part, if reduced then 0.2 else 0.38, { CFrame = entry.cf, Transparency = entry.transparency }, Enum.EasingStyle.Back)
-		end)
+			FX.sound("buildDone")
+			return
+		end
+		if t >= dropStart then
+			-- alle gemeinsam an ihren Platz fallen lassen (Mitarbeiter: weich aus dem Boden)
+			local k = math.clamp((t - dropStart) / dropTime, 0, 1)
+			local a = if worker then cubicOut(k) else quartIn(k)
+			for _, entry in movers do
+				if entry.part.Parent then
+					entry.part.CFrame = entry.float:Lerp(entry.cf, a)
+					entry.part.LocalTransparencyModifier = 0
+				end
+			end
+		else
+			for _, entry in movers do
+				local p = entry.part
+				if p.Parent and t >= entry.start then
+					if fly > 0 and t - entry.start < fly then
+						local k = cubicOut((t - entry.start) / fly)
+						p.CFrame = CFrame.new(bezier(k, entry.from, entry.control, entry.float.Position)) * entry.fromRot:Lerp(entry.goalRot, k)
+						p.LocalTransparencyModifier = 1 - k
+					else
+						p.CFrame = entry.float
+						p.LocalTransparencyModifier = if fly > 0 then 0 else 1 - math.clamp(t / dropStart, 0, 1)
+					end
+				end
+			end
+		end
+		-- kleine Teile (nicht fliegend) blenden waehrenddessen am Platz ein
+		local fade = math.clamp(t / total, 0, 1)
+		for _, entry in faders do
+			if entry.part.Parent then
+				entry.part.LocalTransparencyModifier = 1 - fade
+			end
+		end
 	end
+	connection = RunService.RenderStepped:Connect(step)
+	step()
 
-	local ground = Vector3.new(center.X, minY, center.Z)
-	local radius = math.clamp(math.max(maxX - minX, maxZ - minZ) / 2, 3, 45)
 	FX.sound("build")
-	if style == "worker" then
+	if worker then
 		FX.burst(center + Vector3.new(0, 2, 0), Color3.fromRGB(255, 230, 120), 24, 10)
 		FX.ring(ground + Vector3.new(0, 0.3, 0), Color3.fromRGB(255, 210, 80), 4, 0.5)
-	else
-		FX.dust(ground, radius)
 	end
-	local duration = total + 0.45
-	task.delay(duration, function()
-		finish()
-		if style ~= "worker" then
-			FX.burst(Vector3.new(center.X, maxY + 1, center.Z), Color3.fromRGB(255, 220, 90), 30, 14)
-			FX.ring(ground + Vector3.new(0, 0.4, 0), Color3.fromRGB(120, 255, 140), radius * 1.4, 0.7)
-		end
-		FX.sound("buildDone")
-	end)
-	return duration
+	return total
 end
 
 -- Ruhelage eines Pad-Teils: beim ersten Kontakt gemerkt, damit Druecken,

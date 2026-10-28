@@ -563,6 +563,20 @@ local GROUP_STYLE = {
 	stagelights = "decor",
 }
 
+-- Von hier fliegen die Bauteile los: Position des Grundstuecksbesitzers
+local function ownerOrigin(model: Instance): Vector3?
+	local buildings = model.Parent
+	local plot = buildings and buildings.Parent
+	local ownerId = plot and plot:GetAttribute("OwnerUserId")
+	local owner = if type(ownerId) == "number" then Players:GetPlayerByUserId(ownerId) else nil
+	local character = owner and owner.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root.Position
+	end
+	return nil
+end
+
 local function onBuildingAdded(model: Instance)
 	if not model:IsA("Model") then
 		return
@@ -585,7 +599,7 @@ local function onBuildingAdded(model: Instance)
 	if Workspace:GetServerTimeNow() - builtAt > 4 then
 		return
 	end
-	FX.animateBuild(model, seq, GROUP_STYLE[model.Name] or "building")
+	FX.animateBuild(model, seq, GROUP_STYLE[model.Name] or "building", ownerOrigin(model))
 end
 
 task.spawn(function()

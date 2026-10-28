@@ -61,6 +61,22 @@ for _, x in plot:GetDescendants() do if Sim.isA(x.ClassName, "BasePart") then pa
 print("parts on full plot:", parts)
 -- Lieferwagen fahren eine Tour und bringen Bonus
 local truck = plot.Buildings.dock:FindFirstChild("Truck1")
+-- erst warten, bis der Wagen eingeparkt ist (er kann gerade auf Tour sein)
+local SSS = Sim.getService("ServerScriptService")
+local Plots = Sim.makeEnv(nil).require(SSS.KebabPlots)
+local Customers = Sim.makeEnv(nil).require(SSS.KebabCustomers)
+local parking = Plots.getFrame(1):PointToWorldSpace(Customers.TruckParking.truck_1)
+local function atParking()
+	local p = truck.PrimaryPart.Position
+	return Sim.Vector3.new(p.X - parking.X, 0, p.Z - parking.Z).Magnitude < 3
+end
+for _ = 1, 160 do
+	if truck.Parent and atParking() then
+		break
+	end
+	Sim.advance(0.5, 0.25)
+end
+check(atParking(), "truck parked at the dock before the tour test")
 local start = truck.PrimaryPart.Position
 local moneyBefore = state().money
 local maxDist = 0
