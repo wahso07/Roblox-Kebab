@@ -96,6 +96,13 @@ local function buildTemplates()
 			description.TorsoColor = palette.shirt
 			description.LeftLegColor = palette.pants
 			description.RightLegColor = palette.pants
+			-- neue API zuerst, aeltere als Rueckfall
+			local okAsync, rig = pcall(function()
+				return (Players :: any):CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
+			end)
+			if okAsync and rig then
+				return rig
+			end
 			return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
 		end)
 		if not ok or not model then
@@ -716,7 +723,14 @@ local function step(runtime)
 
 	-- Neue Kunden (Cooldown + Obergrenzen pro Grundstueck und im Server)
 	if now >= runtime.nextSpawn then
-		if runtime.count < stats.customerCap and globalCount < Config.MaxCustomersGlobal then
+		-- gehende Kunden zaehlen nicht (sie verlassen gleich das Grundstueck)
+		local active = 0
+		for customer in runtime.customers do
+			if customer.state ~= "leaving" then
+				active += 1
+			end
+		end
+		if active < stats.customerCap and globalCount < Config.MaxCustomersGlobal then
 			spawnCustomer(runtime)
 		end
 		runtime.nextSpawn = now + stats.spawnInterval * rng:NextNumber(0.85, 1.15)

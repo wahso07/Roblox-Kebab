@@ -23,8 +23,8 @@ Config.MaxPlayers = 4
 Config.AutosaveInterval = 120
 Config.PassiveTickInterval = 1
 Config.BasePrepTime = 3.0 -- Zubereitungszeit eines Doeners (Spieler haelt die Taste)
-Config.BaseSpawnInterval = 7.0 -- Abstand zwischen zwei Kunden am Anfang
-Config.MinSpawnInterval = { [1] = 3.2, [2] = 2.6, [3] = 2.0 } -- je Verkaufsstufe
+Config.BaseSpawnInterval = 4.5 -- Abstand zwischen zwei Kunden am Anfang
+Config.MinSpawnInterval = { [1] = 2.4, [2] = 1.9, [3] = 1.5 } -- je Verkaufsstufe
 Config.ManualSaleCooldownFactor = 0.75 -- Server-Cooldown = Zubereitungszeit * Faktor
 Config.StaffServeFactor = 1.35 -- Mitarbeiter sind etwas langsamer als der Spieler
 Config.MaxCustomersGlobal = 28 -- Obergrenze aller Kunden-NPCs im Server
@@ -33,9 +33,9 @@ Config.CustomerPatience = 90 -- Sekunden, danach geht ein Kunde unbedient
 
 -- Verkaufsstufen (Stand -> Laden -> Restaurant)
 Config.SalesTiers = {
-	[1] = { name = "Dönerstand", basePrice = 10, slots = 1, queue = 3 },
-	[2] = { name = "Dönerladen", basePrice = 24, slots = 2, queue = 3 },
-	[3] = { name = "Restaurant", basePrice = 55, slots = 3, queue = 4 },
+	[1] = { name = "Dönerstand", basePrice = 15, slots = 1, queue = 3 },
+	[2] = { name = "Dönerladen", basePrice = 34, slots = 2, queue = 4 },
+	[3] = { name = "Restaurant", basePrice = 80, slots = 3, queue = 5 },
 }
 
 Config.Stages = {
@@ -80,25 +80,25 @@ Config.Items = {
 	},
 	{
 		id = "sign_pylon", name = "Leuchtreklame", category = "Dekoration", stage = 1,
-		price = 150, location = "center", requires = { "stand" }, group = "decor_sign",
+		price = 120, location = "center", requires = { "stand" }, group = "decor_sign",
 		desc = "Ein leuchtendes Schild an der Einfahrt lockt mehr Kunden an.",
 		effects = { ratePct = 15 },
 	},
 	{
 		id = "second_spit", name = "Zweiter Dönerspieß", category = "Maschinen", stage = 1,
-		price = 350, location = "center", requires = { "stand" }, group = "sales",
+		price = 250, location = "center", requires = { "stand" }, group = "sales",
 		desc = "Zwei Spieße – das Fleisch ist schneller fertig.",
 		effects = { prepPct = 15 },
 	},
 	{
 		id = "sauce_bar", name = "Soßen-Bar", category = "Maschinen", stage = 1,
-		price = 450, location = "center", requires = { "stand" }, group = "sales",
+		price = 350, location = "center", requires = { "stand" }, group = "sales",
 		desc = "Knoblauch, Kräuter, scharf: Kunden zahlen mehr für gute Soßen.",
 		effects = { salePct = 20 },
 	},
 	{
 		id = "employee_1", name = "Erster Mitarbeiter", category = "Mitarbeiter", stage = 1,
-		price = 600, location = "center", requires = { "stand" }, group = "staff",
+		price = 400, location = "center", requires = { "stand" }, group = "staff",
 		desc = "Bedient Kunden automatisch an der Theke – auch wenn du unterwegs bist.",
 		effects = { staff = 1 },
 	},
@@ -106,7 +106,7 @@ Config.Items = {
 	-- STUFE 2 – Doenerladen ---------------------------------------------------
 	{
 		id = "shop", name = "Dönerladen", category = "Gebäude", stage = 2, stageKey = true,
-		price = 2000, location = "plot", requires = { "sign_pylon", "second_spit", "employee_1" }, group = "sales",
+		price = 900, location = "plot", requires = { "sign_pylon", "second_spit", "employee_1" }, group = "sales",
 		desc = "Ein richtiger Laden mit zwei Bestellschaltern und größerer Küche.",
 		effects = { tier = 2 },
 	},
@@ -124,7 +124,7 @@ Config.Items = {
 	},
 	{
 		id = "employee_2", name = "Zweiter Mitarbeiter", category = "Mitarbeiter", stage = 2,
-		price = 2500, location = "center", requires = { "shop" }, group = "staff",
+		price = 1800, location = "center", requires = { "shop" }, group = "staff",
 		desc = "Bedient den zweiten Schalter.",
 		effects = { staff = 1 },
 	},
@@ -144,25 +144,25 @@ Config.Items = {
 	-- STUFE 3 – Profikueche ---------------------------------------------------
 	{
 		id = "kitchen", name = "Profiküche", category = "Gebäude", stage = 3, stageKey = true,
-		price = 7500, location = "plot", requires = { "shop", "employee_2" }, group = "kitchen",
+		price = 5000, location = "plot", requires = { "shop", "employee_2" }, group = "kitchen",
 		desc = "Mehrere Arbeitsstationen: Döner werden deutlich schneller zubereitet.",
 		effects = { prepPct = 20 },
 	},
 	{
 		id = "fryer", name = "Pommes-Fritteuse", category = "Maschinen", stage = 3,
-		price = 4000, location = "center", requires = { "kitchen" }, group = "kitchen",
+		price = 3000, location = "center", requires = { "kitchen" }, group = "kitchen",
 		desc = "Döner-Menü mit Pommes: höherer Verkaufspreis.",
 		effects = { salePct = 25 },
 	},
 	{
 		id = "veggie_station", name = "Salat- & Soßenstation", category = "Maschinen", stage = 3,
-		price = 5500, location = "center", requires = { "kitchen" }, group = "kitchen",
+		price = 4000, location = "center", requires = { "kitchen" }, group = "kitchen",
 		desc = "Frisches Gemüse und Soßen im Akkord.",
 		effects = { salePct = 25 },
 	},
 	{
 		id = "employee_3", name = "Dritter Mitarbeiter", category = "Mitarbeiter", stage = 3,
-		price = 6000, location = "center", requires = { "kitchen" }, group = "staff",
+		price = 4500, location = "center", requires = { "kitchen" }, group = "staff",
 		desc = "Ein Koch für die Profiküche.",
 		effects = { staff = 1 },
 	},
@@ -176,7 +176,7 @@ Config.Items = {
 	-- STUFE 4 – Restaurant ----------------------------------------------------
 	{
 		id = "restaurant", name = "Großes Restaurant", category = "Gebäude", stage = 4, stageKey = true,
-		price = 25000, location = "plot", requires = { "kitchen", "fryer", "employee_3" }, group = "sales",
+		price = 18000, location = "plot", requires = { "kitchen", "fryer", "employee_3" }, group = "sales",
 		desc = "Drei Bestellschalter, großer Gastraum und viel mehr Kunden.",
 		effects = { tier = 3 },
 	},
@@ -202,25 +202,25 @@ Config.Items = {
 	-- STUFE 5 – Produktion ----------------------------------------------------
 	{
 		id = "cold_storage", name = "Kühlhaus & Zutatenlager", category = "Gebäude", stage = 5, stageKey = true,
-		price = 60000, location = "plot", requires = { "restaurant", "drive_thru" }, group = "coldstorage",
+		price = 90000, location = "plot", requires = { "restaurant", "drive_thru" }, group = "coldstorage",
 		desc = "Lagert Zutaten in großen Mengen – Grundlage jeder Produktion.",
 		effects = { passive = 30 },
 	},
 	{
 		id = "meat_line", name = "Fleisch-Produktionslinie", category = "Maschinen", stage = 5,
-		price = 90000, location = "plot", requires = { "cold_storage" }, group = "production",
+		price = 100000, location = "plot", requires = { "cold_storage" }, group = "production",
 		desc = "Industrielle Spießproduktion für deine Läden.",
 		effects = { passive = 70 },
 	},
 	{
 		id = "bread_oven", name = "Fladenbrot-Bäckerei", category = "Maschinen", stage = 5,
-		price = 80000, location = "plot", requires = { "cold_storage" }, group = "production",
+		price = 90000, location = "plot", requires = { "cold_storage" }, group = "production",
 		desc = "Backt frisches Brot am laufenden Band.",
 		effects = { passive = 60 },
 	},
 	{
 		id = "employee_5", name = "Produktionsleiter", category = "Mitarbeiter", stage = 5,
-		price = 50000, location = "center", requires = { "cold_storage" }, group = "staff",
+		price = 75000, location = "center", requires = { "cold_storage" }, group = "staff",
 		desc = "Ein Mitarbeiter für die Produktion (+8% Produktion je zusätzlichem Mitarbeiter).",
 		effects = { staff = 1 },
 	},
@@ -228,31 +228,31 @@ Config.Items = {
 	-- STUFE 6 – Fabrik --------------------------------------------------------
 	{
 		id = "factory", name = "Dönerfabrik", category = "Gebäude", stage = 6, stageKey = true,
-		price = 300000, location = "plot", requires = { "meat_line", "bread_oven" }, group = "factory",
+		price = 600000, location = "plot", requires = { "meat_line", "bread_oven" }, group = "factory",
 		desc = "Eine große Produktionshalle mit Schornsteinen.",
 		effects = { passive = 200 },
 	},
 	{
 		id = "conveyor", name = "Förderbänder", category = "Maschinen", stage = 6,
-		price = 180000, location = "center", requires = { "factory" }, group = "factory",
+		price = 540000, location = "center", requires = { "factory" }, group = "factory",
 		desc = "Automatische Förderbänder in der Fabrikhalle.",
 		effects = { passive = 120 },
 	},
 	{
 		id = "packaging", name = "Verpackungsstation", category = "Gebäude", stage = 6,
-		price = 220000, location = "plot", requires = { "factory" }, group = "packaging",
+		price = 660000, location = "plot", requires = { "factory" }, group = "packaging",
 		desc = "Verpackt Döner für den Versand.",
 		effects = { passive = 150 },
 	},
 	{
 		id = "warehouse", name = "Lagerhalle", category = "Gebäude", stage = 6,
-		price = 260000, location = "plot", requires = { "factory" }, group = "warehouse",
+		price = 780000, location = "plot", requires = { "factory" }, group = "warehouse",
 		desc = "Hochregallager für fertige Ware.",
 		effects = { passive = 120 },
 	},
 	{
 		id = "employee_6", name = "Fabrikarbeiter", category = "Mitarbeiter", stage = 6,
-		price = 150000, location = "center", requires = { "factory" }, group = "staff",
+		price = 450000, location = "center", requires = { "factory" }, group = "staff",
 		desc = "Bedient die Fabrikmaschinen.",
 		effects = { staff = 1 },
 	},
@@ -260,25 +260,25 @@ Config.Items = {
 	-- STUFE 7 – Lieferunternehmen --------------------------------------------
 	{
 		id = "loading_dock", name = "Laderampe", category = "Gebäude", stage = 7, stageKey = true,
-		price = 500000, location = "plot", requires = { "packaging", "warehouse" }, group = "dock",
+		price = 2000000, location = "plot", requires = { "packaging", "warehouse" }, group = "dock",
 		desc = "Logistikzentrum mit Laderampe für Lieferwagen.",
 		effects = { passive = 250 },
 	},
 	{
 		id = "truck_1", name = "Lieferwagen", category = "Fahrzeuge", stage = 7,
-		price = 400000, location = "center", requires = { "loading_dock" }, group = "dock",
+		price = 1600000, location = "center", requires = { "loading_dock" }, group = "dock",
 		desc = "Fährt Lieferaufträge aus. Jede Tour bringt einen Bonus.",
 		effects = { passive = 300 },
 	},
 	{
 		id = "truck_2", name = "Zweiter Lieferwagen", category = "Fahrzeuge", stage = 7,
-		price = 650000, location = "center", requires = { "truck_1" }, group = "dock",
+		price = 2600000, location = "center", requires = { "truck_1" }, group = "dock",
 		desc = "Doppelte Lieferkapazität.",
 		effects = { passive = 400 },
 	},
 	{
 		id = "delivery_hub", name = "Roller-Lieferzentrale", category = "Gebäude", stage = 7,
-		price = 750000, location = "plot", requires = { "loading_dock" }, group = "hub",
+		price = 3000000, location = "plot", requires = { "loading_dock" }, group = "hub",
 		desc = "Lieferroller bringen Döner in die ganze Stadt.",
 		effects = { passive = 450 },
 	},
@@ -286,25 +286,25 @@ Config.Items = {
 	-- STUFE 8 – Unternehmenszentrale -----------------------------------------
 	{
 		id = "hq", name = "Unternehmenszentrale", category = "Gebäude", stage = 8, stageKey = true,
-		price = 2000000, location = "plot", requires = { "truck_2", "delivery_hub" }, group = "hq",
+		price = 12000000, location = "plot", requires = { "truck_2", "delivery_hub" }, group = "hq",
 		desc = "Ein Bürohochhaus für dein Management. +50% Verkaufspreis durch bessere Planung.",
 		effects = { passive = 800, salePct = 50 },
 	},
 	{
 		id = "helipad", name = "Hubschrauberlandeplatz", category = "Gebäude", stage = 8,
-		price = 1200000, location = "plot", requires = { "hq" }, group = "helipad",
+		price = 7200000, location = "plot", requires = { "hq" }, group = "helipad",
 		desc = "Prestige pur – lockt viele neugierige Kunden an.",
 		effects = { passive = 300, ratePct = 30 },
 	},
 	{
 		id = "branch_1", name = "Filiale Nord", category = "Gebäude", stage = 8,
-		price = 1500000, location = "plot", requires = { "hq" }, group = "branch1",
+		price = 9000000, location = "plot", requires = { "hq" }, group = "branch1",
 		desc = "Eine zweite Verkaufsstelle auf deinem Gelände.",
 		effects = { passive = 1000 },
 	},
 	{
 		id = "employee_7", name = "Geschäftsführer", category = "Mitarbeiter", stage = 8,
-		price = 800000, location = "center", requires = { "hq" }, group = "staff",
+		price = 4800000, location = "center", requires = { "hq" }, group = "staff",
 		desc = "Leitet die Zentrale (+8% Produktion).",
 		effects = { staff = 1 },
 	},
@@ -312,19 +312,19 @@ Config.Items = {
 	-- STUFE 9 – Doenerimperium ------------------------------------------------
 	{
 		id = "branch_2", name = "Filiale Süd", category = "Gebäude", stage = 9,
-		price = 3500000, location = "plot", requires = { "branch_1" }, group = "branch2",
+		price = 31500000, location = "plot", requires = { "branch_1" }, group = "branch2",
 		desc = "Noch eine Verkaufsstelle – dein Name ist überall.",
 		effects = { passive = 2000 },
 	},
 	{
 		id = "mega_factory", name = "Großfabrik", category = "Gebäude", stage = 9,
-		price = 6000000, location = "plot", requires = { "branch_2", "employee_7" }, group = "megafactory",
+		price = 54000000, location = "plot", requires = { "branch_2", "employee_7" }, group = "megafactory",
 		desc = "Eine riesige Fabrikhalle für das ganze Land.",
 		effects = { passive = 4000 },
 	},
 	{
 		id = "empire_monument", name = "Goldenes Döner-Monument", category = "Dekoration", stage = 9, stageKey = true,
-		price = 12000000, location = "plot", requires = { "mega_factory", "helipad" }, group = "monument",
+		price = 108000000, location = "plot", requires = { "mega_factory", "helipad" }, group = "monument",
 		desc = "Das Wahrzeichen deines Imperiums. +100% Verkaufspreis.",
 		effects = { passive = 5000, salePct = 100 },
 	},

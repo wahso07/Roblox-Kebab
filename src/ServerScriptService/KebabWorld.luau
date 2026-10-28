@@ -402,6 +402,7 @@ local function buildShopCenter(root: Instance)
 		Parts.sign(q, "CategorySign", signCf, Vector3.new(46, 8, 1), "🛒 " .. string.upper(quadrant.category), {
 			background = C.Red,
 			pixelsPerStud = 12,
+			doubleSided = true,
 		})
 		Parts.block(q, "SignPost", signCf * CFrame.new(-14, -3.5, 0.8), Vector3.new(1, 5, 1), C.DarkMetal, Enum.Material.Metal)
 		Parts.block(q, "SignPost", signCf * CFrame.new(14, -3.5, 0.8), Vector3.new(1, 5, 1), C.DarkMetal, Enum.Material.Metal)
@@ -834,6 +835,18 @@ function World.build()
 	end
 	if existing then
 		existing:Destroy()
+	end
+
+	-- Studio-Standardobjekte entfernen bzw. abschalten (sonst flimmert die
+	-- Baseplate mit dem Boden und Spieler spawnen am falschen Ort)
+	local baseplate = Workspace:FindFirstChild("Baseplate")
+	if baseplate and baseplate:IsA("BasePart") then
+		baseplate:Destroy()
+	end
+	for _, child in Workspace:GetChildren() do
+		if child:IsA("SpawnLocation") then
+			child.Enabled = false
+		end
 	end
 
 	buildLighting()

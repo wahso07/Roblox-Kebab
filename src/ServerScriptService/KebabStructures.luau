@@ -91,7 +91,7 @@ function Builder:spit(x: number, y: number, z: number, scale: number, towardX: n
 
 	local meat = Instance.new("Model")
 	meat.Name = "Meat"
-	local diameters = { 1.9, 2.4, 2.6, 2.5, 2.2, 1.7 }
+	local diameters = { 1.5, 1.85, 2.15, 2.4, 2.6, 2.55 } -- unten schmal, oben breit wie ein echter Doenerspiess
 	local layerHeight = 1.0 * s
 	local bottom = y + 1.0 * s
 	for i, d in diameters do
@@ -1093,7 +1093,9 @@ local function buildStaff(b, ctx)
 			break
 		end
 		if ctx.owned[spot.requires] then
-			b:figure(b:cf(spot.x, spot.y or FLOOR + 0.6, spot.z) * FACING[spot.face], spot.requires == "hq" and C.Blue or shirt, spot.requires == "hq" and nil or C.White)
+			local isOffice = spot.requires == "hq"
+			local hat = if isOffice then nil else C.White -- Buero: keine Kochmuetze
+			b:figure(b:cf(spot.x, spot.y or FLOOR + 0.6, spot.z) * FACING[spot.face], if isOffice then C.Blue else shirt, hat)
 			placed += 1
 		end
 	end

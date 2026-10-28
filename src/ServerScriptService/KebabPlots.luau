@@ -108,7 +108,8 @@ end
 -------------------------------------------------------------------------------
 function Plots.setOwnerSign(index: number, ownerName: string?)
 	local folder = Plots.getFolder(index)
-	local gate = folder and folder:FindFirstChild("Base") and folder.Base:FindFirstChild("Gate")
+	local base = folder and folder:FindFirstChild("Base")
+	local gate = base and base:FindFirstChild("Gate")
 	if not gate then
 		return
 	end

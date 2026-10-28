@@ -1,0 +1,17 @@
+{
+  "name": "BuildAKebabEmpire",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "KebabConfig": { "$path": "src/ReplicatedStorage/KebabConfig.luau" }
+    },
+    "ServerScriptService": {
+      "$path": "src/ServerScriptService"
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$path": "src/StarterPlayerScripts"
+      }
+    }
+  }
+}

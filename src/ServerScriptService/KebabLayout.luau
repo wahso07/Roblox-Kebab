@@ -212,7 +212,7 @@ for i = 0, 7 do
 end
 Layout.CUSTOMER_IN_X = -10 -- Kunden laufen links auf der Einfahrt hinein
 Layout.CUSTOMER_OUT_X = -4 -- und etwas weiter rechts wieder hinaus
-Layout.CUSTOMER_SPAWN_OFFSET = 150 -- Abstand des Spawnpunkts auf dem Gehweg
+Layout.CUSTOMER_SPAWN_OFFSET = 100 -- Abstand des Spawnpunkts auf dem Gehweg
 
 -- Spawnpunkt von Spielern, die ihr Grundstueck schon kennen
 Layout.PLOT_SPAWN = Vector3.new(26, 4, 16)

@@ -1122,8 +1122,8 @@ end)
 -------------------------------------------------------------------------------
 local displayedMoney = 0
 local moneyTweenValue = new("NumberValue", { Value = 0 })
-moneyTweenValue.Changed:Connect(function(value)
-	moneyLabel.Text = Config.formatMoney(value)
+moneyTweenValue:GetPropertyChangedSignal("Value"):Connect(function()
+	moneyLabel.Text = Config.formatMoney(moneyTweenValue.Value)
 end)
 
 local function updateMoney(newMoney: number)

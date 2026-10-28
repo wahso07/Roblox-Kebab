@@ -153,10 +153,12 @@ end
 -- Fehler, bei denen ein erneuter Versuch sinnlos ist (z. B. API-Zugriff in Studio aus)
 local function isPermanentError(message: string): boolean
 	message = string.lower(message)
+	-- Nur echte Dauerfehler (Studio ohne API-Zugriff, nicht veroeffentlicht).
+	-- Voruebergehende Fehler wie "502: API Services rejected request" werden wiederholt.
 	return string.find(message, "studioaccesstoapisnotallowed", 1, true) ~= nil
-		or string.find(message, "api services", 1, true) ~= nil
-		or string.find(message, "publish", 1, true) ~= nil
-		or string.find(message, "not allowed", 1, true) ~= nil
+		or string.find(message, "publish this place", 1, true) ~= nil
+		or string.find(message, "api access is not enabled", 1, true) ~= nil
+		or string.find(message, "access to api services", 1, true) ~= nil
 end
 
 local function waitForBudget(requestType: Enum.DataStoreRequestType)

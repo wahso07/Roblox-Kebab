@@ -200,6 +200,14 @@ function Parts.sign(parent: Instance, name: string, cf: CFrame, size: Vector3, t
 	padding.PaddingLeft = UDim.new(0.03, 0)
 	padding.PaddingRight = UDim.new(0.03, 0)
 	padding.Parent = label
+
+	-- Beidseitig lesbar (z. B. Pavillonschilder): Rueckseite mit gleichem Text
+	if opts.doubleSided then
+		local back = gui:Clone()
+		back.Name = "SignGuiBack"
+		back.Face = Enum.NormalId.Back
+		back.Parent = board
+	end
 	return board
 end
 

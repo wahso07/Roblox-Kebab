@@ -1,0 +1,15 @@
+{
+  "name": "kebab-empire-simulation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "api": "curl -sS -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau && python3 genapi.py globalTypes.d.luau",
+    "test": "node run.mjs",
+    "balance": "RUNNER=balance.luau node run.mjs",
+    "render": "cp node_modules/three/build/three.module.js . && node run.mjs && node render.mjs '{\"uebersicht\":[1100,900,-1500,0,0,0,55]}'"
+  },
+  "dependencies": {
+    "@luau-rs/luau": "0.739.0",
+    "three": "0.160.0"
+  }
+}
