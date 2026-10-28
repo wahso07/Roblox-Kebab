@@ -1,0 +1,36 @@
+<!doctype html><html><body style="margin:0;background:#9cc">
+<canvas id="c" width="1400" height="850"></canvas>
+<script type="module">
+import * as THREE from './three.module.js';
+const scene = await (await fetch('./' + (new URLSearchParams(location.search).get('s') || 'scene.json'))).json();
+const renderer = new THREE.WebGLRenderer({canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true});
+const s = new THREE.Scene();
+s.background = new THREE.Color(0xa8cfee);
+s.fog = new THREE.Fog(0xb8d4ee, 900, 3200);
+s.add(new THREE.HemisphereLight(0xffffff, 0x556644, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(300, 800, -400); s.add(sun);
+const geos = { Block: new THREE.BoxGeometry(1,1,1), Ball: new THREE.SphereGeometry(0.5, 20, 14), Cylinder: new THREE.CylinderGeometry(0.5,0.5,1,24).rotateZ(Math.PI/2) };
+const mats = new Map();
+function mat(r,g,b,t,m){ const k=[r,g,b,t,m].join(); if(!mats.has(k)) mats.set(k, new THREE.MeshLambertMaterial({color:new THREE.Color(r,g,b), transparent:t>0, opacity:1-t, emissive: m==='Neon'? new THREE.Color(r,g,b).multiplyScalar(0.8): 0x000000})); return mats.get(k); }
+for (const p of scene.parts) {
+  const [shape,sx,sy,sz,x,y,z,a,b,c,d,e,f,g,h,i,r,gg,bb,t,m] = p;
+  const geo = geos[shape] || geos.Block;
+  const mesh = new THREE.Mesh(geo, mat(r,gg,bb,t,m));
+  mesh.matrixAutoUpdate = false;
+  const M = new THREE.Matrix4().set(a,b,c,x, d,e,f,y, g,h,i,z, 0,0,0,1);
+  let S;
+  if (shape==='Ball') { const mn=Math.min(sx,sy,sz); S=new THREE.Matrix4().makeScale(mn,mn,mn);} 
+  else if (shape==='Cylinder') { const dm=Math.min(sy,sz); S=new THREE.Matrix4().makeScale(sx,dm,dm);} 
+  else S = new THREE.Matrix4().makeScale(sx,sy,sz);
+  mesh.matrix.multiplyMatrices(M,S);
+  s.add(mesh);
+}
+const tcol = {Grass: 0x5c9644, Rock: 0x76706a, Snow: 0xf0f4fa};
+for (const [x,y,z,rad,m] of scene.balls) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(rad, 40, 24), new THREE.MeshLambertMaterial({color: tcol[m]||0x888888}));
+  mesh.position.set(x,y,z); s.add(mesh);
+}
+const cam = new THREE.PerspectiveCamera(60, 1400/850, 1, 8000);
+window.shot = (px,py,pz,tx,ty,tz,fov) => { cam.fov = fov||60; cam.updateProjectionMatrix(); cam.position.set(px,py,pz); cam.lookAt(tx,ty,tz); renderer.render(s, cam); return true; };
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,6 @@
+node_modules/
+api.luau
+globalTypes.d.luau
+scene*.json
+shots/
+three.module.js
