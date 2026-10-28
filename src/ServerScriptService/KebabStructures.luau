@@ -13,7 +13,9 @@
 	Gebaeude rechts der Einfahrt (x > 0) nach -X – also immer zur Einfahrt.
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Layout = require(script.Parent:WaitForChild("KebabLayout"))
+local VehicleModels = require(ReplicatedStorage:WaitForChild("KebabVehicleModels"))
 local Parts = require(script.Parent:WaitForChild("KebabParts"))
 
 local C = Parts.Colors
@@ -166,24 +168,12 @@ function Builder:figure(cf: CFrame, shirt: Color3, hatColor: Color3?)
 end
 
 -- Auto (Nase zeigt in LookVector-Richtung von cf, cf = Mitte am Boden)
-function Builder:car(cf: CFrame, color: Color3)
-	local model = Instance.new("Model")
+function Builder:car(cf: CFrame, color: Color3, kind: string?)
+	-- detailliertes Fahrzeug aus KebabVehicleModels (Pivot = Bodenmitte)
+	local chosen = kind or VehicleModels.Kinds[(math.floor(math.abs(cf.X * 7 + cf.Z * 3)) % #VehicleModels.Kinds) + 1]
+	local model = VehicleModels.build(chosen, color, { collide = true })
 	model.Name = "Car"
-	local function part(name: string, offset: Vector3, size: Vector3, partColor: Color3, material: Enum.Material?)
-		return Parts.block(model, name, cf * CFrame.new(offset), size, partColor, material)
-	end
-	part("Body", Vector3.new(0, 1.9, 0), Vector3.new(6, 2, 12), color)
-	part("Cabin", Vector3.new(0, 3.7, 0.8), Vector3.new(5.4, 1.8, 6), C.Glass, Enum.Material.Glass).Transparency = 0.2
-	part("RoofTop", Vector3.new(0, 4.7, 0.8), Vector3.new(5.4, 0.3, 5.6), color)
-	part("Headlight", Vector3.new(-2, 2.2, -6.02), Vector3.new(1.2, 0.6, 0.1), Color3.fromRGB(255, 250, 220), Enum.Material.Neon)
-	part("Headlight", Vector3.new(2, 2.2, -6.02), Vector3.new(1.2, 0.6, 0.1), Color3.fromRGB(255, 250, 220), Enum.Material.Neon)
-	part("Taillight", Vector3.new(-2, 2.2, 6.02), Vector3.new(1.2, 0.5, 0.1), Color3.fromRGB(220, 30, 30), Enum.Material.Neon)
-	part("Taillight", Vector3.new(2, 2.2, 6.02), Vector3.new(1.2, 0.5, 0.1), Color3.fromRGB(220, 30, 30), Enum.Material.Neon)
-	for _, wx in { -2.9, 2.9 } do
-		for _, wz in { -3.8, 3.8 } do
-			Parts.cylinderH(model, "Wheel", cf * CFrame.new(wx, 1.2, wz), 1, 2.4, C.Black)
-		end
-	end
+	model:PivotTo(cf)
 	model.Parent = self.model
 	return model
 end
@@ -206,6 +196,15 @@ function Builder:truck(cf: CFrame, premium: boolean, name: string)
 	part("Cab", Vector3.new(0, 4.4, -6.6), Vector3.new(7, 5.6, 5), accent)
 	part("Windshield", Vector3.new(0, 5.6, -9.12), Vector3.new(6, 2.4, 0.2), C.Glass, Enum.Material.Glass)
 	part("Bumper", Vector3.new(0, 1.9, -9.3), Vector3.new(7.2, 1, 0.6), C.DarkMetal, Enum.Material.Metal)
+	part("Grille", Vector3.new(0, 3.2, -9.12), Vector3.new(3.4, 1.4, 0.15), C.DarkMetal, Enum.Material.DiamondPlate)
+	part("SideWindowL", Vector3.new(-3.52, 5.4, -6.9), Vector3.new(0.1, 1.8, 2.6), C.Glass, Enum.Material.Glass)
+	part("SideWindowR", Vector3.new(3.52, 5.4, -6.9), Vector3.new(0.1, 1.8, 2.6), C.Glass, Enum.Material.Glass)
+	part("MirrorL", Vector3.new(-4.0, 5.2, -8.6), Vector3.new(0.5, 1.0, 0.3), C.DarkMetal)
+	part("MirrorR", Vector3.new(4.0, 5.2, -8.6), Vector3.new(0.5, 1.0, 0.3), C.DarkMetal)
+	part("RoofLights", Vector3.new(0, 7.35, -7.6), Vector3.new(4, 0.35, 0.5), Color3.fromRGB(255, 170, 40), Enum.Material.Neon)
+	part("CargoDoorLine", Vector3.new(0, 6.2, 9.52), Vector3.new(0.12, 7.6, 0.05), C.DarkMetal)
+	part("Taillight", Vector3.new(-3.2, 2.6, 9.52), Vector3.new(0.8, 1.1, 0.1), Color3.fromRGB(220, 30, 30), Enum.Material.Neon)
+	part("Taillight", Vector3.new(3.2, 2.6, 9.52), Vector3.new(0.8, 1.1, 0.1), Color3.fromRGB(220, 30, 30), Enum.Material.Neon)
 	part("Headlight", Vector3.new(-2.6, 2.9, -9.15), Vector3.new(1.2, 0.8, 0.2), Color3.fromRGB(255, 250, 220), Enum.Material.Neon)
 	part("Headlight", Vector3.new(2.6, 2.9, -9.15), Vector3.new(1.2, 0.8, 0.2), Color3.fromRGB(255, 250, 220), Enum.Material.Neon)
 	for _, side in { -1, 1 } do
@@ -269,9 +268,66 @@ function Builder:hall(x1: number, x2: number, z1: number, z2: number, height: nu
 			self:box("Wall", r[1], r[2], y0, y0 + height, r[3], r[4], wall, opts.material)
 		end
 	end
+	-- Fassadendetails: Sockel, Ecklisenen, Fensterrahmen, Eingang mit Vordach
+	local accent = opts.accent or wall:Lerp(Color3.new(0, 0, 0), 0.22)
+	self:box("Plinth", x1 - 0.15, x2 + 0.15, y0 - 0.1, y0 + 1.2, z1 - 0.15, z1 + 0.6, accent, Enum.Material.Concrete)
+	self:box("Plinth", x1 - 0.15, x2 + 0.15, y0 - 0.1, y0 + 1.2, z2 - 0.6, z2 + 0.15, accent, Enum.Material.Concrete)
+	self:box("Plinth", x1 - 0.15, x1 + 0.6, y0 - 0.1, y0 + 1.2, z1 + 0.6, z2 - 0.6, accent, Enum.Material.Concrete)
+	self:box("Plinth", x2 - 0.6, x2 + 0.15, y0 - 0.1, y0 + 1.2, z1 + 0.6, z2 - 0.6, accent, Enum.Material.Concrete)
+	for _, cx in { x1, x2 } do
+		for _, cz in { z1, z2 } do
+			self:box("Pilaster", cx - 0.9, cx + 0.9, y0, y0 + height, cz - 0.9, cz + 0.9, accent)
+		end
+	end
+	-- Front-Koordinaten: u = entlang der Front, Aussenseite = face + dir
+	local alongX = front == "-z" or front == "+z"
+	local face = (front == "-x" and x1) or (front == "+x" and x2) or (front == "-z" and z1) or z2
+	local dir = (front == "-x" or front == "-z") and -1 or 1
+	local u1, u2 = (alongX and x1 or z1), (alongX and x2 or z2)
+	local function frontBox(name: string, a1: number, a2: number, y1: number, y2: number, d1: number, d2: number, color: Color3, material: Enum.Material?, props: { [string]: any }?)
+		local f1, f2 = face + dir * d1, face + dir * d2
+		if alongX then
+			return self:box(name, a1, a2, y1, y2, f1, f2, color, material, props)
+		end
+		return self:box(name, f1, f2, y1, y2, a1, a2, color, material, props)
+	end
+	if front then
+		local glassBottom = y0 + (opts.sill or 3)
+		local glassTop = y0 + height - (opts.header or 4)
+		if glassTop - glassBottom > 1.5 then
+			local span = u2 - u1
+			local count = math.max(2, math.floor(span / 7))
+			for i = 1, count - 1 do
+				local u = u1 + span * i / count
+				frontBox("Mullion", u - 0.18, u + 0.18, glassBottom, glassTop, -0.05, 0.12, C.DarkMetal, Enum.Material.Metal)
+			end
+			frontBox("Sill", u1 + 0.9, u2 - 0.9, glassBottom - 0.3, glassBottom, -0.05, 0.35, accent)
+		end
+		if not opts.noDoor then
+			local mid = (u1 + u2) / 2 + (opts.doorOffset or 0)
+			local doorTop = y0 + math.min(8, height - 2)
+			frontBox("DoorFrame", mid - 3.2, mid + 3.2, y0, doorTop + 0.6, 0, 0.3, accent)
+			frontBox("Door", mid - 2.6, mid + 2.6, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
+			frontBox("DoorHandle", mid - 0.6, mid - 0.3, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal)
+			frontBox("DoorHandle", mid + 0.3, mid + 0.6, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal)
+			frontBox("Canopy", mid - 4.2, mid + 4.2, doorTop + 0.7, doorTop + 1.2, 0, 3.2, trim)
+			for _, side in { -1, 1 } do
+				local lampPart = frontBox("WallLamp", mid + side * 3.9 - 0.3, mid + side * 3.9 + 0.3, doorTop - 1.2, doorTop - 0.4, 0, 0.5, Color3.fromRGB(255, 236, 190), Enum.Material.Neon, { CanCollide = false })
+				lampPart:AddTag("KebabLampBulb")
+			end
+			frontBox("Doormat", mid - 2.5, mid + 2.5, FLOOR, FLOOR + 0.1, 0.4, 2.4, Color3.fromRGB(150, 40, 40), Enum.Material.Fabric)
+		end
+	end
 	-- Dach mit roter Attika
 	local top = y0 + height
 	self:box("Roof", x1 - 0.5, x2 + 0.5, top, top + 1, z1 - 0.5, z2 + 0.5, opts.roof or C.Roof)
+	-- Dachtechnik (Klimageraet + Lueftungsrohr) bei groesseren Gebaeuden
+	if not opts.noRoofUnits and (x2 - x1) > 30 and (z2 - z1) > 30 then
+		local rx, rz = x1 + (x2 - x1) * 0.3, z1 + (z2 - z1) * 0.65
+		self:box("RoofUnit", rx - 3, rx + 3, top + 1, top + 3.6, rz - 2.5, rz + 2.5, C.Metal, Enum.Material.DiamondPlate)
+		self:cyl("RoofFan", rx, rz, top + 3.6, top + 3.9, 3.6, C.DarkMetal, Enum.Material.Metal)
+		self:cyl("Vent", x1 + (x2 - x1) * 0.7, z1 + (z2 - z1) * 0.3, top + 1, top + 4, 1.2, C.Metal, Enum.Material.Metal)
+	end
 	self:box("Parapet", x1 - 0.8, x2 + 0.8, top + 1, top + 2.4, z1 - 0.8, z1 + 0.4, trim)
 	self:box("Parapet", x1 - 0.8, x2 + 0.8, top + 1, top + 2.4, z2 - 0.4, z2 + 0.8, trim)
 	self:box("Parapet", x1 - 0.8, x1 + 0.4, top + 1, top + 2.4, z1 + 0.4, z2 - 0.4, trim)
@@ -430,6 +486,13 @@ local function buildStore(b, ctx, spec)
 		b:glass("ShopWindow", x2 - 0.6, x2, floorTop + 4, windowTop, cursor, z2 - 1)
 	end
 	b:box("FrontHeader", x2 - 1, x2, windowTop, floorTop + h, z1, z2, spec.wall)
+	-- Gaeste-Eingang an der Seite (zur Strasse hin) mit Vordach und Lampen
+	local doorX = x2 - 8
+	b:box("EntranceFrame", doorX - 3.4, doorX + 3.4, floorTop, floorTop + 9, z1 - 0.3, z1 + 0.2, trim)
+	b:glass("EntranceDoor", doorX - 2.8, doorX + 2.8, floorTop, floorTop + 8.4, z1 - 0.35, z1 - 0.2, Color3.fromRGB(90, 140, 170))
+	b:box("EntranceCanopy", doorX - 4.5, doorX + 4.5, floorTop + 9.2, floorTop + 9.7, z1 - 3.5, z1, trim)
+	b:box("EntranceMat", doorX - 2.6, doorX + 2.6, FLOOR, FLOOR + 0.9, z1 - 2.6, z1 - 0.3, Color3.fromRGB(150, 40, 40), Enum.Material.Fabric)
+	b:sign("OpenSign", doorX + 3.6 + 1.1, floorTop + 6, z1 - 0.4, 2, 1.2, "OFFEN", "-z", { background = C.Black, textColor = Color3.fromRGB(80, 255, 120), pixelsPerStud = 40 })
 	-- Dach, Attika, grosses Schild
 	local top = floorTop + h
 	b:box("Roof", x1 - 0.6, x2 + 0.6, top, top + 1, z1 - 0.6, z2 + 0.6, C.Roof)
@@ -727,7 +790,7 @@ local function buildDriveThru(b, ctx)
 	b:box("Lane", z.x2 - 14, z.x2, Layout.ROAD_TOP - 1.6, Layout.ROAD_TOP, z.z1, z.z2 - 14, C.Asphalt, Enum.Material.Asphalt)
 	-- Schalterhaeuschen in der Mitte
 	local bx1, bx2, bz1, bz2 = z.x1 + 30, z.x2 - 30, z.z1 + 10, z.z2 - 30
-	local top = b:hall(bx1, bx2, bz1, bz2, 11, { front = "-x", wall = C.Cream, trim = salesTrim(ctx) })
+	local top = b:hall(bx1, bx2, bz1, bz2, 11, { front = "-x", wall = C.Cream, trim = salesTrim(ctx), noDoor = true })
 	b:awning(bx1, -1, bz1 + 4, bz2 - 4, FLOOR + 10, 3.5, salesTrim(ctx), C.White)
 	b:sign("DriveSign", (bx1 + bx2) / 2, top + 4, bz1 - 1, 34, 5, "🚗 DRIVE-IN", "-z", { background = C.Red, textColor = C.Yellow, pixelsPerStud = 14 })
 	-- Menuetafel an der Spur
@@ -801,7 +864,7 @@ end
 
 local function buildFactory(b, ctx)
 	local z = Layout.Zones.factory
-	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 28, { front = "-x", wall = Color3.fromRGB(176, 88, 62), material = Enum.Material.Brick, trim = C.DarkMetal, sill = 10, header = 5, roof = Color3.fromRGB(90, 96, 110) })
+	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 28, { front = "-x", wall = Color3.fromRGB(176, 88, 62), material = Enum.Material.Brick, trim = C.DarkMetal, sill = 10, header = 5, roof = Color3.fromRGB(90, 96, 110), noRoofUnits = true })
 	-- Sheddach-Optik: Oberlichtreihen
 	for zz = z.z1 + 15, z.z2 - 15, 30 do
 		b:box("Skylight", z.x1 + 10, z.x2 - 10, top + 1, top + 3.5, zz - 4, zz + 4, C.Glass, Enum.Material.Glass, { Transparency = 0.3 })
@@ -844,8 +907,18 @@ end
 
 local function buildWarehouse(b, ctx)
 	local z = Layout.Zones.warehouse
-	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 24, { front = "-x", wall = Color3.fromRGB(120, 130, 145), trim = C.Yellow, sill = 4, header = 3, material = Enum.Material.CorrodedMetal })
+	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 24, { front = "-x", wall = Color3.fromRGB(120, 130, 145), trim = C.Yellow, sill = 4, header = 3, material = Enum.Material.CorrodedMetal, doorOffset = -25 })
 	b:sign("WareSign", z.x1 - 1, top + 4, (z.z1 + z.z2) / 2, 40, 5, "🏬 LAGERHALLE", "-x", { background = C.DarkMetal, textColor = C.Yellow, pixelsPerStud = 14 })
+	-- Wellblech-Optik: senkrechte Rippen an den Seitenwaenden
+	for x = z.x1 + 3, z.x2 - 3, 3 do
+		b:box("Rib", x - 0.2, x + 0.2, FLOOR + 1.8, top - 0.2, z.z1 - 0.25, z.z1, Color3.fromRGB(100, 110, 124), Enum.Material.CorrodedMetal)
+		b:box("Rib", x - 0.2, x + 0.2, FLOOR + 1.8, top - 0.2, z.z2, z.z2 + 0.25, Color3.fromRGB(100, 110, 124), Enum.Material.CorrodedMetal)
+	end
+	-- Paletten vor dem Rolltor
+	for i = 0, 2 do
+		b:box("Pallet", z.x1 - 9, z.x1 - 3, FLOOR, FLOOR + 0.6, 296 + i * 7, 301 + i * 7, C.Wood, Enum.Material.WoodPlanks)
+		b:box("PalletGoods", z.x1 - 8.6, z.x1 - 3.4, FLOOR + 0.6, FLOOR + 3.4, 296.4 + i * 7, 300.6 + i * 7, Color3.fromRGB(190, 150, 100), Enum.Material.Cardboard)
+	end
 	b:rollDoor(z.x1 - 0.1, z.x1 + 0.2, 262, 292, 14)
 	-- Hochregale (sichtbar durch das Glasband)
 	local y = FLOOR + 0.6
@@ -875,7 +948,7 @@ local function buildDock(b, ctx)
 	b:box("Yard", Layout.DRIVE_HALF, 74, Layout.ROAD_TOP - 1.6, Layout.ROAD_TOP, z.z1, z.z2, C.Asphalt, Enum.Material.Asphalt)
 	-- Rampe und Logistikgebaeude
 	b:box("Ramp", 74, 84, FLOOR, FLOOR + 4.5, z.z1 + 5, z.z2 - 5, C.Stone, Enum.Material.Concrete)
-	local top = b:hall(84, z.x2, z.z1 + 5, z.z2 - 5, 18, { front = "-x", wall = Color3.fromRGB(205, 210, 220), trim = C.Red, sill = 15, header = 1.5 })
+	local top = b:hall(84, z.x2, z.z1 + 5, z.z2 - 5, 18, { front = "-x", wall = Color3.fromRGB(205, 210, 220), trim = C.Red, sill = 15, header = 1.5, noDoor = true })
 	for _, dz in { 340, 367, 394 } do
 		b:rollDoor(83.8, 84.3, dz - 7, dz + 7, 12)
 		b:box("DockBumper", 83.2, 84, FLOOR + 3, FLOOR + 5, dz - 7.5, dz - 6.5, C.Black)
@@ -1014,7 +1087,7 @@ end
 
 local function buildMegaFactory(b, ctx)
 	local z = Layout.Zones.megafactory
-	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 36, { front = "-z", wall = Color3.fromRGB(150, 70, 52), material = Enum.Material.Brick, trim = C.Gold, sill = 12, header = 6, roof = Color3.fromRGB(80, 86, 98) })
+	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 36, { front = "-z", wall = Color3.fromRGB(150, 70, 52), material = Enum.Material.Brick, trim = C.Gold, sill = 12, header = 6, roof = Color3.fromRGB(80, 86, 98), noRoofUnits = true })
 	for i = 0, 3 do
 		b:chimney(z.x1 + 40 + i * 55, z.z2 - 15, top + 1, 30, 7)
 	end

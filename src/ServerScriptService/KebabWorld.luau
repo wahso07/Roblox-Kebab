@@ -15,7 +15,10 @@
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Layout = require(script.Parent:WaitForChild("KebabLayout"))
+local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
+local PetModels = require(ReplicatedStorage:WaitForChild("KebabPetModels"))
 local Parts = require(script.Parent:WaitForChild("KebabParts"))
 
 local C = Parts.Colors
@@ -289,9 +292,158 @@ local function buildRoundabout(root: Instance)
 	end
 	for i = 0, 3 do
 		local angle = i * math.pi / 2
-		local position = Vector3.new(math.cos(angle) * 47, Layout.ISLAND_TOP, math.sin(angle) * 47)
-		Parts.bench(folder, position, Vector3.new(-math.cos(angle), 0, -math.sin(angle)))
+		-- Norden (i = 1) bleibt frei: dort steht der Quiz-Stand
+		if i ~= 1 then
+			local position = Vector3.new(math.cos(angle) * 47, Layout.ISLAND_TOP, math.sin(angle) * 47)
+			Parts.bench(folder, position, Vector3.new(-math.cos(angle), 0, -math.sin(angle)))
+		end
 	end
+end
+
+-------------------------------------------------------------------------------
+-- Pet-Staende und Quiz-Stand rund um den Brunnen (auf der Mittelinsel)
+-------------------------------------------------------------------------------
+Layout.PET_STALL_RADIUS = 60
+Layout.QUIZ_RADIUS = 62
+
+local function stallFrame(angleDeg: number, radius: number): CFrame
+	local a = math.rad(angleDeg)
+	local position = Vector3.new(math.cos(a) * radius, Layout.ISLAND_TOP, math.sin(a) * radius)
+	-- Vorderseite (LookVector) zeigt zum Brunnen
+	return CFrame.lookAt(position, Vector3.new(0, Layout.ISLAND_TOP, 0))
+end
+
+local function buildPetStalls(root: Instance)
+	local folder = Parts.folder(root, "PetPlaza")
+	local white = Color3.fromRGB(250, 248, 240)
+	for _, stall in PetConfig.Stalls do
+		local f = stallFrame(stall.angle, Layout.PET_STALL_RADIUS)
+		local m = Parts.model(folder, "PetStall_" .. stall.id)
+		local W, D, H = 16, 10, 9
+		-- Boden, Rueckwand, Eckpfosten
+		Parts.block(m, "Floor", f * CFrame.new(0, 0.3, 0), Vector3.new(W, 0.6, D), Color3.fromRGB(235, 225, 205), Enum.Material.Marble)
+		Parts.block(m, "Trim", f * CFrame.new(0, 0.35, -D / 2 + 0.2), Vector3.new(W, 0.5, 0.4), stall.color)
+		Parts.block(m, "BackWall", f * CFrame.new(0, 0.6 + H / 2, D / 2 - 0.4), Vector3.new(W, H, 0.8), stall.color)
+		Parts.block(m, "BackPanel", f * CFrame.new(0, 0.6 + H * 0.55, D / 2 - 0.85), Vector3.new(W - 3, H * 0.55, 0.1), white)
+		for _, x in { -W / 2 + 0.5, W / 2 - 0.5 } do
+			Parts.block(m, "Post", f * CFrame.new(x, 0.6 + H / 2, -D / 2 + 0.6), Vector3.new(0.8, H, 0.8), white, Enum.Material.Wood)
+			Parts.block(m, "SideWall", f * CFrame.new(x, 0.6 + 1.5, 0.6), Vector3.new(0.6, 3, D - 2), stall.color)
+		end
+		-- gestreiftes Vordach, leicht zur Front geneigt
+		local stripes = 8
+		for i = 0, stripes - 1 do
+			local x = -W / 2 - 0.5 + (i + 0.5) * ((W + 1) / stripes)
+			Parts.block(m, "Awning", f * CFrame.new(x, H + 1.0, 0) * CFrame.Angles(math.rad(-10), 0, 0), Vector3.new((W + 1) / stripes + 0.02, 0.35, D + 1.5), i % 2 == 0 and stall.color or white, Enum.Material.Fabric)
+		end
+		-- Schild ueber dem Stand (beidseitig lesbar)
+		Parts.sign(m, "StallSign", f * CFrame.new(0, H + 3.6, -D / 2 + 1), Vector3.new(13, 2.8, 0.5), "🐾 " .. string.upper(stall.name), {
+			background = stall.color,
+			pixelsPerStud = 24,
+			doubleSided = true,
+		})
+		-- Lichterkette an der Vorderkante + warmes Licht
+		for i = 0, 6 do
+			local bulb = Parts.ball(m, "Bulb", (f * CFrame.new(-W / 2 + 1 + i * (W - 2) / 6, H + 0.15, -D / 2 - 0.2)).Position, 0.6, Color3.fromRGB(255, 225, 150), Enum.Material.Neon, { CanCollide = false, CastShadow = false })
+			bulb:AddTag("KebabLampBulb")
+		end
+		local glow = Parts.block(m, "StallLight", f * CFrame.new(0, H - 0.3, 0), Vector3.new(4, 0.2, 2), Color3.fromRGB(255, 240, 210), Enum.Material.Neon, { CanCollide = false })
+		Parts.light(glow, Color3.fromRGB(255, 225, 180), 22, 1.2, "spot")
+
+		-- Ausstellungs-Sockel mit Pet-Modellen
+		local pets = {}
+		for _, pet in PetConfig.Pets do
+			if pet.stall == stall.id then
+				table.insert(pets, pet)
+			end
+		end
+		for i, pet in pets do
+			local x = (i - (#pets + 1) / 2) * 4.8
+			local pedestalCf = f * CFrame.new(x, 0.6, 0.5)
+			local rarity = PetConfig.Rarities[pet.rarity]
+			local pedestal = Parts.cylinderV(m, "Pedestal", pedestalCf * CFrame.new(0, 1.1, 0), 2.2, 3.4, white, Enum.Material.Marble)
+			Parts.cylinderV(m, "RarityRing", pedestalCf * CFrame.new(0, 2.25, 0), 0.15, 3.6, rarity.color, Enum.Material.Neon, { CanCollide = false })
+			local model = PetModels.build(pet.id)
+			if model then
+				model.Name = "Display_" .. pet.id
+				model:PivotTo(pedestalCf * CFrame.new(0, 2.3, 0))
+				model:SetAttribute("BaseCFrame", pedestalCf * CFrame.new(0, 2.3, 0))
+				model:AddTag("KebabPetDisplay")
+				model.Parent = m
+			end
+			local info = Instance.new("BillboardGui")
+			info.Name = "PetInfo"
+			info.Size = UDim2.fromScale(6, 2.2)
+			info.StudsOffset = Vector3.new(0, 5.2, 0)
+			info.MaxDistance = 45
+			info.LightInfluence = 0
+			info.Parent = pedestal
+			local nameLabel = Instance.new("TextLabel")
+			nameLabel.Name = "Title"
+			nameLabel.Size = UDim2.fromScale(1, 0.5)
+			nameLabel.BackgroundTransparency = 1
+			nameLabel.Font = Enum.Font.FredokaOne
+			nameLabel.TextScaled = true
+			nameLabel.TextColor3 = rarity.color
+			nameLabel.TextStrokeTransparency = 0.3
+			nameLabel.Text = pet.name
+			nameLabel.Parent = info
+			local detail = Instance.new("TextLabel")
+			detail.Name = "Status"
+			detail.Position = UDim2.fromScale(0, 0.5)
+			detail.Size = UDim2.fromScale(1, 0.5)
+			detail.BackgroundTransparency = 1
+			detail.Font = Enum.Font.GothamBold
+			detail.TextScaled = true
+			detail.TextColor3 = Color3.new(1, 1, 1)
+			detail.TextStrokeTransparency = 0.3
+			detail.Text = string.format("%s · ab Stufe %d", rarity.name, pet.requiresStage)
+			detail.Parent = info
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "PetPrompt"
+			prompt.ActionText = "Ansehen & kaufen"
+			prompt.ObjectText = pet.name
+			prompt.KeyboardKeyCode = Enum.KeyCode.E
+			prompt.MaxActivationDistance = 10
+			prompt.RequiresLineOfSight = false
+			prompt:SetAttribute("OpenPet", pet.id)
+			prompt.Parent = pedestal
+		end
+		-- Pflanzen neben dem Stand
+		for _, x in { -W / 2 - 1.8, W / 2 + 1.8 } do
+			local potCf = f * CFrame.new(x, 0, -D / 2 + 1.5)
+			Parts.column(m, "Pot", potCf, 0, 0, 0, 1.8, 2.4, Color3.fromRGB(176, 88, 62), Enum.Material.Brick)
+			Parts.ball(m, "Shrub", (potCf * CFrame.new(0, 2.8, 0)).Position, 2.8, Color3.fromRGB(70, 150, 70), Enum.Material.Grass)
+		end
+	end
+
+	-- Quiz-Stand: grosse Tafel mit Pult (Nordseite der Insel)
+	local f = stallFrame(90, Layout.QUIZ_RADIUS)
+	local q = Parts.model(folder, "QuizBooth")
+	local wood = Color3.fromRGB(120, 80, 50)
+	Parts.block(q, "Floor", f * CFrame.new(0, 0.3, 0), Vector3.new(13, 0.6, 7), Color3.fromRGB(235, 225, 205), Enum.Material.Marble)
+	for _, x in { -5.5, 5.5 } do
+		Parts.block(q, "BoardPost", f * CFrame.new(x, 6, 2.5), Vector3.new(0.8, 11, 0.8), wood, Enum.Material.Wood)
+	end
+	Parts.sign(q, "QuizBoard", f * CFrame.new(0, 7.5, 2.5), Vector3.new(10.5, 6, 0.6), "❓ DÖNER-QUIZ\nBeantworte Fragen\n& gewinne Belohnungen!", {
+		background = Color3.fromRGB(35, 80, 55),
+		textColor = Color3.fromRGB(250, 250, 235),
+		pixelsPerStud = 24,
+		padding = 0.06,
+		doubleSided = true,
+	})
+	Parts.block(q, "BoardFrame", f * CFrame.new(0, 10.7, 2.5), Vector3.new(11.5, 0.6, 0.9), wood, Enum.Material.Wood)
+	Parts.block(q, "Podium", f * CFrame.new(0, 2.1, -1.2), Vector3.new(3.4, 3, 2), Color3.fromRGB(230, 60, 50))
+	Parts.block(q, "PodiumTop", f * CFrame.new(0, 3.7, -1.2), Vector3.new(3.8, 0.3, 2.4), Color3.fromRGB(250, 248, 240))
+	local buzzer = Parts.cylinderV(q, "Buzzer", f * CFrame.new(0, 4.0, -1.2), 0.4, 1.2, Color3.fromRGB(255, 200, 40), Enum.Material.Neon)
+	local quizPrompt = Instance.new("ProximityPrompt")
+	quizPrompt.Name = "QuizPrompt"
+	quizPrompt.ActionText = "Quiz starten"
+	quizPrompt.ObjectText = "Döner-Quiz"
+	quizPrompt.KeyboardKeyCode = Enum.KeyCode.E
+	quizPrompt.MaxActivationDistance = 10
+	quizPrompt.RequiresLineOfSight = false
+	quizPrompt:SetAttribute("OpenQuiz", true)
+	quizPrompt.Parent = buzzer
 end
 
 local function buildFountain(root: Instance)
@@ -857,6 +1009,7 @@ function World.build()
 	buildRoads(root)
 	buildRoundabout(root)
 	buildFountain(root)
+	buildPetStalls(root)
 	buildShopCenter(root)
 	buildStreetDecor(root)
 	buildSpawn(root)

@@ -102,6 +102,22 @@ Impl.Terrain = {
 }
 
 local RunService = getService("RunService")
+Impl.WorldRoot = {
+	-- vereinfachter Raycast: trifft nur die Bodenebene y = 0
+	Raycast = function(_, origin, direction, params)
+		if Sim.typeof(origin) ~= "Vector3" or Sim.typeof(direction) ~= "Vector3" then
+			error("Raycast expects Vector3", 2)
+		end
+		if params ~= nil and getmetatable(params) ~= Sim.RaycastParamsMeta then
+			error("Raycast expects RaycastParams", 2)
+		end
+		if origin.Y >= 0 and origin.Y + direction.Y <= 0 and direction.Y < 0 then
+			local t = origin.Y / -direction.Y
+			return { Position = Sim.Vector3.new(origin.X + direction.X * t, 0, origin.Z + direction.Z * t), Normal = Sim.Vector3.new(0, 1, 0) }
+		end
+		return nil
+	end,
+}
 Impl.RunService = {
 	IsStudio = function()
 		return Sim.isStudio ~= false
@@ -744,6 +760,22 @@ end
 -- Script-Loader
 -------------------------------------------------------------------------------
 local moduleCache = {}
+Sim.RaycastParamsMeta = {
+	__index = function(_, k)
+		error(tostring(k) .. " is not a valid member of RaycastParams", 2)
+	end,
+	__newindex = function(t, k, v)
+		if k ~= "FilterType" and k ~= "FilterDescendantsInstances" and k ~= "IgnoreWater" and k ~= "CollisionGroup" and k ~= "RespectCanCollide" then
+			error(tostring(k) .. " is not a valid member of RaycastParams", 2)
+		end
+		rawset(t, k, v)
+	end,
+}
+Sim.RaycastParams = {
+	new = function()
+		return setmetatable({}, Sim.RaycastParamsMeta)
+	end,
+}
 local function makeEnv(scriptInst)
 	local osProxy = setmetatable({
 		clock = function()
@@ -765,6 +797,7 @@ local function makeEnv(scriptInst)
 		Color3 = Sim.Color3,
 		UDim = Sim.UDim,
 		UDim2 = Sim.UDim2,
+		RaycastParams = Sim.RaycastParams,
 		Enum = Sim.Enum,
 		Random = Sim.Random,
 		NumberRange = Sim.NumberRange,

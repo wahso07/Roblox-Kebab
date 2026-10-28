@@ -546,6 +546,15 @@ function UDim2.new(xs, xo, ys, yo)
 	end
 	return setmetatable({ X = UDim.new(xs, xo), Y = UDim.new(ys, yo) }, UD2)
 end
+UD2.__add = function(a, b)
+	return UDim2.new(a.X.Scale + b.X.Scale, a.X.Offset + b.X.Offset, a.Y.Scale + b.Y.Scale, a.Y.Offset + b.Y.Offset)
+end
+UD2.__sub = function(a, b)
+	return UDim2.new(a.X.Scale - b.X.Scale, a.X.Offset - b.X.Offset, a.Y.Scale - b.Y.Scale, a.Y.Offset - b.Y.Offset)
+end
+UD2.__eq = function(a, b)
+	return a.X == b.X and a.Y == b.Y
+end
 function UDim2.fromScale(x, y)
 	return UDim2.new(x, 0, y, 0)
 end
@@ -804,6 +813,12 @@ local function defaultFor(inst, prop, typeName)
 		return v3(0, 0, 0)
 	elseif typeName == "CFrame" then
 		return CFrame.identity
+	elseif typeName == "UDim2" then
+		return UDim2.new(0, 0, 0, 0)
+	elseif typeName == "UDim" then
+		return UDim.new(0, 0)
+	elseif typeName == "Vector2" then
+		return v2(0, 0)
 	end
 	return nil
 end
@@ -1368,7 +1383,8 @@ function Impl.PVInstance.GetPivot(inst)
 	end
 	local primary = d.props.PrimaryPart
 	if primary and data[primary] and not data[primary].destroyed then
-		return data[primary].props.CFrame or CFrame.identity
+		local offset = data[primary].props.PivotOffset or CFrame.identity
+		return (data[primary].props.CFrame or CFrame.identity) * offset
 	end
 	return d.props.WorldPivot or CFrame.identity
 end

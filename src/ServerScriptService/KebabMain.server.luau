@@ -26,6 +26,9 @@ local Customers = require(modules:WaitForChild("KebabCustomers"))
 local Tutorial = require(modules:WaitForChild("KebabTutorial"))
 local Shop = require(modules:WaitForChild("KebabShop"))
 local Monetization = require(modules:WaitForChild("KebabMonetization"))
+local Quests = require(modules:WaitForChild("KebabQuests"))
+local Quiz = require(modules:WaitForChild("KebabQuiz"))
+local Pets = require(modules:WaitForChild("KebabPets"))
 
 -------------------------------------------------------------------------------
 -- RemoteEvents (werden automatisch erzeugt)
@@ -50,6 +53,7 @@ local Remotes = {
 	SaleFx = remote("RemoteEvent", "SaleFx"), -- Server -> Client: "+$" Anzeige
 	Tutorial = remote("RemoteEvent", "Tutorial"), -- Server -> Client: Tutorial-Schritt
 	Effect = remote("RemoteEvent", "Effect"), -- Server -> alle: Feuerwerk, Stufenaufstieg
+	Quests = remote("RemoteEvent", "Quests"), -- Server -> Client: Quest-Status
 	Request = remote("RemoteFunction", "Request"), -- Client -> Server: Aktionen
 }
 remotesFolder.Parent = ReplicatedStorage
@@ -66,9 +70,12 @@ local dependencies = {
 	Tutorial = Tutorial,
 	Shop = Shop,
 	Monetization = Monetization,
+	Quests = Quests,
+	Quiz = Quiz,
+	Pets = Pets,
 	Remotes = Remotes,
 }
-for _, module in { Economy, Plots, Customers, Tutorial, Shop, Monetization } do
+for _, module in { Economy, Plots, Customers, Tutorial, Shop, Monetization, Quests, Quiz, Pets } do
 	module.init(dependencies)
 end
 
@@ -82,6 +89,7 @@ Economy.start()
 Customers.start()
 Tutorial.startWatcher()
 Monetization.start()
+Quests.start()
 
 -------------------------------------------------------------------------------
 -- Spieler
@@ -136,6 +144,9 @@ local function onPlayerAdded(player: Player)
 	Plots.restore(player)
 	Customers.setupPlot(player, index)
 	Tutorial.start(player)
+	Pets.setup(player)
+	Quests.setup(player)
+	player:SetAttribute("XP", Data.get(player).XP)
 	player:SetAttribute("Ready", true)
 	Economy.pushState(player)
 
@@ -160,6 +171,8 @@ local function onPlayerRemoving(player: Player)
 	Data.release(player) -- speichert und gibt die Sitzungssperre frei
 	Plots.release(player)
 	Economy.cleanup(player)
+	Quests.cleanup(player)
+	Quiz.cleanup(player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -221,7 +234,7 @@ handlers.SaveSettings = function(player: Player, payload)
 	if not data or type(payload) ~= "table" then
 		return { ok = false }
 	end
-	for _, key in { "Popups", "Arrow", "DayNight" } do
+	for _, key in { "Popups", "Arrow", "DayNight", "ShowPets" } do
 		if type(payload[key]) == "boolean" then
 			data.Settings[key] = payload[key]
 		end
@@ -230,6 +243,43 @@ handlers.SaveSettings = function(player: Player, payload)
 		data.Settings.UIScale = math.clamp(payload.UIScale, 0.7, 1.4)
 	end
 	return { ok = true }
+end
+
+handlers.GetQuests = function(player: Player)
+	return { ok = true, quests = Quests.snapshot(player) }
+end
+
+handlers.ClaimQuest = function(player: Player, payload)
+	local ok, message = Quests.claim(player, payload and payload.id)
+	return { ok = ok, message = message }
+end
+
+handlers.QuizStart = function(player: Player, payload)
+	return Quiz.start(player, payload and payload.difficulty)
+end
+
+handlers.QuizAnswer = function(player: Player, payload)
+	return Quiz.answer(player, payload and payload.choice)
+end
+
+handlers.PetBuy = function(player: Player, payload)
+	local ok, message = Pets.buy(player, payload and payload.id)
+	return { ok = ok, message = message }
+end
+
+handlers.PetEquip = function(player: Player, payload)
+	local ok, message = Pets.equip(player, payload and payload.id)
+	return { ok = ok, message = message }
+end
+
+handlers.PetUnequip = function(player: Player, payload)
+	local ok, message = Pets.unequip(player, payload and payload.id)
+	return { ok = ok, message = message }
+end
+
+handlers.SetStaffCounter = function(player: Player, payload)
+	local ok, message = Economy.setStaffCounter(player, payload and payload.value)
+	return { ok = ok, message = message }
 end
 
 handlers.TeleportHome = function(player: Player)

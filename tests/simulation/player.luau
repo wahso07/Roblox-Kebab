@@ -14,6 +14,11 @@ check(alice:GetAttribute("PlotIndex") == 1, "alice got plot 1")
 check(alice:GetAttribute("Money") == 150, "start money 150, got " .. tostring(alice:GetAttribute("Money")))
 check(alice.leaderstats.Geld.Value == 150, "leaderstats")
 -- Client-Scripts starten (wie StarterPlayerScripts)
+for _, m in Sim.clientModules do
+	local copy = m:Clone()
+	Sim.data[copy].sourcePath = Sim.data[m].sourcePath
+	copy.Parent = alice.PlayerScripts
+end
 for _, s in Sim.clientScripts do
 	local copy = s:Clone()
 	Sim.data[copy].sourcePath = Sim.data[s].sourcePath

@@ -54,7 +54,91 @@ local PALETTES = {
 	{ skin = Color3.fromRGB(110, 76, 56), shirt = Color3.fromRGB(240, 190, 50), pants = Color3.fromRGB(35, 40, 80) },
 	{ skin = Color3.fromRGB(226, 170, 130), shirt = Color3.fromRGB(150, 80, 200), pants = Color3.fromRGB(50, 50, 55) },
 	{ skin = Color3.fromRGB(196, 140, 100), shirt = Color3.fromRGB(240, 240, 240), pants = Color3.fromRGB(70, 90, 120) },
+	{ skin = Color3.fromRGB(245, 205, 170), shirt = Color3.fromRGB(255, 140, 60), pants = Color3.fromRGB(30, 30, 35) },
+	{ skin = Color3.fromRGB(140, 95, 70), shirt = Color3.fromRGB(60, 200, 200), pants = Color3.fromRGB(80, 60, 110) },
+	{ skin = Color3.fromRGB(232, 190, 150), shirt = Color3.fromRGB(240, 110, 160), pants = Color3.fromRGB(60, 75, 95) },
+	{ skin = Color3.fromRGB(95, 65, 48), shirt = Color3.fromRGB(110, 120, 60), pants = Color3.fromRGB(45, 45, 50) },
+	{ skin = Color3.fromRGB(255, 220, 190), shirt = Color3.fromRGB(30, 60, 120), pants = Color3.fromRGB(150, 130, 100) },
+	{ skin = Color3.fromRGB(180, 125, 90), shirt = Color3.fromRGB(200, 30, 50), pants = Color3.fromRGB(35, 50, 90) },
 }
+
+-- Frisuren, Muetzen und Brillen: aus Parts, am Kopf festgeschweisst.
+-- So sieht jeder Kunde anders aus, ohne externe Katalog-Assets.
+local HAIR_COLORS = {
+	Color3.fromRGB(30, 22, 18),
+	Color3.fromRGB(90, 55, 30),
+	Color3.fromRGB(150, 100, 50),
+	Color3.fromRGB(230, 190, 110),
+	Color3.fromRGB(170, 60, 30),
+	Color3.fromRGB(190, 190, 195),
+}
+local CAP_COLORS = {
+	Color3.fromRGB(220, 40, 40),
+	Color3.fromRGB(40, 110, 220),
+	Color3.fromRGB(40, 160, 80),
+	Color3.fromRGB(250, 200, 40),
+	Color3.fromRGB(35, 35, 40),
+}
+local HAIR_STYLES = { "short", "long", "cap", "bun", "beanie", "spiky" }
+
+local function addAccessories(model: Model)
+	local head = model:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then
+		return
+	end
+	local size = head.Size
+	local hx, hy, hz = size.X, size.Y, size.Z
+	local base = head.CFrame
+	local hairColor = HAIR_COLORS[rng:NextInteger(1, #HAIR_COLORS)]
+	local style = HAIR_STYLES[rng:NextInteger(1, #HAIR_STYLES)]
+	local function attach(name: string, partSize: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = partSize
+		p.CFrame = base * offset
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.Anchored = false
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.CastShadow = false
+		p.CollisionGroup = NPC_GROUP
+		if shape then
+			p.Shape = shape
+		end
+		p.Parent = model
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = head
+		weld.Part1 = p
+		weld.Parent = p
+		return p
+	end
+	if style == "short" or style == "long" or style == "bun" or style == "spiky" then
+		attach("HairTop", Vector3.new(hx * 1.08, hy * 0.32, hz * 1.08), CFrame.new(0, hy * 0.42, 0.02), hairColor)
+		attach("HairBack", Vector3.new(hx * 1.08, hy * (style == "long" and 1.25 or 0.65), hz * 0.28), CFrame.new(0, style == "long" and -hy * 0.1 or hy * 0.15, hz * 0.42), hairColor)
+		attach("HairFringe", Vector3.new(hx * 1.06, hy * 0.18, hz * 0.2), CFrame.new(0, hy * 0.3, -hz * 0.47), hairColor)
+	end
+	if style == "bun" then
+		attach("Bun", Vector3.new(hx * 0.5, hx * 0.5, hx * 0.5), CFrame.new(0, hy * 0.62, hz * 0.3), hairColor, nil, Enum.PartType.Ball)
+	elseif style == "spiky" then
+		for i = -1, 1 do
+			attach("Spike", Vector3.new(hx * 0.25, hy * 0.35, hz * 0.25), CFrame.new(i * hx * 0.28, hy * 0.65, 0) * CFrame.Angles(0, 0, math.rad(i * -15 + 45)), hairColor)
+		end
+	elseif style == "cap" then
+		local capColor = CAP_COLORS[rng:NextInteger(1, #CAP_COLORS)]
+		attach("Cap", Vector3.new(hx * 1.12, hy * 0.38, hz * 1.12), CFrame.new(0, hy * 0.45, 0), capColor)
+		attach("CapBrim", Vector3.new(hx * 0.95, hy * 0.08, hz * 0.6), CFrame.new(0, hy * 0.3, -hz * 0.72), capColor)
+	elseif style == "beanie" then
+		local capColor = CAP_COLORS[rng:NextInteger(1, #CAP_COLORS)]
+		attach("Beanie", Vector3.new(hy * 0.55, hx * 1.1, hz * 1.1), CFrame.new(0, hy * 0.42, 0) * CFrame.Angles(0, 0, math.rad(90)), capColor, Enum.Material.Fabric, Enum.PartType.Cylinder)
+		attach("Pompom", Vector3.new(hx * 0.35, hx * 0.35, hx * 0.35), CFrame.new(0, hy * 0.78, 0), Color3.fromRGB(250, 250, 250), Enum.Material.Fabric, Enum.PartType.Ball)
+	end
+	if rng:NextNumber() < 0.25 then
+		attach("Glasses", Vector3.new(hx * 0.9, hy * 0.14, 0.06), CFrame.new(0, hy * 0.08, -hz * 0.52), Color3.fromRGB(25, 25, 30), Enum.Material.Glass)
+	end
+end
 
 -- Ersatzfigur, falls CreateHumanoidModelFromDescription nicht verfuegbar ist
 local function buildBlockyRig(palette): Model
@@ -324,12 +408,12 @@ local function leave(customer, happy: boolean)
 	customer.leaveSignal = true
 end
 
-local function completeSale(runtime, customer)
+local function completeSale(runtime, customer, manual: boolean?)
 	if customer.state ~= "ordering" or not customer.alive then
 		return false
 	end
 	local position = customer.root.Position + Vector3.new(0, 4, 0)
-	deps.Economy.creditSale(runtime.player, position)
+	deps.Economy.creditSale(runtime.player, position, manual)
 	leave(customer, true)
 	return true
 end
@@ -402,6 +486,7 @@ local function spawnCustomer(runtime)
 		model:Destroy()
 		return
 	end
+	addAccessories(model)
 	local side = rng:NextNumber() < 0.5 and -1 or 1
 	local start = worldPoint(runtime, side * Layout.CUSTOMER_SPAWN_OFFSET, Layout.WALK_TOP + 3, Layout.SIDEWALK_LOCAL_Z)
 	model:PivotTo(CFrame.new(start) * runtime.frame.Rotation * CFrame.Angles(0, side > 0 and math.pi / 2 or -math.pi / 2, 0))
@@ -521,7 +606,7 @@ local function buildServicePoints(runtime)
 				return
 			end
 			deps.Economy.markManualSale(who)
-			completeSale(runtime, customer)
+			completeSale(runtime, customer, true)
 		end)
 	end
 end

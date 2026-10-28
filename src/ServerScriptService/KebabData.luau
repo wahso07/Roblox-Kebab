@@ -27,6 +27,8 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
+local QuestConfig = require(ReplicatedStorage:WaitForChild("KebabQuestConfig"))
 
 local Data = {}
 
@@ -56,8 +58,16 @@ function Data.defaultData()
 		Owned = {},
 		Upgrades = {},
 		Receipts = {},
-		Stats = { Sales = 0, PlayTime = 0, Joins = 0 },
-		Settings = { Popups = true, Arrow = true, DayNight = true, UIScale = 1 },
+		Stats = { Sales = 0, PlayTime = 0, Joins = 0, ManualServes = 0, Produced = 0, QuizCorrect = 0, QuizAnswered = 0 },
+		Settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, UIScale = 1 },
+		XP = 0,
+		StaffCounter = -1, -- -1 = automatisch (so viele Mitarbeiter an die Theke wie moeglich)
+		-- Quests: Claimed = abgeholte Meilensteine, Rounds = laufende wiederholbare Aufgaben
+		Quests = { Claimed = {}, Rounds = {} },
+		-- Quiz: Rewarded = Fragen, fuer die es schon eine Belohnung gab; NextAt = Cooldown (os.time)
+		Quiz = { Rewarded = {}, NextAt = 0 },
+		-- Pets: Owned = gekaufte Pets, Equipped = ausgeruestete Pet-IDs (Liste)
+		Pets = { Owned = {}, Equipped = {} },
 	}
 end
 
@@ -110,13 +120,73 @@ function Data.sanitize(raw: any)
 		end
 	end
 	if type(raw.Settings) == "table" then
-		for _, key in { "Popups", "Arrow", "DayNight" } do
+		for _, key in { "Popups", "Arrow", "DayNight", "ShowPets" } do
 			if type(raw.Settings[key]) == "boolean" then
 				data.Settings[key] = raw.Settings[key]
 			end
 		end
 		if isFiniteNumber(raw.Settings.UIScale) then
 			data.Settings.UIScale = math.clamp(raw.Settings.UIScale, 0.7, 1.4)
+		end
+	end
+	if isFiniteNumber(raw.XP) then
+		data.XP = math.max(0, math.floor(raw.XP))
+	end
+	if isFiniteNumber(raw.StaffCounter) then
+		data.StaffCounter = math.clamp(math.floor(raw.StaffCounter), -1, 3)
+	end
+	if type(raw.Quests) == "table" then
+		if type(raw.Quests.Claimed) == "table" then
+			for id, value in raw.Quests.Claimed do
+				if value == true and QuestConfig.MilestonesById[id] then
+					data.Quests.Claimed[id] = true
+				end
+			end
+		end
+		if type(raw.Quests.Rounds) == "table" then
+			for id, round in raw.Quests.Rounds do
+				if QuestConfig.RepeatablesById[id] and type(round) == "table"
+					and isFiniteNumber(round.Progress) and isFiniteNumber(round.Target) and isFiniteNumber(round.Reward)
+				then
+					data.Quests.Rounds[id] = {
+						Progress = math.max(0, math.floor(round.Progress)),
+						Target = math.max(1, math.floor(round.Target)),
+						Reward = math.max(0, math.floor(round.Reward)),
+						ReadyAt = isFiniteNumber(round.ReadyAt) and math.floor(round.ReadyAt) or 0,
+						Claimed = round.Claimed == true,
+						Cycle = isFiniteNumber(round.Cycle) and math.floor(round.Cycle) or 1,
+					}
+				end
+			end
+		end
+	end
+	if type(raw.Quiz) == "table" then
+		if type(raw.Quiz.Rewarded) == "table" then
+			for id, value in raw.Quiz.Rewarded do
+				if value == true and type(id) == "string" and #id <= 8 then
+					data.Quiz.Rewarded[id] = true
+				end
+			end
+		end
+		if isFiniteNumber(raw.Quiz.NextAt) then
+			data.Quiz.NextAt = math.floor(raw.Quiz.NextAt)
+		end
+	end
+	if type(raw.Pets) == "table" then
+		if type(raw.Pets.Owned) == "table" then
+			for id, value in raw.Pets.Owned do
+				if value == true and PetConfig.PetsById[id] then
+					data.Pets.Owned[id] = true
+				end
+			end
+		end
+		if type(raw.Pets.Equipped) == "table" then
+			for _, id in raw.Pets.Equipped do
+				-- nur eigene, existierende Pets, keine Doppelten, max. Anzahl
+				if data.Pets.Owned[id] and not table.find(data.Pets.Equipped, id) and #data.Pets.Equipped < PetConfig.MaxEquipped then
+					table.insert(data.Pets.Equipped, id)
+				end
+			end
 		end
 	end
 	-- Gekaufte Items, deren Voraussetzungen fehlen, bleiben trotzdem erhalten

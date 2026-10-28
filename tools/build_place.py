@@ -40,9 +40,12 @@ for f in sorted(os.listdir(os.path.join(SRC, "StarterPlayerScripts"))):
     cls = "LocalScript" if f.endswith(".client.luau") else "ModuleScript"
     client.append(script_item(cls, module_name(f), path))
 
+shared = []
+for f in sorted(os.listdir(os.path.join(SRC, "ReplicatedStorage"))):
+    shared.append(script_item("ModuleScript", module_name(f), os.path.join(SRC, "ReplicatedStorage", f)))
+
 items = [
-    container("ReplicatedStorage", "ReplicatedStorage", [
-        script_item("ModuleScript", "KebabConfig", os.path.join(SRC, "ReplicatedStorage", "KebabConfig.luau"))]),
+    container("ReplicatedStorage", "ReplicatedStorage", shared),
     container("ServerScriptService", "ServerScriptService", server),
     container("StarterPlayer", "StarterPlayer", [container("StarterPlayerScripts", "StarterPlayerScripts", client)]),
 ]
@@ -53,4 +56,4 @@ xml = ('<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" '
 os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
 out = os.path.join(ROOT, "build", "KebabEmpire.rbxlx")
 open(out, "w", encoding="utf-8").write(xml)
-print("geschrieben:", out, "(%d Scripts)" % (len(server) + len(client) + 1))
+print("geschrieben:", out, "(%d Scripts)" % (len(server) + len(client) + len(shared)))

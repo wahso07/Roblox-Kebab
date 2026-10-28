@@ -148,3 +148,63 @@ for _, ball in Sim.terrain.balls do
 		end
 	end
 end
+-- Pet-Staende und Quiz-Stand: auf der Mittelinsel, ausserhalb des Brunnenbeckens,
+-- ohne Ueberschneidung mit anderen festen Teilen der Insel, Spawn frei
+do
+	local world = ws.KebabWorld
+	local plaza = world.PetPlaza
+	local ISLAND, BASIN = 74, 27.5
+	local function box(p)
+		local cf, s = p.CFrame, p.Size
+		local hx = math.abs(cf.RightVector.X) * s.X / 2 + math.abs(cf.UpVector.X) * s.Y / 2 + math.abs(cf.LookVector.X) * s.Z / 2
+		local hy = math.abs(cf.RightVector.Y) * s.X / 2 + math.abs(cf.UpVector.Y) * s.Y / 2 + math.abs(cf.LookVector.Y) * s.Z / 2
+		local hz = math.abs(cf.RightVector.Z) * s.X / 2 + math.abs(cf.UpVector.Z) * s.Y / 2 + math.abs(cf.LookVector.Z) * s.Z / 2
+		local c = p.Position
+		return c.X - hx, c.X + hx, c.Y - hy, c.Y + hy, c.Z - hz, c.Z + hz
+	end
+	local solid = {}
+	for _, p in parts(plaza) do
+		local x0, x1, _, _, z0, z1 = box(p)
+		for _, x in { x0, x1 } do
+			for _, z in { z0, z1 } do
+				local r = math.sqrt(x * x + z * z)
+				check(r < ISLAND, "plaza part leaves island: " .. p:GetFullName() .. " r=" .. math.floor(r))
+			end
+		end
+		local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+		check(math.sqrt(cx * cx + cz * cz) > BASIN, "plaza part inside fountain: " .. p:GetFullName())
+		if p.CanCollide then
+			table.insert(solid, { p, box(p) })
+		end
+	end
+	local overlaps = 0
+	for _, other in parts(world) do
+		if other.CanCollide and not other:IsDescendantOf(plaza) and other.Size.Y < 30 then
+			local ox0, ox1, oy0, oy1, oz0, oz1 = box(other)
+			if oy1 > 2.4 and math.sqrt(other.Position.X ^ 2 + other.Position.Z ^ 2) < ISLAND + 2 then
+				for _, s in solid do
+					local _, x0, x1, y0, y1, z0, z1 = table.unpack(s)
+					-- grob per AABB, dann genau im Objektraum des Stand-Teils
+					local hit = x0 < ox1 - 0.05 and x1 > ox0 + 0.05 and z0 < oz1 - 0.05 and z1 > oz0 + 0.05 and y0 < oy1 - 0.05 and y1 > oy0 + 0.05
+					if hit then
+						local lp = s[1].CFrame:PointToObjectSpace(other.Position)
+						local r = math.max(ox1 - ox0, oz1 - oz0) / 2
+						hit = math.abs(lp.X) < s[1].Size.X / 2 + r - 0.05 and math.abs(lp.Z) < s[1].Size.Z / 2 + r - 0.05
+					end
+					if hit then
+						overlaps += 1
+						print("  overlap: " .. s[1]:GetFullName() .. " <-> " .. other:GetFullName())
+						break
+					end
+				end
+			end
+		end
+	end
+	check(overlaps == 0, "plaza overlaps island objects: " .. overlaps)
+	-- Spawnpunkt frei
+	local spawnPos = V3.new(0, 4.8, -60)
+	for _, s in solid do
+		local _, x0, x1, _, _, z0, z1 = table.unpack(s)
+		check(not (spawnPos.X > x0 - 4 and spawnPos.X < x1 + 4 and spawnPos.Z > z0 - 4 and spawnPos.Z < z1 + 4), "plaza blocks spawn: " .. s[1]:GetFullName())
+	end
+end

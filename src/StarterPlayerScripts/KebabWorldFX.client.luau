@@ -25,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
 
 local ownedSet = {}
@@ -46,6 +47,16 @@ local spits = {} -- [Model] = Basis-Pivot
 local rotors = {}
 local beltItems = {} -- [BasePart] = { from, to, phase }
 local lampLights = {}
+local petDisplays = {} -- [Model] = { base, phase }
+
+track("KebabPetDisplay", function(model)
+	local base = model:GetAttribute("BaseCFrame")
+	if model:IsA("Model") and typeof(base) == "CFrame" then
+		petDisplays[model] = { base = base, phase = math.random() * math.pi * 2 }
+	end
+end, function(model)
+	petDisplays[model] = nil
+end)
 
 track("KebabSpit", function(model)
 	if model:IsA("Model") then
@@ -106,6 +117,13 @@ RunService.RenderStepped:Connect(function(dt)
 		if model.Parent and (basePivot.Position - cameraPosition).Magnitude < MAX_ANIM_DISTANCE * 1.5 then
 			local speed = model:GetAttribute("Speed") or 1
 			model:PivotTo(basePivot * CFrame.Angles(0, spinAngle * 12 * speed, 0))
+		end
+	end
+	-- Ausstellungs-Pets drehen sich langsam und schweben leicht
+	for model, info in petDisplays do
+		if model.Parent and (info.base.Position - cameraPosition).Magnitude < 140 then
+			local t = beltTime + info.phase
+			model:PivotTo(info.base * CFrame.new(0, 0.25 + math.sin(t * 2) * 0.25, 0) * CFrame.Angles(0, t * 0.6, 0))
 		end
 	end
 	for part, info in beltItems do
@@ -235,6 +253,45 @@ local function updateCenterPads()
 	end
 end
 
+-- Pet-Staende: Statuszeile pro Spieler (gekauft / gesperrt / Preis)
+local function updatePetStalls(state)
+	local world = Workspace:FindFirstChild("KebabWorld")
+	local plaza = world and world:FindFirstChild("PetPlaza")
+	if not plaza or type(state.pets) ~= "table" then
+		return
+	end
+	local ownedPets, equipped = {}, {}
+	for _, id in state.pets.owned or {} do
+		ownedPets[id] = true
+	end
+	for _, id in state.pets.equipped or {} do
+		equipped[id] = true
+	end
+	local stage = state.stats and state.stats.stage or 1
+	for _, prompt in plaza:GetDescendants() do
+		local petId = prompt:IsA("ProximityPrompt") and prompt:GetAttribute("OpenPet")
+		local pet = petId and PetConfig.PetsById[petId]
+		local info = pet and prompt.Parent and prompt.Parent:FindFirstChild("PetInfo")
+		local label = info and info:FindFirstChild("Status")
+		if label and label:IsA("TextLabel") then
+			local status = PetConfig.status(pet, stage, ownedPets)
+			if status == "owned" then
+				label.Text = equipped[pet.id] and "✅ Ausgeruestet" or "✔ Gekauft"
+				label.TextColor3 = Color3.fromRGB(120, 230, 120)
+				prompt.ActionText = "Ansehen & ausruesten"
+			elseif status == "locked" then
+				label.Text = string.format("🔒 ab Stufe %d", pet.requiresStage)
+				label.TextColor3 = Color3.fromRGB(255, 150, 150)
+				prompt.ActionText = "Ansehen"
+			else
+				label.Text = Config.formatMoney(pet.price)
+				label.TextColor3 = Color3.fromRGB(255, 225, 90)
+				prompt.ActionText = "Ansehen & kaufen"
+			end
+		end
+	end
+end
+
 remotes:WaitForChild("State").OnClientEvent:Connect(function(state)
 	if type(state) == "table" and state.ready then
 		ownedSet = {}
@@ -242,6 +299,7 @@ remotes:WaitForChild("State").OnClientEvent:Connect(function(state)
 			ownedSet[id] = true
 		end
 		updateCenterPads()
+		updatePetStalls(state)
 	end
 end)
 local lastPadUpdate = 0
@@ -444,38 +502,16 @@ local CAR_COLORS = {
 	Color3.fromRGB(40, 40, 46),
 }
 
-local function buildCar(color: Color3): Model
-	local model = Instance.new("Model")
+local VehicleModels = require(ReplicatedStorage:WaitForChild("KebabVehicleModels"))
+
+local function buildCar(kind: string, color: Color3): Model
+	local model = VehicleModels.build(kind, color, { collide = false })
 	model.Name = "TrafficCar"
-	local function part(name: string, offset: Vector3, size: Vector3, partColor: Color3, material: Enum.Material?)
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.Size = size
-		p.Color = partColor
-		p.Material = material or Enum.Material.SmoothPlastic
-		p.CFrame = CFrame.new(offset)
-		p.Parent = model
-		return p
-	end
-	local body = part("Body", Vector3.new(0, 1.9, 0), Vector3.new(6, 2, 12), color)
-	part("Cabin", Vector3.new(0, 3.7, 0.8), Vector3.new(5.4, 1.8, 6), Color3.fromRGB(150, 205, 235), Enum.Material.Glass).Transparency = 0.2
-	part("Roof", Vector3.new(0, 4.7, 0.8), Vector3.new(5.4, 0.3, 5.6), color)
-	for _, x in { -2, 2 } do
-		part("Headlight", Vector3.new(x, 2.2, -6.02), Vector3.new(1.2, 0.6, 0.1), Color3.fromRGB(255, 250, 220), Enum.Material.Neon)
-		part("Taillight", Vector3.new(x, 2.2, 6.02), Vector3.new(1.2, 0.5, 0.1), Color3.fromRGB(220, 30, 30), Enum.Material.Neon)
-	end
-	for _, x in { -2.9, 2.9 } do
-		for _, z in { -3.8, 3.8 } do
-			local wheel = part("Wheel", Vector3.new(x, 1.2, z), Vector3.new(1, 2.4, 2.4), Color3.fromRGB(20, 20, 24))
-			wheel.Shape = Enum.PartType.Cylinder
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CastShadow = false -- spart Leistung bei bewegten Autos
 		end
 	end
-	model.PrimaryPart = body
-	model.WorldPivot = CFrame.new(0, 0, 0)
 	model.Parent = fxFolder
 	return model
 end
@@ -485,7 +521,7 @@ for routeIndex, route in ROUTES do
 	local length = routeLength(route)
 	for i = 1, 3 do
 		table.insert(cars, {
-			model = buildCar(CAR_COLORS[(routeIndex * 3 + i) % #CAR_COLORS + 1]),
+			model = buildCar(VehicleModels.Kinds[(routeIndex * 2 + i) % #VehicleModels.Kinds + 1], CAR_COLORS[(routeIndex * 3 + i) % #CAR_COLORS + 1]),
 			route = route,
 			length = length,
 			distance = length * (i - 1) / 3,

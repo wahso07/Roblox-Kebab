@@ -17,14 +17,21 @@ local SSS = Sim.getService("ServerScriptService")
 local RS = Sim.getService("ReplicatedStorage")
 local SP = Sim.getService("StarterPlayer")
 local SPS = Sim.rawNew("StarterPlayerScripts"); data[SPS].props.Name = "StarterPlayerScripts"; SPS.Parent = SP
-Sim.createScript("ModuleScript", "KebabConfig", RS, SRC .. "ReplicatedStorage/KebabConfig.luau")
-for _, name in { "KebabLayout", "KebabParts", "KebabWorld", "KebabStructures", "KebabData", "KebabEconomy", "KebabPlots", "KebabCustomers", "KebabTutorial", "KebabShop", "KebabMonetization" } do
+for _, name in { "KebabConfig", "KebabPetConfig", "KebabQuestConfig", "KebabPetModels", "KebabVehicleModels" } do
+	Sim.createScript("ModuleScript", name, RS, SRC .. "ReplicatedStorage/" .. name .. ".luau")
+end
+for _, name in { "KebabLayout", "KebabParts", "KebabWorld", "KebabStructures", "KebabData", "KebabEconomy", "KebabPlots", "KebabCustomers", "KebabTutorial", "KebabShop", "KebabMonetization", "KebabQuests", "KebabQuiz", "KebabQuizData", "KebabPets" } do
 	Sim.createScript("ModuleScript", name, SSS, SRC .. "ServerScriptService/" .. name .. ".luau")
 end
 local main = Sim.createScript("Script", "KebabMain", SSS, SRC .. "ServerScriptService/KebabMain.server.luau")
+Sim.clientModules = {
+	Sim.createScript("ModuleScript", "KebabUIKit", SPS, SRC .. "StarterPlayerScripts/KebabUIKit.luau"),
+	Sim.createScript("ModuleScript", "KebabPanels", SPS, SRC .. "StarterPlayerScripts/KebabPanels.luau"),
+}
 Sim.clientScripts = {
 	Sim.createScript("LocalScript", "KebabClient", SPS, SRC .. "StarterPlayerScripts/KebabClient.client.luau"),
 	Sim.createScript("LocalScript", "KebabWorldFX", SPS, SRC .. "StarterPlayerScripts/KebabWorldFX.client.luau"),
+	Sim.createScript("LocalScript", "KebabPetFollow", SPS, SRC .. "StarterPlayerScripts/KebabPetFollow.client.luau"),
 }
 Sim.mainScript = main
 local scenario = __load(HERE .. "scenario.luau", nil)

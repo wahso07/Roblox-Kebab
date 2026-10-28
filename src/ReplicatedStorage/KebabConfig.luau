@@ -497,9 +497,15 @@ end
 	owned    = { [itemId] = true }
 	upgrades = { [upgradeId] = level }
 	passes   = { [passKey] = true }
+	mods     = optionale Zusatzwerte (vom Server berechnet):
+	           incomePct    +% auf alle Einnahmen (Pets + Level, bereits gedeckelt)
+	           counterStaff wie viele Mitarbeiter an der Theke arbeiten sollen
+	                        (Rest arbeitet in der Produktion), nil = automatisch
 ]]
-function Config.computeStats(owned: { [string]: boolean }, upgrades: { [string]: number }, passes: { [string]: boolean }?)
+function Config.computeStats(owned: { [string]: boolean }, upgrades: { [string]: number }, passes: { [string]: boolean }?, mods: { [string]: any }?)
 	passes = passes or {}
+	mods = mods or {}
+	local incomeMultiplier = 1 + math.clamp(tonumber(mods.incomePct) or 0, 0, Config.MaxIncomeBonusPct) / 100
 	local tier, stage = 0, 0
 	local salePct, ratePct, prepPct, passive, staff = 0, 0, 0, 0, 0
 
@@ -538,6 +544,7 @@ function Config.computeStats(owned: { [string]: boolean }, upgrades: { [string]:
 		servingStaff = 0,
 		extraStaff = 0,
 		estimatedIncome = 0,
+		incomeBonusPct = (incomeMultiplier - 1) * 100,
 	}
 
 	local tierInfo = Config.SalesTiers[tier]
@@ -550,7 +557,7 @@ function Config.computeStats(owned: { [string]: boolean }, upgrades: { [string]:
 
 	if tierInfo then
 		stats.slots = tierInfo.slots
-		stats.salePrice = tierInfo.basePrice * (1 + salePct / 100) * (1 + 0.10 * level("price"))
+		stats.salePrice = tierInfo.basePrice * (1 + salePct / 100) * (1 + 0.10 * level("price")) * incomeMultiplier
 		local rateMultiplier = (1 + ratePct / 100) * (1 + 0.10 * level("marketing"))
 		local rawInterval = Config.BaseSpawnInterval / rateMultiplier
 		local minInterval = Config.MinSpawnInterval[tier]
@@ -562,11 +569,15 @@ function Config.computeStats(owned: { [string]: boolean }, upgrades: { [string]:
 			stats.spawnInterval = rawInterval
 		end
 		stats.customerCap = tierInfo.slots + tierInfo.queue + level("queue")
-		stats.servingStaff = math.min(staff, tierInfo.slots)
+		local wanted = mods.counterStaff
+		if type(wanted) ~= "number" then
+			wanted = math.huge
+		end
+		stats.servingStaff = math.clamp(math.floor(math.min(staff, tierInfo.slots, wanted)), 0, tierInfo.slots)
 	end
 	stats.extraStaff = math.max(0, staff - stats.servingStaff)
 
-	stats.passivePerSec = passive * (1 + 0.12 * level("production")) * (1 + 0.08 * stats.extraStaff)
+	stats.passivePerSec = passive * (1 + 0.12 * level("production")) * (1 + 0.08 * stats.extraStaff) * incomeMultiplier
 
 	-- Geschaetztes Einkommen (nur Anzeige): Kundenstrom begrenzt durch Bedienkapazitaet
 	if tierInfo then
@@ -582,6 +593,39 @@ function Config.computeStats(owned: { [string]: boolean }, upgrades: { [string]:
 	end
 
 	return stats
+end
+
+-------------------------------------------------------------------------------
+-- Erfahrung (XP) und Level
+-------------------------------------------------------------------------------
+Config.MaxIncomeBonusPct = 45 -- Obergrenze aller Einnahmen-Boni (Pets + Level)
+Config.MaxPetBonusPct = 25 -- Obergrenze der Pet-Boni
+Config.LevelBonusPct = 1 -- +1% Einnahmen pro Level ab Level 2 ...
+Config.MaxLevelBonusPct = 20 -- ... hoechstens +20%
+Config.XP = { sale = 1, quizEasy = 15, quizMedium = 25, quizHard = 40 }
+
+-- XP, die man fuer den Schritt von Level L auf L+1 braucht
+function Config.xpForLevel(level: number): number
+	return 50 + level * 35 + math.floor(level ^ 1.6 * 6)
+end
+
+-- Level und Fortschritt aus Gesamt-XP
+function Config.levelFromXP(xp: number): (number, number, number)
+	local level = 1
+	local rest = math.max(0, math.floor(xp))
+	while level < 200 do
+		local need = Config.xpForLevel(level)
+		if rest < need then
+			return level, rest, need
+		end
+		rest -= need
+		level += 1
+	end
+	return level, 0, 1
+end
+
+function Config.levelBonusPct(level: number): number
+	return math.min(Config.MaxLevelBonusPct, math.max(0, level - 1) * Config.LevelBonusPct)
 end
 
 -- Wert eines einzelnen Verkaufs (immer serverseitig verwendet)

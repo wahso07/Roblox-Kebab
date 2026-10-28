@@ -16,6 +16,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 
 local Economy = {}
 
@@ -86,8 +87,11 @@ function Economy.recompute(player: Player)
 	if not state or not data then
 		return nil
 	end
-	local stats = Config.computeStats(data.Owned, data.Upgrades, state.passes)
+	state.bonus = Economy.bonusFor(player)
+	local stats = Config.computeStats(data.Owned, data.Upgrades, state.passes, state.bonus.mods)
 	state.stats = stats
+	local level = Config.levelFromXP(data.XP)
+	player:SetAttribute("Level", level)
 	player:SetAttribute("Stage", stats.stage)
 	player:SetAttribute("Staff", stats.staff)
 	player:SetAttribute("IncomeRate", math.floor(stats.estimatedIncome * 10) / 10)
@@ -98,6 +102,57 @@ function Economy.recompute(player: Player)
 	end
 	syncMoneyDisplay(player, data)
 	return stats
+end
+
+-- Alle Boni eines Spielers (Pets + Level), serverseitig aus dem Spielstand
+function Economy.bonusFor(player: Player)
+	local data = deps.Data.get(player)
+	if not data then
+		return { mods = {}, petIncomePct = 0, levelPct = 0, xpPct = 0, questPct = 0 }
+	end
+	local pet = PetConfig.bonusFor(data.Pets.Equipped, Config.MaxPetBonusPct)
+	local level = Config.levelFromXP(data.XP)
+	local levelPct = Config.levelBonusPct(level)
+	return {
+		mods = {
+			incomePct = pet.incomePct + levelPct,
+			counterStaff = data.StaffCounter >= 0 and data.StaffCounter or nil,
+		},
+		petIncomePct = pet.incomePct,
+		levelPct = levelPct,
+		xpPct = pet.xpPct,
+		questPct = pet.questPct,
+	}
+end
+
+-------------------------------------------------------------------------------
+-- Erfahrung (XP)
+-------------------------------------------------------------------------------
+function Economy.addXP(player: Player, amount: number, _reason: string?)
+	local data = deps.Data.get(player)
+	local state = states[player]
+	if not data or not state or type(amount) ~= "number" or amount ~= amount or amount <= 0 then
+		return 0
+	end
+	local bonus = state.bonus or Economy.bonusFor(player)
+	state.xpCarry = (state.xpCarry or 0) + amount * (1 + bonus.xpPct / 100)
+	local whole = math.floor(state.xpCarry)
+	if whole < 1 then
+		return 0
+	end
+	state.xpCarry -= whole
+	local before = Config.levelFromXP(data.XP)
+	data.XP += whole
+	local after = Config.levelFromXP(data.XP)
+	player:SetAttribute("XP", data.XP)
+	if after > before then
+		player:SetAttribute("Level", after)
+		Economy.notify(player, string.format("⭐ Level %d erreicht! Einnahmen-Bonus jetzt +%d%%", after, Config.levelBonusPct(after)), "stage")
+		Economy.recompute(player)
+		deps.Customers.refreshPlot(player)
+		Economy.pushState(player)
+	end
+	return whole
 end
 
 -------------------------------------------------------------------------------
@@ -121,6 +176,14 @@ function Economy.addMoney(player: Player, amount: number, _reason: string?): boo
 	data.TotalEarned += amount
 	state.sessionEarned += amount
 	syncMoneyDisplay(player, data)
+	-- Quest-Ereignisse: nur echtes Geschaeftseinkommen zaehlt (keine Belohnungen, kein Robux)
+	if _reason == "sale" or _reason == "passive" or _reason == "delivery" then
+		deps.Quests.onEvent(player, "earn", amount)
+	end
+	if _reason == "passive" then
+		data.Stats.Produced += amount
+		deps.Quests.onEvent(player, "produce", amount)
+	end
 	return true
 end
 
@@ -136,6 +199,11 @@ local function trySpend(player: Player, amount: number): boolean
 	data.Money -= amount
 	syncMoneyDisplay(player, data)
 	return true
+end
+
+-- Fuer andere Server-Module (Pets): bucht ab, wenn genug Geld da ist
+function Economy.spend(player: Player, amount: number): boolean
+	return trySpend(player, amount)
 end
 
 function Economy.notify(player: Player, text: string, kind: string?)
@@ -175,6 +243,17 @@ function Economy.snapshot(player: Player)
 		plotIndex = deps.Plots.getIndex(player),
 		saveStatus = profile and profile.status or "failed",
 		saveEnabled = profile ~= nil and profile.saveEnabled == true,
+		xp = data.XP,
+		staffCounter = data.StaffCounter,
+		bonus = {
+			petIncomePct = state.bonus and state.bonus.petIncomePct or 0,
+			levelPct = state.bonus and state.bonus.levelPct or 0,
+			xpPct = state.bonus and state.bonus.xpPct or 0,
+			questPct = state.bonus and state.bonus.questPct or 0,
+			incomePct = stats.incomeBonusPct,
+		},
+		pets = deps.Pets.snapshot(player),
+		quiz = deps.Quiz.snapshot(player),
 		stats = {
 			stage = stats.stage,
 			tier = stats.tier,
@@ -269,6 +348,7 @@ function Economy.purchaseItem(player: Player, itemId: any, source: string?): (bo
 		Economy.notify(player, "🎉 Neue Stufe " .. stats.stage .. ": " .. stage.name .. "!", "stage")
 		deps.Remotes.Effect:FireAllClients({ kind = "stage", plotIndex = deps.Plots.getIndex(player), stage = stats.stage })
 	end
+	deps.Quests.refresh(player)
 	Economy.pushState(player)
 	deps.Data.requestSave(player)
 	return true, item.name .. " gekauft!"
@@ -329,7 +409,8 @@ function Economy.markManualSale(player: Player)
 end
 
 -- Schreibt einen Verkauf gut. Der Betrag wird HIER berechnet, nie uebergeben.
-function Economy.creditSale(player: Player, worldPosition: Vector3?): number
+-- manual = true, wenn der Spieler selbst bedient hat (sonst ein Mitarbeiter)
+function Economy.creditSale(player: Player, worldPosition: Vector3?, manual: boolean?): number
 	local state = states[player]
 	local data = deps.Data.get(player)
 	if not state or not data or not state.stats or state.stats.tier <= 0 then
@@ -340,9 +421,52 @@ function Economy.creditSale(player: Player, worldPosition: Vector3?): number
 		data.Stats.Sales += 1
 		deps.Remotes.SaleFx:FireClient(player, { amount = value, position = worldPosition })
 		deps.Tutorial.onSale(player)
+		deps.Quests.onEvent(player, "sale", 1)
+		Economy.addXP(player, Config.XP.sale * (manual and 2 or 1), "sale")
+		if manual then
+			data.Stats.ManualServes += 1
+			deps.Quests.onEvent(player, "serve", 1)
+		end
 		return value
 	end
 	return 0
+end
+
+-- Mitarbeiter-Menue: wie viele Mitarbeiter an der Theke stehen (-1 = automatisch)
+function Economy.setStaffCounter(player: Player, value: any): (boolean, string)
+	local data = deps.Data.get(player)
+	local state = states[player]
+	if not data or not state or not state.stats then
+		return false, "Dein Spielstand wird noch geladen."
+	end
+	if type(value) ~= "number" or value ~= value then
+		return false, "Ungültiger Wert."
+	end
+	value = math.floor(value)
+	local maxCounter = math.min(state.stats.staff, state.stats.slots)
+	if value < -1 or value > maxCounter then
+		return false, "Ungültige Anzahl."
+	end
+	data.StaffCounter = value
+	Economy.recompute(player)
+	deps.Customers.refreshPlot(player)
+	deps.Plots.rebuildGroup(player, "staff")
+	Economy.pushState(player)
+	return true, value < 0 and "Mitarbeiter werden automatisch eingeteilt." or "Mitarbeiter neu eingeteilt."
+end
+
+-- Geld fuer Belohnungen (Quests, Quiz). Zaehlt NICHT als Geschaeftseinnahme.
+function Economy.reward(player: Player, money: number, xp: number, label: string)
+	local gotMoney = money > 0 and Economy.addMoney(player, money, "reward") or false
+	local gotXP = xp > 0 and Economy.addXP(player, xp, "reward") or 0
+	local parts = {}
+	if gotMoney then
+		table.insert(parts, "+" .. Config.formatMoney(money))
+	end
+	if gotXP > 0 then
+		table.insert(parts, "+" .. gotXP .. " XP")
+	end
+	Economy.notify(player, "🎁 " .. label .. ": " .. table.concat(parts, " · "), "money")
 end
 
 -------------------------------------------------------------------------------

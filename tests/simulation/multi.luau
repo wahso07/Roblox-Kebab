@@ -8,6 +8,12 @@ local store = Sim.dataStore.stores["KebabEmpire_PlayerData_v1"]
 local alice = Sim.alice
 local ownedBefore = 0
 for _ in Data.get(alice).Owned do ownedBefore += 1 end
+local petsBefore = table.concat(Data.get(alice).Pets.Equipped, ",")
+local claimedBefore = 0
+for _ in Data.get(alice).Quests.Claimed do claimedBefore += 1 end
+local quizBefore = 0
+for _ in Data.get(alice).Quiz.Rewarded do quizBefore += 1 end
+local xpBefore = Data.get(alice).XP
 -- 1) Verlassen -> gespeichert, Sperre frei, Grundstueck frei
 Sim.clientPlayer = nil
 Sim.removePlayer(alice)
@@ -76,6 +82,15 @@ local m = 0
 for _ in d.Owned do m += 1 end
 check(m == ownedBefore, "progress restored " .. m)
 check(d.Tutorial.Step == 5, "tutorial not shown again")
+check(table.concat(d.Pets.Equipped, ",") == petsBefore and d.Pets.Owned.dragon, "pets restored after rejoin")
+check(alice2:GetAttribute("EquippedPets") == petsBefore, "equipped pets attribute restored")
+local claimedAfter, quizAfter = 0, 0
+for _ in d.Quests.Claimed do claimedAfter += 1 end
+for _ in d.Quiz.Rewarded do quizAfter += 1 end
+check(claimedAfter == claimedBefore and claimedAfter > 0, "quest claims restored")
+check(quizAfter == quizBefore and quizAfter > 0, "quiz rewards restored")
+check(d.XP == xpBefore, "xp restored")
+check(d.Settings.ShowPets == true, "settings restored")
 local aplot = ws.KebabPlots["Plot" .. alice2:GetAttribute("PlotIndex")]
 check(aplot.Buildings:FindFirstChild("monument") ~= nil and aplot.Buildings:FindFirstChild("factory") ~= nil, "buildings restored")
 check(Data.getProfile(alice2).status == "loaded", "status loaded")
