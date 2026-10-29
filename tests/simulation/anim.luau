@@ -64,13 +64,11 @@ ws.CurrentCamera.CFrame = Sim.CFrame.lookAt(root.Position + Sim.Vector3.new(20, 
 -- 1) Ziel-Karte im HUD: Meilenstein + naechster Kauf + Wegweiser
 -------------------------------------------------------------------------------
 Sim.advance(1)
-local card = ui:FindFirstChild("GoalCard", true)
-check(card ~= nil and card.Visible, "goal card visible in the HUD")
-local goalTitle = card and card:FindFirstChild("GoalTitle", true)
-check(goalTitle ~= nil and #goalTitle.Text > 3, "goal card names a goal: " .. tostring(goalTitle and goalTitle.Text))
-local buyLabel = card and card:FindFirstChild("BuyLabel", true)
+local card = ui:FindFirstChild("NextPurchase", true)
+check(card ~= nil and card.Visible, "next-purchase pill visible in the HUD")
+local nextTitle = card and card:FindFirstChild("NextTitle", true)
 local nextItem = Config.nextGoal(data.Owned)
-check(nextItem ~= nil and buyLabel ~= nil and string.find(buyLabel.Text, nextItem.name, 1, true) ~= nil, "goal card shows the next purchase: " .. tostring(buyLabel and buyLabel.Text))
+check(nextItem ~= nil and nextTitle ~= nil and string.find(nextTitle.Text, nextItem.name, 1, true) ~= nil, "pill shows the next purchase: " .. tostring(nextTitle and nextTitle.Text))
 -- Wegweiser: 📍 setzt Pfeil + Markierung zum Pad des naechsten Kaufs
 local arrowBefore = ws:FindFirstChild("KebabTutorialArrow")
 check(arrowBefore == nil, "no arrow while no target is set")
@@ -89,12 +87,6 @@ if pad and marker then
 	check((Sim.Vector3.new(cf.Position.X, 0, cf.Position.Z) - Sim.Vector3.new(pad.Base.Position.X, 0, pad.Base.Position.Z)).Magnitude < 3, "marker sits on the pad of the next purchase")
 	check(size.X > 2, "marker has a visible size")
 end
--- Shop zeigt den empfohlenen Kauf oben mit Hervorhebung
-click(ui.MenuLeft.Shop.Face)
-local recommended = ui.ShopPanel:FindFirstChild("Recommended", true)
-check(ui.ShopPanel.Visible and recommended ~= nil, "shop highlights the recommended item")
-click(ui.MenuLeft.Shop.Face) -- schliessen
-
 -------------------------------------------------------------------------------
 -- 2) Abgelehnter Kauf: keine Bau-Animation, nichts abgebucht, klare Meldung
 -------------------------------------------------------------------------------
@@ -151,7 +143,7 @@ if target then
 	check(#changed >= 1, "purchase stamps a build animation (" .. table.concat(changed, ",") .. ")")
 	-- Bestaetigungs-Banner mit dem Namen (Banner kommen nacheinander)
 	local bannerFound = false
-	for _ = 1, 40 do
+	for _ = 1, 100 do -- Banner kommen nacheinander (aeltere koennen noch in der Warteschlange stehen)
 		Sim.advance(0.2)
 		for _, banner in ui:GetChildren() do
 			local title = banner.Name == "Banner" and banner:FindFirstChild("Title", true)
@@ -195,9 +187,11 @@ Sim.advance(0.5)
 local Plots = req(SSS.KebabPlots)
 local home = alice.Character.HumanoidRootPart.Position
 check((home - Plots.spawnCFrame(1).Position).Magnitude < 10, "player is back on the own plot")
--- Menue-Knopf "Markt" funktioniert mit Blende (kein Panel)
+-- Knopf "Markt" in den Optionen funktioniert mit Blende
 Sim.advance(3.2)
-click(ui.MenuRight.Markt.Face)
+click(ui.MenuRight.Optionen.Face)
+check(ui.SettingsPanel.Visible, "options panel open")
+click(holderFace(ui.SettingsPanel, "TeleportMarket"))
 Sim.advance(0.6)
 check((alice.Character.HumanoidRootPart.Position - Layout.SPAWN_POSITION).Magnitude < 6, "menu button 'Markt' teleports")
 local fade = ui:FindFirstChild("FadeOverlay", true)
@@ -226,14 +220,15 @@ local function status(id)
 	return Config.itemStatus(Config.ItemsById[id], data.Owned)
 end
 local unlockA, unlockB
+local open = {}
 for _, b in Config.Items do
-	if not unlockA and status(b.id) == "locked" then
-		local missing = Config.missingRequirements(b.requires, data.Owned)
-		if #missing == 1 and status(missing[1]) == "available" then
-			unlockA, unlockB = Config.ItemsById[missing[1]], b
-		end
+	if not data.Owned[b.id] then
+		table.insert(open, b)
 	end
 end
+-- das erste offene Feld kaufen -> das (VisiblePads+1)-te erscheint neu
+unlockA, unlockB = open[1], open[Config.VisiblePads + 1]
+check(unlockB ~= nil and status(unlockB.id) == "locked" and status(unlockA.id) == "available", "next field is hidden until a purchase")
 check(unlockA ~= nil, "found a purchase that unlocks something new")
 -- Der UI-Test hat vorher alle Optionen umgeschaltet: Wegweiser wieder an
 invoke("SaveSettings", { Arrow = true, Popups = true, ReduceFX = false })
@@ -299,97 +294,76 @@ if goalItem then
 		end
 	end
 	check(found, "affordability reminder for " .. goalItem.name)
-	local buyLabel2 = ui:FindFirstChild("BuyLabel", true)
-	check(buyLabel2 ~= nil and string.find(buyLabel2.Text, "✅", 1, true) ~= nil, "goal card marks the next purchase as affordable")
+	local marked = false
+	for _, x in ui.NextPurchase:GetDescendants() do
+		if x.ClassName == "TextLabel" and string.find(x.Text, "✅", 1, true) then
+			marked = true
+		end
+	end
+	check(marked, "next-purchase pill marks the purchase as affordable")
 end
 
 -------------------------------------------------------------------------------
--- 9) Stand-Anzeige an der Theke: Verkaufswert + Upgrades direkt in der Welt
+-- 9) Anzeige ueber der Station + Stufen-Feld: Preis, Ablehnung, fremde Spieler
 -------------------------------------------------------------------------------
-local board = alice.PlayerGui:FindFirstChild("StandBoard")
-check(board ~= nil and board.ClassName == "BillboardGui", "stand board exists")
-if board then
-	local sum, n = Sim.Vector3.new(0, 0, 0), 0
-	for _, part in plot.Service:GetChildren() do
-		if Sim.isA(part.ClassName, "BasePart") then
-			sum += part.Position
-			n += 1
+local Earners = req(SSS.KebabEarners)
+local board = alice.PlayerGui:FindFirstChild("EarnerBoard_stand")
+local station = plot.Stations:FindFirstChild("Station_stand")
+check(board ~= nil and board.ClassName == "BillboardGui" and station ~= nil, "station board exists")
+if board and station then
+	-- Automatik kurz aus, damit kein Einkommen dazwischenfunkt
+	local managers = {}
+	for _, earner in Config.Earners do
+		if data.Owned[earner.managerItem] then
+			managers[earner.managerItem] = true
+			data.Owned[earner.managerItem] = nil
 		end
 	end
-	local counter = sum / math.max(n, 1)
-	alice.Character:PivotTo(Sim.CFrame.new(counter + Sim.Vector3.new(120, 3, 0)))
-	Sim.advance(0.6)
-	check(not board.Enabled, "stand board hidden when far away")
-	alice.Character:PivotTo(Sim.CFrame.new(counter + Sim.Vector3.new(8, 3, 0)))
-	Sim.advance(0.6)
-	check(board.Enabled, "stand board shown at the own counter")
-	local earn = board:FindFirstChild("Earn", true)
-	check(earn ~= nil and string.find(earn.Text, "pro Döner", 1, true) ~= nil, "stand board shows the sale value: " .. tostring(earn and earn.Text))
-	local priceInfo = board:FindFirstChild("Upgrade_price", true)
-	check(priceInfo ~= nil and not priceInfo:IsA("GuiButton"), "board shows the price upgrade (display only, buying is on the floor pads)")
-	-- Upgrades werden auf den runden Feldern neben der Theke gekauft
-	local pad = plot.Pads:FindFirstChild("UpPad_price")
-	check(pad ~= nil, "round upgrade pad 'Geheimrezept' next to the counter")
-	if pad and priceInfo then
-		local button = pad:FindFirstChild("Button")
-		local root = alice.Character.HumanoidRootPart
-		local level0 = data.Upgrades.price or 0
-		local cost = Config.upgradeCost("price", level0)
-		-- zu wenig Geld: nichts passiert, Pad meldet die Ablehnung
-		data.Money = 0
-		Economy.addMoney(alice, 1, "reward")
-		Sim.advance(1.3)
-		check(string.find(priceInfo:FindFirstChild("Cost").Text, "Fehlt", 1, true) ~= nil, "board shows the missing amount")
-		local effects = #Sim.remoteLog
-		alice.Character:PivotTo(Sim.CFrame.new(button.Position + Sim.Vector3.new(0, 3, 0)))
-		Sim.touch(button, root)
-		Sim.advance(0.5)
-		check((data.Upgrades.price or 0) == level0, "no upgrade without enough money")
-		local denied = 0
-		for i = effects + 1, #Sim.remoteLog do
-			local e = Sim.remoteLog[i]
-			if e.remote == "Effect" and type(e.args[1]) == "table" and e.args[1].kind == "padDenied" and e.args[1].upgradeId == "price" then
-				denied += 1
-			end
-		end
-		check(denied == 1, "denied upgrade pad gives feedback once")
-		local status = pad:FindFirstChild("Status", true)
-		check(status ~= nil and string.find(status.Text, "Fehlt", 1, true) ~= nil, "upgrade pad sign shows the missing amount: " .. tostring(status and status.Text))
-		-- genug Geld fuer genau zwei Stufen
-		if cost then
-			local cost2 = Config.upgradeCost("price", level0 + 1) or 0
-			Economy.addMoney(alice, cost + cost2 + 5, "reward")
-			Sim.advance(1.5)
-			check(string.find(status.Text, "Drauftreten", 1, true) ~= nil, "upgrade pad says step on it when affordable")
-			Sim.touch(button, root)
-			Sim.advance(0.5)
-			check((data.Upgrades.price or 0) == level0 + 1, "stepping on the upgrade pad buys one level")
-			local priceLabel = pad:FindFirstChild("Price", true)
-			check(priceLabel ~= nil and priceLabel.Text == Config.formatMoney(cost2), "pad shows the next price: " .. tostring(priceLabel and priceLabel.Text))
-			-- weiter draufstehen kauft nicht noch einmal
-			Sim.advance(1.5)
-			Sim.touch(button, root)
-			Sim.advance(0.5)
-			check((data.Upgrades.price or 0) == level0 + 1, "standing on the pad does not buy again")
-			-- runter und wieder drauf: naechste Stufe
-			alice.Character:PivotTo(Sim.CFrame.new(button.Position + Sim.Vector3.new(14, 3, 0)))
-			Sim.advance(0.8)
-			alice.Character:PivotTo(Sim.CFrame.new(button.Position + Sim.Vector3.new(0, 3, 0)))
-			Sim.touch(button, root)
-			Sim.advance(0.5)
-			check((data.Upgrades.price or 0) == level0 + 2, "step off and on again buys the next level")
-		end
-		-- fremde Spieler koennen das Pad nicht benutzen
-		local bob = Sim.bob
-		if bob and bob.Character then
-			local before = data.Upgrades.price or 0
-			Economy.addMoney(alice, 100000, "reward")
-			Sim.advance(1.5)
-			Sim.touch(button, bob.Character.HumanoidRootPart)
-			Sim.advance(0.5)
-			check((data.Upgrades.price or 0) == before, "other players cannot use my upgrade pad")
+	Earners.recompute(alice)
+	Sim.advance(Config.Earners[#Config.Earners].interval + 0.5)
+	local cost = board.Card.Cost
+	local button = station.Button
+	local level0 = data.Earners.stand
+	local price = Config.earnerLevelCost("stand", level0)
+	data.Money = 0
+	Economy.addMoney(alice, 1, "reward") -- Anzeige aktualisiert sich bei jeder Geldaenderung
+	Sim.advance(0.5)
+	check(string.find(cost.Text, "Stufe " .. (level0 + 1), 1, true) ~= nil, "board shows the next level price: " .. cost.Text)
+	-- zu wenig Geld: nichts passiert, das Feld meldet die Ablehnung einmal
+	local logBefore = #Sim.remoteLog
+	alice.Character:PivotTo(Sim.CFrame.new(button.Position + Sim.Vector3.new(0, 3, 0)))
+	Sim.touch(button, alice.Character.HumanoidRootPart)
+	Sim.advance(1.5)
+	check(data.Earners.stand == level0, "no level without enough money")
+	local denied = 0
+	for _, e in effectsSince(logBefore, "padDenied", alice) do
+		if e.earnerId == "stand" then
+			denied += 1
 		end
 	end
+	check(denied == 1, "denied level field gives feedback once (" .. denied .. ")")
+	-- Geld fuer genau eine Stufe: Anzeige wird gruen, Kauf beim Draufbleiben
+	Economy.addMoney(alice, math.ceil(price), "reward")
+	Sim.advance(0.6)
+	check(data.Earners.stand == level0 + 1, "standing on the field buys as soon as money arrives")
+	alice.Character:PivotTo(Sim.CFrame.new(button.Position + Sim.Vector3.new(14, 3, 0)))
+	Sim.advance(0.6)
+	Economy.addMoney(alice, math.ceil(Config.earnerLevelCost("stand", level0 + 1)) + 1, "reward")
+	Sim.advance(0.3)
+	check(string.find(cost.Text, "Aufs Feld", 1, true) ~= nil, "board invites to step on the field when affordable: " .. cost.Text)
+	-- fremde Spieler koennen das Feld nicht benutzen
+	local bob = Sim.bob
+	if bob and bob.Character then
+		local before = data.Earners.stand
+		Sim.touch(button, bob.Character.HumanoidRootPart)
+		Sim.advance(1)
+		check(data.Earners.stand == before, "other players cannot use my level field")
+	end
+	check(Earners.station(alice, "stand") == station, "station lookup")
+	for id in managers do
+		data.Owned[id] = true
+	end
+	Earners.recompute(alice)
 end
 
 check(#Sim.errors == errorsBefore, "no errors in animation/feel tests")

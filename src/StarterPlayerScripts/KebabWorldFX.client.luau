@@ -406,7 +406,8 @@ remotes:WaitForChild("SaleFx").OnClientEvent:Connect(function(payload)
 		return
 	end
 	local position = typeof(payload.position) == "Vector3" and payload.position
-	if not position then
+	-- Auszahlungen von Stationen zeigt deren eigene Anzeige (KebabEarnerBoards)
+	if not position or payload.earnerId ~= nil then
 		return
 	end
 	local part = anchorPart(position)
@@ -502,8 +503,8 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 		elseif type(payload.plotIndex) == "number" then
 			local plots = Workspace:FindFirstChild("KebabPlots")
 			local plot = plots and plots:FindFirstChild("Plot" .. payload.plotIndex)
-			local pads = plot and plot:FindFirstChild("Pads")
-			local found = pads and pads:FindFirstChild(if payload.upgradeId then "UpPad_" .. tostring(payload.upgradeId) else "Pad_" .. tostring(itemId))
+			local folder = plot and plot:FindFirstChild(if payload.earnerId then "Stations" else "Pads")
+			local found = folder and folder:FindFirstChild(if payload.earnerId then "Station_" .. tostring(payload.earnerId) else "Pad_" .. tostring(itemId))
 			if found and found:IsA("Model") then
 				model = found
 			end
@@ -560,22 +561,15 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 			FX.ring(payload.padPosition + Vector3.new(0, 0.6, 0), Color3.fromRGB(255, 220, 90), 9, 0.6)
 			FX.beam(payload.padPosition, Color3.fromRGB(255, 235, 150), 30, 0.9)
 		end
-	elseif payload.kind == "upgrade" then
-		-- Upgrade: Funken und Ringwelle am Verkaufsgebaeude, schwebender Text
+	elseif payload.kind == "earnerLevel" then
+		-- neue Stufe: kurzer gruener Ring am Feld der Station
 		local plots = Workspace:FindFirstChild("KebabPlots")
 		local plot = plots and plots:FindFirstChild("Plot" .. payload.plotIndex)
-		local buildings = plot and plot:FindFirstChild("Buildings")
-		local sales = buildings and buildings:FindFirstChild("sales")
-		if sales and sales:IsA("Model") then
-			local cf, size = sales:GetBoundingBox()
-			local top = cf.Position + Vector3.new(0, size.Y / 2 + 2, 0)
-			local ground = cf.Position - Vector3.new(0, size.Y / 2 - 0.5, 0)
-			FX.burst(top, Color3.fromRGB(130, 255, 150), 40, 16)
-			FX.ring(ground, Color3.fromRGB(130, 255, 150), math.max(size.X, size.Z) * 0.75, 0.8)
-			local upgrade = Config.UpgradesById[payload.upgradeId]
-			if upgrade then
-				FX.floatText(top, string.format("⬆ %s %s · Stufe %d", upgrade.icon or "", upgrade.name, tonumber(payload.level) or 1), Color3.fromRGB(160, 255, 160), 9)
-			end
+		local stations = plot and plot:FindFirstChild("Stations")
+		local station = stations and stations:FindFirstChild("Station_" .. tostring(payload.earnerId))
+		local button = station and station:FindFirstChild("Button")
+		if button and button:IsA("BasePart") then
+			FX.ring(button.Position + Vector3.new(0, 0.4, 0), Color3.fromRGB(130, 255, 150), 6, 0.35)
 		end
 	end
 end)

@@ -57,7 +57,15 @@ function Data.defaultData()
 		-- Tutorial: Step 0..5 (5 = fertig), Bonus = Startbonus nach dem ersten Verkauf erhalten
 		Tutorial = { Step = 0, Bonus = false },
 		Owned = {},
-		Upgrades = {},
+		-- Geschaefte: Stufe je Geschaeft (0 = noch nicht freigeschaltet)
+		Earners = {},
+		-- Rebirth: Investoren (+2 % je Investor), Anzahl Rebirths,
+		-- Geschaeftseinkommen insgesamt / seit dem letzten Rebirth
+		Investors = 0,
+		Rebirths = 0,
+		LifetimeEarned = 0,
+		RunEarned = 0,
+		LastOnline = 0, -- os.time() des letzten Online-Moments (Offline-Einnahmen)
 		Receipts = {},
 		Stats = { Sales = 0, PlayTime = 0, Joins = 0, ManualServes = 0, Produced = 0, QuizCorrect = 0, QuizAnswered = 0, MoneyMark = 0 },
 		Settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, ReduceFX = false, Sounds = true, RareAnnounce = true, UIScale = 1 },
@@ -104,12 +112,18 @@ function Data.sanitize(raw: any)
 			end
 		end
 	end
-	if type(raw.Upgrades) == "table" then
-		for id, level in raw.Upgrades do
-			local upgrade = Config.UpgradesById[id]
-			if upgrade and isFiniteNumber(level) then
-				data.Upgrades[id] = math.clamp(math.floor(level), 0, upgrade.maxLevel)
-			end
+	-- Geschaefte: nur bekannte, Stufe passend zum Besitz des Freischalt-Objekts
+	-- (alte Spielstaende ohne Earners bekommen fuer jedes freigeschaltete Geschaeft Stufe 1)
+	for _, earner in Config.Earners do
+		local level = if type(raw.Earners) == "table" then raw.Earners[earner.id] else nil
+		local value = if isFiniteNumber(level) then math.clamp(math.floor(level), 0, Config.EarnerMaxLevel) else 0
+		if data.Owned[earner.unlockItem] then
+			data.Earners[earner.id] = math.max(1, value)
+		end
+	end
+	for _, key in { "Investors", "Rebirths", "LifetimeEarned", "RunEarned", "LastOnline" } do
+		if isFiniteNumber(raw[key]) then
+			data[key] = math.max(0, math.floor(raw[key]))
 		end
 	end
 	if type(raw.Receipts) == "table" then

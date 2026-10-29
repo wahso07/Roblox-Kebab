@@ -695,7 +695,7 @@ local function buildShopCenter(root: Instance)
 		end
 		World.ShopPadSlots[quadrant.category] = slots
 
-		-- Info-Terminal: oeffnet das Shop-Menue (wird im Client ausgewertet)
+		-- Info-Terminal: oeffnet den Shop (Game Passes, wird im Client ausgewertet)
 		local terminalPos = W(179, 98) + Vector3.new(0, top + 0.4, 0)
 		local terminalCf = CFrame.lookAt(terminalPos, Vector3.new(0, terminalPos.Y, 0))
 		local terminal = Parts.block(q, "ShopTerminal", terminalCf * CFrame.new(0, 2.5, 0), Vector3.new(4, 5, 1.5), C.DarkMetal, Enum.Material.Metal)

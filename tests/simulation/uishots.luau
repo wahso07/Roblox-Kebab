@@ -3,6 +3,13 @@
 local Sim = ...
 local alice = Sim.alice
 local ui = alice.PlayerGui.KebabUI
+local SSS = Sim.getService("ServerScriptService")
+local req = Sim.makeEnv(nil).require
+local Data = req(SSS.KebabData)
+local Economy = req(SSS.KebabEconomy)
+local Earners = req(SSS.KebabEarners)
+local Config = Sim.Config
+local data = Data.get(alice)
 local exportGui = __load(HERE .. "guiexport.luau", nil)(Sim)
 local function click(face)
 	Sim.getSignal(face, "Activated"):Fire()
@@ -11,17 +18,31 @@ end
 local function closeAll()
 	for _, child in ui:GetChildren() do
 		if string.sub(child.Name, -5) == "Panel" and child.Visible then
-			local close = child:FindFirstChild("Header") and child.Header:FindFirstChild("Button", true)
-			if close then
-				click(close:FindFirstChild("Face") or close)
-			end
+			child.Visible = false
 		end
 	end
 	Sim.advance(0.5)
 end
-Sim.advance(2)
+Sim.advance(4)
 exportGui(alice, "ui_hud.json")
-for _, entry in { { "MenuLeft", "Shop", "ui_shop.json" }, { "MenuLeft", "Upgrades", "ui_upgrades.json" }, { "MenuLeft", "Pets", "ui_pets.json" }, { "MenuLeft", "Aufgaben", "ui_quests.json" }, { "MenuLeft", "Bonus", "ui_daily.json" } } do
+-- etwas Fortschritt: die ersten Felder, Stufen, erster Manager
+data.Money = 0
+for _, id in { "sign_pylon", "second_spit", "employee_1", "sauce_bar", "seating" } do
+	Economy.addMoney(alice, Config.ItemsById[id].price, "reward")
+	Economy.purchaseItem(alice, id, "pad")
+	Sim.advance(0.5)
+end
+data.Money = 1e7
+Earners.buyLevels(alice, "stand", 30)
+Earners.buyLevels(alice, "terrace", 12)
+data.Money = 2.3e4
+data.LifetimeEarned = 6.5e8
+Economy.pushState(alice)
+-- Banner der Kaeufe ablaufen lassen (sie kommen nacheinander)
+Sim.advance(25)
+exportGui(alice, "ui_hud2.json")
+Sim.exportBoards(alice, "ui_boards.json", { "EarnerBoard_stand", "EarnerBoard_terrace" })
+for _, entry in { { "MenuLeft", "Shop", "ui_shop.json" }, { "MenuLeft", "Pets", "ui_pets.json" }, { "MenuLeft", "Rebirth", "ui_rebirth.json" }, { "MenuLeft", "Bonus", "ui_daily.json" }, { "MenuRight", "Aufgaben", "ui_quests.json" }, { "MenuRight", "Optionen", "ui_settings.json" } } do
 	local menu = ui:FindFirstChild(entry[1])
 	local holder = menu and menu:FindFirstChild(entry[2])
 	if holder then
@@ -32,3 +53,8 @@ for _, entry in { { "MenuLeft", "Shop", "ui_shop.json" }, { "MenuLeft", "Upgrade
 		print("menu button missing", entry[2])
 	end
 end
+-- Offline-Einnahmen beim Wiederkommen
+data.LastOnline = 1700000000 + math.floor(Sim.now) - 2 * 3600
+Earners.setup(alice)
+Sim.advance(1.5)
+exportGui(alice, "ui_offline.json")

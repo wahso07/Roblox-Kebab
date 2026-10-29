@@ -94,7 +94,7 @@ check(Pets.roll("basic", fixed(9990)) == "fox" and Pets.roll("basic", fixed(9991
 -------------------------------------------------------------------------------
 -- 3) Echte Kaeufe ueber den Server
 -------------------------------------------------------------------------------
-data.Money = 1e10
+data.Money = 1e15
 check(state().stats.stage == 9, "stage 9 for egg tests")
 local function invCount()
 	local n = 0
@@ -122,7 +122,7 @@ data.Money = PetConfig.EggsById.premium.price - 1
 local inv = invCount()
 r = RS.KebabRemotes.Request:InvokeServer("EggHatch", { egg = "premium", requestId = "r-2" })
 check(not r.ok and data.Money == PetConfig.EggsById.premium.price - 1 and invCount() == inv, "not enough money: nothing happens (" .. tostring(r.message) .. ")")
-data.Money = 1e10
+data.Money = 1e15
 -- Inventar voll
 for i = 1, PetConfig.MaxInventory do
 	data.Pets.Inventory["p" .. (50000 + i)] = { Id = "dog", Egg = "basic", Rarity = "Common", Multiplier = 1.05, At = 0 }

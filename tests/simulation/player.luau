@@ -11,8 +11,8 @@ Sim.rawset(Players, "LocalPlayer", alice)
 Sim.clientPlayer = alice
 Sim.advance(3)
 check(alice:GetAttribute("PlotIndex") == 1, "alice got plot 1")
-check(alice:GetAttribute("Money") == 150, "start money 150, got " .. tostring(alice:GetAttribute("Money")))
-check(alice.leaderstats.Geld.Value == 150, "leaderstats")
+check(alice:GetAttribute("Money") == Config.StartMoney, "start money, got " .. tostring(alice:GetAttribute("Money")))
+check(alice.leaderstats.Geld.Value == Config.StartMoney, "leaderstats")
 -- Client-Scripts starten (wie StarterPlayerScripts)
 for _, m in Sim.clientModules do
 	local copy = m:Clone()
@@ -113,7 +113,7 @@ Sim.exportName = nil
 Sim.advance(3.85)
 local st = state()
 check(table.find(st.owned, "stand") ~= nil, "stand owned")
-check(st.money == 50, "money after stand 50, got " .. st.money)
+check(st.money == Config.StartMoney - Config.ItemsById.stand.price, "money after stand, got " .. st.money)
 check(st.tutorialStep == 3, "tutorial step 3")
 check(plot.Pads:FindFirstChild("Pad_stand") == nil, "stand pad removed")
 -- Nach der Animation steht jedes Teil exakt dort, wo der Server es gebaut hat:
@@ -173,44 +173,57 @@ do
 	check(leftover == 0, "collision ghosts are removed after the animation (" .. leftover .. ")")
 	sales = fresh
 end
--- Auf den Tutorial-Kunden warten (kommt sofort durch das Tor)
-local tStand = Sim.now
-local prompt
-for _ = 1, 90 do
-	Sim.advance(1)
-	for _, sp in plot.Service:GetChildren() do
-		local p = sp:FindFirstChild("ServePrompt")
-		if p and p:GetAttribute("HasCustomer") then prompt = p end
-	end
-	if prompt then break end
+-- Station des Doenerstands: Feld (Stufen kaufen) + E (verkaufen)
+local station = plot.Stations:FindFirstChild("Station_stand")
+check(station ~= nil, "stand station exists after buying the stand")
+local sellPrompt = station and station:FindFirstChild("SellPrompt", true)
+check(sellPrompt ~= nil and sellPrompt.Enabled and sellPrompt.KeyboardKeyCode == Sim.Enum.KeyCode.E, "sell prompt with E")
+check(station:GetAttribute("Level") == 1 and station:GetAttribute("Auto") == false, "station level 1, manual")
+check((station.Base.Position - state().tutorialTarget).Magnitude < 3, "tutorial arrow points to the station")
+local board = alice.PlayerGui:FindFirstChild("EarnerBoard_stand")
+check(board ~= nil and board.Card.Status.Text:find("E drücken") ~= nil, "board above the station: " .. tostring(board and board.Card.Status.Text))
+local money0 = state().money
+-- zu weit weg -> kein Verkauf
+alice.Character:PivotTo(Sim.CFrame.new(station.Base.Position + Sim.Vector3.new(60, 3, 0)))
+Sim.triggerPrompt(sellPrompt, alice)
+Sim.advance(2)
+check(state().money == money0, "no sale from far away")
+alice.Character:PivotTo(Sim.CFrame.new(station.Base.Position + Sim.Vector3.new(9, 3, 0)))
+Sim.triggerPrompt(sellPrompt, alice)
+Sim.advance(0.3)
+check(station:GetAttribute("Running") == true, "cycle running")
+check(board.Card.Status.Text:find("zubereitet") ~= nil, "board shows the running cycle")
+-- Spam waehrend des Durchlaufs -> kein zweiter Durchlauf
+Sim.triggerPrompt(sellPrompt, alice)
+Sim.triggerPrompt(sellPrompt, alice)
+Sim.advance(1)
+st = state()
+local value1 = Config.Earners[1].value
+check(st.money == money0 + value1 + 25, "first sale + start bonus: " .. st.money)
+check(st.tutorialStep == 4, "tutorial step 4 after the first sale")
+check(st.sales == 1, "sales counted once")
+check(station:GetAttribute("Running") == false, "manual cycle stops after one run")
+-- Aufs Feld stellen: Stufen werden gekauft, solange man darauf steht
+local levelCost = Config.earnerLevelCost("stand", 1)
+check(levelCost <= st.money, "level 2 is affordable after the first sale")
+alice.Character:PivotTo(Sim.CFrame.new(station.Button.Position + Sim.Vector3.new(0, 3, 0)))
+Sim.touch(station.Button, alice.Character.HumanoidRootPart)
+Sim.advance(0.3)
+check(station:GetAttribute("Level") == 2, "stepping on the field buys a level: " .. tostring(station:GetAttribute("Level")))
+check(state().tutorialStep == 5, "tutorial finished after the first level")
+Sim.advance(3)
+local lv = station:GetAttribute("Level")
+check(lv > 2, "holding on the field keeps buying: " .. tostring(lv))
+local moneyNow = state().money
+check(moneyNow >= 0 and moneyNow < Config.earnerLevelCost("stand", lv), "bought until the money ran out")
+-- vom Feld gehen -> kein weiterer Kauf
+alice.Character:PivotTo(Sim.CFrame.new(station.Base.Position + Sim.Vector3.new(12, 3, 0)))
+for _ = 1, 40 do
+	Sim.triggerPrompt(sellPrompt, alice)
+	Sim.advance(1.1)
 end
-check(prompt ~= nil, "a customer arrived at the counter (t=" .. Sim.now .. ")")
-check(Sim.now - tStand < 45, "tutorial customer arrives quickly: " .. (Sim.now - tStand) .. "s")
-local npcs = #plot.NPCs:GetChildren()
-print("npcs on plot:", npcs)
-if prompt then
-	-- zu weit weg -> kein Verkauf
-	alice.Character:PivotTo(Sim.CFrame.new(prompt.Parent.Position + Sim.Vector3.new(60, 0, 0)))
-	Sim.triggerPrompt(prompt, alice)
-	Sim.advance(0.5)
-	check(state().money == 50, "no sale from far away")
-	alice.Character:PivotTo(Sim.CFrame.new(prompt.Parent.Position + Sim.Vector3.new(6, 0, 0)))
-	Sim.triggerPrompt(prompt, alice)
-	Sim.advance(0.5)
-	st = state()
-	-- erster Verkauf +$15 und einmaliger Startbonus $185 (reicht genau fuer das erste Upgrade)
-	check(st.money == 250, "first sale +15 and start bonus +185, money " .. st.money)
-	check(st.tutorialStep == 4, "tutorial step 4")
-	check(st.sales == 1, "sales counted")
-	-- Spam: gleicher Prompt sofort erneut -> nichts
-	Sim.triggerPrompt(prompt, alice)
-	Sim.triggerPrompt(prompt, alice)
-	Sim.advance(0.2)
-	check(state().money == 250, "no double sale")
-	local nextItem = Config.ItemsById[Config.nextGoal({ stand = true }).id]
-	check(nextItem ~= nil and nextItem.price <= 250, "after the first sale the next purchase is affordable")
-	check(Config.upgradeCost("price", 0) == 250, "after the first sale the first upgrade (Geheimrezept) is affordable")
-end
+check(station:GetAttribute("Level") == lv, "leaving the field stops buying")
+check(state().money > moneyNow + 30, "selling by hand earns money: " .. state().money)
 Sim.alice = alice
 Sim.invoke = invoke
 Sim.statef = state

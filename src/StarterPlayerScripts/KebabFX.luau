@@ -397,6 +397,12 @@ end
 -------------------------------------------------------------------------------
 local bannerQueue = {}
 local bannerBusy = false
+local bannerBlocked: (() -> boolean)? = nil
+
+-- Solange ein Fenster offen ist, warten Banner (nichts legt sich ueber Menues)
+function FX.setBannerBlocker(fn: () -> boolean)
+	bannerBlocked = fn
+end
 
 local function showBanner(spec)
 	if not gui then
@@ -526,6 +532,9 @@ function FX.banner(spec: { [string]: any })
 	bannerBusy = true
 	task.spawn(function()
 		while #bannerQueue > 0 do
+			while bannerBlocked and bannerBlocked() do
+				task.wait(0.25)
+			end
 			local nextSpec = table.remove(bannerQueue, 1)
 			local ok, err = pcall(showBanner, nextSpec)
 			if not ok then

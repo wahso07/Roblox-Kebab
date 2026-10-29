@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX35"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">KebabAssets</string><ProtectedString name="Source"><![CDATA[--[[
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX36"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">KebabAssets</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabAssets  (ModuleScript)
 	Ort: ReplicatedStorage > KebabAssets
 
@@ -161,12 +161,14 @@ function Assets.prepare(source: Model, options: { [string]: any }): Model?
 end
 
 return Assets
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">KebabConfig</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">KebabConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabConfig
 
 	Gemeinsame Spieldaten fuer Server UND Client:
-	  * Entwicklungsstufen, Kaufobjekte (Items), Stufen-Upgrades
+	  * Entwicklungsstufen, Kaufobjekte (Items) und ihre Rolle im Idle-Tycoon
+	    (Geschaeft freischalten, Multiplikator, Manager), Geschaefte (Earners),
+	    Reihenfolge der Kauf-Felder, Rebirth und Offline-Einnahmen
 	  * Robux-Produkte (IDs muessen im Creator Dashboard erstellt und hier eingetragen werden)
 	  * Formeln fuer alle Spielwerte (computeStats) – der Server rechnet damit verbindlich,
 	    der Client nur zur Anzeige.
@@ -179,7 +181,7 @@ local Config = {}
 
 Config.GameName = "Build a Kebab Empire"
 Config.DataVersion = 1
-Config.StartMoney = 150
+Config.StartMoney = 25
 Config.MaxPlayers = 4
 
 -- Zeiten (Sekunden)
@@ -211,7 +213,7 @@ Config.Stages = {
 	[6] = { name = "Dönerfabrik", goal = "Gründe einen Lieferdienst" },
 	[7] = { name = "Lieferunternehmen", goal = "Errichte die Unternehmenszentrale" },
 	[8] = { name = "Unternehmenszentrale", goal = "Werde zum Dönerimperium" },
-	[9] = { name = "Dönerimperium", goal = "Maximiere alle Upgrades" },
+	[9] = { name = "Dönerimperium", goal = "Bring alle Geschäfte hoch oder mach einen Rebirth" },
 }
 
 Config.Categories = { "Gebäude", "Maschinen", "Mitarbeiter", "Fahrzeuge", "Dekoration", "Premium" }
@@ -221,10 +223,8 @@ Config.Categories = { "Gebäude", "Maschinen", "Mitarbeiter", "Fahrzeuge", "Deko
 	  id        eindeutige ID (wird gespeichert – NIE umbenennen!)
 	  stage     Entwicklungsstufe, zu der das Item gehoert
 	  stageKey  true = Kauf hebt den Spieler auf diese Stufe
-	  location  "plot"  -> Kauf-Pad auf dem eigenen Grundstueck
-	            "center"-> Kauf-Pad im zentralen Kaufzentrum
-	            (zusaetzlich immer ueber das Shop-Menue kaufbar)
-	  requires  Liste von Item-IDs, die vorher gekauft sein muessen
+	  location  wird unten auf "plot" gesetzt (alle Kauf-Felder liegen auf dem Grundstueck)
+	  requires  wird unten geleert – die Reihenfolge bestimmt Config.PurchaseOrder
 	  effects   salePct  +% Verkaufspreis
 	            ratePct  +% Kundenandrang
 	            prepPct  -% Zubereitungszeit
@@ -384,7 +384,7 @@ Config.Items = {
 	{
 		id = "employee_5", name = "Produktionsleiter", category = "Mitarbeiter", stage = 5,
 		price = 75000, location = "center", requires = { "cold_storage" }, group = "staff",
-		desc = "Ein Mitarbeiter für die Produktion (+8% Produktion je zusätzlichem Mitarbeiter).",
+		desc = "Ein Mitarbeiter für die Produktion.",
 		effects = { staff = 1 },
 	},
 
@@ -450,7 +450,7 @@ Config.Items = {
 	{
 		id = "hq", name = "Unternehmenszentrale", category = "Gebäude", stage = 8, stageKey = true,
 		price = 12000000, location = "plot", requires = { "truck_2", "delivery_hub" }, group = "hq",
-		desc = "Ein Bürohochhaus für dein Management. +50% Verkaufspreis durch bessere Planung.",
+		desc = "Ein Bürohochhaus für dein Management.",
 		effects = { passive = 800, salePct = 50 },
 	},
 	{
@@ -468,7 +468,7 @@ Config.Items = {
 	{
 		id = "employee_7", name = "Geschäftsführer", category = "Mitarbeiter", stage = 8,
 		price = 4800000, location = "center", requires = { "hq" }, group = "staff",
-		desc = "Leitet die Zentrale (+8% Produktion).",
+		desc = "Leitet die Zentrale.",
 		effects = { staff = 1 },
 	},
 
@@ -488,38 +488,91 @@ Config.Items = {
 	{
 		id = "empire_monument", name = "Goldenes Döner-Monument", category = "Dekoration", stage = 9, stageKey = true,
 		price = 108000000, location = "plot", requires = { "mega_factory", "helipad" }, group = "monument",
-		desc = "Das Wahrzeichen deines Imperiums. +100% Verkaufspreis.",
+		desc = "Das Wahrzeichen deines Imperiums.",
 		effects = { passive = 5000, salePct = 100 },
 	},
 }
 
--- Stufen-Upgrades (Upgrade-Menue), beliebig oft bis zur Maximalstufe
-Config.Upgrades = {
-	{
-		id = "price", name = "Geheimrezept", icon = "💰", maxLevel = 25, baseCost = 250, growth = 1.5,
-		desc = "+10% Verkaufspreis pro Stufe.", requires = { "stand" },
-	},
-	{
-		id = "speed", name = "Schnellere Zubereitung", icon = "⚡", maxLevel = 12, baseCost = 400, growth = 1.7,
-		desc = "-6% Zubereitungszeit pro Stufe.", requires = { "stand" },
-	},
-	{
-		id = "marketing", name = "Werbekampagne", icon = "📣", maxLevel = 20, baseCost = 300, growth = 1.6,
-		desc = "+10% Kundenandrang pro Stufe.", requires = { "stand" },
-	},
-	{
-		id = "queue", name = "Größerer Wartebereich", icon = "🧍", maxLevel = 3, baseCost = 3000, growth = 4,
-		desc = "+1 Kunde gleichzeitig pro Stufe.", requires = { "shop" },
-	},
-	{
-		id = "training", name = "Mitarbeiterschulung", icon = "🎓", maxLevel = 10, baseCost = 1500, growth = 1.75,
-		desc = "Mitarbeiter bedienen 8% schneller pro Stufe.", requires = { "employee_1" },
-	},
-	{
-		id = "production", name = "Produktionseffizienz", icon = "🏭", maxLevel = 25, baseCost = 25000, growth = 1.45,
-		desc = "+12% passives Einkommen pro Stufe.", requires = { "cold_storage" },
-	},
+-------------------------------------------------------------------------------
+-- Geschaefte ("Earner") – Idle-Tycoon-Prinzip
+-------------------------------------------------------------------------------
+--[[
+	Jedes Geschaeft verdient in Durchlaeufen (interval Sekunden) Geld:
+	  Wert pro Durchlauf = value x Stufe x 2^(Stufe // 25) x Multiplikatoren x Boni
+	Jede 25. Stufe verdoppelt den Wert. Eine Stufe kostet costBase x growth^(Stufe-1).
+	Ohne Manager startet der Spieler jeden Durchlauf selbst (Taste E an der
+	Station), mit Manager laeuft das Geschaeft automatisch.
+	Die Zahlen sind mit einer Bot-Simulation abgestimmt (siehe README).
+]]
+Config.Earners = {
+	{ id = "stand", name = "Dönerstand", icon = "🥙", interval = 1, value = 1, costBase = 3, growth = 1.12, color = Color3.fromRGB(255, 120, 60) },
+	{ id = "terrace", name = "Sitzterrasse", icon = "☀️", interval = 2, value = 24, costBase = 90, growth = 1.12, color = Color3.fromRGB(255, 200, 40) },
+	{ id = "kitchen", name = "Profiküche", icon = "🍳", interval = 3, value = 450, costBase = 2800, growth = 1.12, color = Color3.fromRGB(255, 90, 90) },
+	{ id = "drive", name = "Drive-In", icon = "🚗", interval = 4, value = 8000, costBase = 93600, growth = 1.12, color = Color3.fromRGB(80, 170, 255) },
+	{ id = "production", name = "Fleischproduktion", icon = "🥩", interval = 6, value = 156000, costBase = 3042000, growth = 1.12, color = Color3.fromRGB(240, 80, 140) },
+	{ id = "factory", name = "Dönerfabrik", icon = "🏭", interval = 8, value = 2720000, costBase = 99960000, growth = 1.12, color = Color3.fromRGB(150, 90, 255) },
+	{ id = "delivery", name = "Lieferdienst", icon = "🚚", interval = 12, value = 54000000, costBase = 3294000000, growth = 1.12, color = Color3.fromRGB(40, 200, 120) },
+	{ id = "empire", name = "Döner-Konzern", icon = "🏢", interval = 16, value = 960000000, costBase = 109800000000, growth = 1.12, color = Color3.fromRGB(255, 215, 40) },
 }
+Config.EarnerMaxLevel = 500
+
+-- Rolle jedes Kaufobjekts im Idle-System und sein Preis
+--   unlock     schaltet ein Geschaeft frei (Stufe 1)
+--   manager    das Geschaeft laeuft danach automatisch
+--   multiplier Wert des Geschaefts x factor
+--   global     alle Geschaefte x factor
+Config.ItemRoles = {
+	stand = { role = "unlock", earner = "stand", price = 10 },
+	sign_pylon = { role = "multiplier", earner = "stand", factor = 2, price = 84 },
+	second_spit = { role = "multiplier", earner = "stand", factor = 2, price = 340 },
+	employee_1 = { role = "manager", earner = "stand", price = 2300 },
+	sauce_bar = { role = "multiplier", earner = "stand", factor = 3, price = 5500 },
+	seating = { role = "unlock", earner = "terrace", price = 44000 },
+	shop = { role = "multiplier", earner = "stand", factor = 3, price = 58000 },
+	drinks_fridge = { role = "multiplier", earner = "stand", factor = 2, price = 400000 },
+	employee_2 = { role = "manager", earner = "terrace", price = 940000 },
+	flower_beds = { role = "multiplier", earner = "terrace", factor = 2, price = 1.1e6 },
+	flags = { role = "multiplier", earner = "terrace", factor = 2, price = 2.2e6 },
+	kitchen = { role = "unlock", earner = "kitchen", price = 2.8e6 },
+	fryer = { role = "multiplier", earner = "kitchen", factor = 2, price = 3e6 },
+	employee_3 = { role = "manager", earner = "kitchen", price = 3.6e6 },
+	veggie_station = { role = "multiplier", earner = "kitchen", factor = 3, price = 4.6e6 },
+	string_lights = { role = "multiplier", earner = "terrace", factor = 2, price = 7.2e6 },
+	restaurant = { role = "multiplier", earner = "stand", factor = 3, price = 8.8e6 },
+	drive_thru = { role = "unlock", earner = "drive", price = 1.5e7 },
+	parking = { role = "multiplier", earner = "drive", factor = 2, price = 2.8e7 },
+	employee_4 = { role = "manager", earner = "drive", price = 3.8e7 },
+	cold_storage = { role = "unlock", earner = "production", price = 5.2e7 },
+	meat_line = { role = "multiplier", earner = "production", factor = 2, price = 6e7 },
+	employee_5 = { role = "manager", earner = "production", price = 7e7 },
+	bread_oven = { role = "multiplier", earner = "production", factor = 3, price = 1e8 },
+	factory = { role = "unlock", earner = "factory", price = 2.7e8 },
+	conveyor = { role = "multiplier", earner = "factory", factor = 3, price = 3.4e8 },
+	employee_6 = { role = "manager", earner = "factory", price = 4e8 },
+	packaging = { role = "multiplier", earner = "factory", factor = 2, price = 6.5e8 },
+	warehouse = { role = "multiplier", earner = "factory", factor = 2, price = 9.4e8 },
+	loading_dock = { role = "unlock", earner = "delivery", price = 1.9e9 },
+	truck_1 = { role = "manager", earner = "delivery", price = 3.3e9 },
+	truck_2 = { role = "multiplier", earner = "delivery", factor = 2, price = 6.6e9 },
+	delivery_hub = { role = "multiplier", earner = "delivery", factor = 3, price = 9.2e9 },
+	hq = { role = "unlock", earner = "empire", price = 1.4e10 },
+	employee_7 = { role = "manager", earner = "empire", price = 2e10 },
+	helipad = { role = "multiplier", earner = "empire", factor = 2, price = 2.9e10 },
+	branch_1 = { role = "multiplier", earner = "empire", factor = 3, price = 4.1e10 },
+	branch_2 = { role = "multiplier", earner = "empire", factor = 3, price = 6.3e10 },
+	mega_factory = { role = "multiplier", earner = "empire", factor = 5, price = 1.1e11 },
+	empire_monument = { role = "global", factor = 2, price = 2.3e11 },
+}
+
+-- Reihenfolge der Kauf-Felder (sichtbar sind immer die naechsten Config.VisiblePads)
+Config.PurchaseOrder = { "stand", "sign_pylon", "second_spit", "employee_1", "sauce_bar", "seating", "shop", "drinks_fridge", "employee_2", "flower_beds", "flags", "kitchen", "fryer", "employee_3", "veggie_station", "string_lights", "restaurant", "drive_thru", "parking", "employee_4", "cold_storage", "meat_line", "employee_5", "bread_oven", "factory", "conveyor", "employee_6", "packaging", "warehouse", "loading_dock", "truck_1", "truck_2", "delivery_hub", "hq", "employee_7", "helipad", "branch_1", "branch_2", "mega_factory", "empire_monument" }
+Config.VisiblePads = 4
+
+-- Rebirth: Investoren aus dem gesamten Geschaeftseinkommen, jeder bringt +2 %
+Config.Rebirth = { divisor = 1e8, power = 0.5, bonusPerInvestor = 0.02 }
+-- Offline-Einnahmen: Anteil des automatischen Einkommens, hoechstens 4 Stunden
+Config.Offline = { rate = 0.5, maxSeconds = 4 * 3600, minSeconds = 60 }
+
 
 -- Leuchtfarbe je Kategorie (Pad-Rand, Menues)
 Config.CategoryColors = {
@@ -589,20 +642,50 @@ Config.DevProducts = {
 -- Nachschlagetabellen
 -------------------------------------------------------------------------------
 Config.ItemsById = {}
-for index, item in Config.Items do
+for _, item in Config.Items do
 	assert(Config.ItemsById[item.id] == nil, "Doppelte Item-ID: " .. item.id)
-	item.order = index
 	Config.ItemsById[item.id] = item
 end
+-- Idle-System: Rolle, Preis und Reihenfolge kommen aus ItemRoles/PurchaseOrder.
+-- Alle Kauf-Felder liegen auf dem eigenen Grundstueck.
+local position = {}
+for index, id in Config.PurchaseOrder do
+	assert(Config.ItemsById[id], "Unbekanntes Item in PurchaseOrder: " .. id)
+	position[id] = index
+end
 for _, item in Config.Items do
-	for _, req in item.requires do
-		assert(Config.ItemsById[req], "Unbekannte Voraussetzung " .. req .. " bei " .. item.id)
+	local role = Config.ItemRoles[item.id]
+	assert(role and position[item.id], "Item ohne Rolle/Reihenfolge: " .. item.id)
+	item.role = role.role
+	item.earner = role.earner
+	item.factor = role.factor or 1
+	item.price = role.price
+	item.location = "plot"
+	item.requires = {}
+	item.order = position[item.id]
+end
+table.sort(Config.Items, function(a, b)
+	return a.order < b.order
+end)
+
+Config.EarnersById = {}
+for index, earner in Config.Earners do
+	earner.order = index
+	Config.EarnersById[earner.id] = earner
+end
+for _, item in Config.Items do
+	if item.earner then
+		local earner = Config.EarnersById[item.earner]
+		assert(earner, "Unbekanntes Geschaeft " .. item.earner .. " bei " .. item.id)
+		if item.role == "unlock" then
+			earner.unlockItem = item.id
+		elseif item.role == "manager" then
+			earner.managerItem = item.id
+		end
 	end
 end
-
-Config.UpgradesById = {}
-for _, upgrade in Config.Upgrades do
-	Config.UpgradesById[upgrade.id] = upgrade
+for _, earner in Config.Earners do
+	assert(earner.unlockItem and earner.managerItem, "Geschaeft ohne Freischaltung/Manager: " .. earner.id)
 end
 
 Config.GamePassesByKey = {}
@@ -618,32 +701,124 @@ end
 -------------------------------------------------------------------------------
 -- Hilfsfunktionen
 -------------------------------------------------------------------------------
-function Config.formatMoney(amount: number): string
-	amount = math.floor(amount + 0.5)
+-- Kurzformen fuer grosse Zahlen (wie in Idle-Spielen ueblich)
+local SUFFIXES = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud", "Dd", "Td" }
+
+function Config.formatNumber(amount: number): string
+	if amount ~= amount then
+		return "0"
+	end
 	local absolute = math.abs(amount)
 	local sign = amount < 0 and "-" or ""
-	if absolute >= 1e9 then
-		return string.format("%s$%.2fB", sign, absolute / 1e9)
-	elseif absolute >= 1e6 then
-		return string.format("%s$%.2fM", sign, absolute / 1e6)
-	elseif absolute >= 1e4 then
-		return string.format("%s$%.1fK", sign, absolute / 1e3)
+	if absolute == math.huge then
+		return sign .. "∞"
 	end
+	if absolute >= 1e4 then
+		local tier = math.floor(math.log10(absolute) / 3)
+		tier = math.min(tier, #SUFFIXES)
+		local scaled = absolute / 10 ^ (tier * 3)
+		local text = if scaled >= 100 then string.format("%.0f", scaled) elseif scaled >= 10 then string.format("%.1f", scaled) else string.format("%.2f", scaled)
+		return sign .. text .. SUFFIXES[tier]
+	end
+	absolute = math.floor(absolute + 0.5)
 	-- Tausenderpunkte: 1.234
 	local text = tostring(absolute)
 	local formatted = text:reverse():gsub("(%d%d%d)", "%1."):reverse()
 	if formatted:sub(1, 1) == "." then
 		formatted = formatted:sub(2)
 	end
-	return sign .. "$" .. formatted
+	return sign .. formatted
 end
 
-function Config.upgradeCost(upgradeId: string, level: number): number?
-	local upgrade = Config.UpgradesById[upgradeId]
-	if not upgrade or level >= upgrade.maxLevel then
+function Config.formatMoney(amount: number): string
+	local text = Config.formatNumber(amount)
+	if string.sub(text, 1, 1) == "-" then
+		return "-$" .. string.sub(text, 2)
+	end
+	return "$" .. text
+end
+
+-------------------------------------------------------------------------------
+-- Geschaefte: Werte und Preise
+-------------------------------------------------------------------------------
+-- Faktor der Stufe: Stufe x 2^(Stufe // 25)
+function Config.levelFactor(level: number): number
+	if level <= 0 then
+		return 0
+	end
+	return level * 2 ^ (level // 25)
+end
+
+-- Preis der naechsten Stufe (von level auf level + 1); nil = Maximalstufe
+function Config.earnerLevelCost(earnerId: string, level: number): number?
+	local earner = Config.EarnersById[earnerId]
+	if not earner or level < 1 or level >= Config.EarnerMaxLevel then
 		return nil
 	end
-	return math.floor(upgrade.baseCost * upgrade.growth ^ level)
+	return earner.costBase * earner.growth ^ (level - 1)
+end
+
+-- Gesamtpreis fuer count Stufen ab level
+function Config.earnerLevelsCost(earnerId: string, level: number, count: number): number?
+	local total = 0
+	for i = 0, count - 1 do
+		local cost = Config.earnerLevelCost(earnerId, level + i)
+		if not cost then
+			return nil
+		end
+		total += cost
+	end
+	return total
+end
+
+-- Multiplikator eines Geschaefts aus den gekauften Objekten (ohne Boni)
+function Config.earnerItemMultiplier(earnerId: string, owned: { [string]: boolean }): number
+	local multiplier = 1
+	for id in owned do
+		local item = Config.ItemsById[id]
+		if item and ((item.role == "multiplier" and item.earner == earnerId) or item.role == "global") then
+			multiplier *= item.factor
+		end
+	end
+	return multiplier
+end
+
+-- Kurzer Wirkungstext eines Kaufobjekts (Schild ueber dem Feld, Hinweise)
+function Config.itemRoleText(item): string
+	local earner = item.earner and Config.EarnersById[item.earner]
+	if item.role == "unlock" and earner then
+		return "Neues Geschäft: " .. earner.icon .. " " .. earner.name
+	elseif item.role == "manager" and earner then
+		return "🤵 Manager: " .. earner.name .. " läuft automatisch"
+	elseif item.role == "multiplier" and earner then
+		return string.format("×%d Verdienst %s", item.factor, earner.name)
+	elseif item.role == "global" then
+		return string.format("×%d alle Geschäfte", item.factor)
+	end
+	return item.desc or ""
+end
+
+-- Kurzform fuer knappe Anzeigen (z. B. "Naechster Kauf" im HUD)
+function Config.itemRoleShort(item): string
+	local earner = item.earner and Config.EarnersById[item.earner]
+	if item.role == "unlock" and earner then
+		return "🆕 Geschäft"
+	elseif item.role == "manager" and earner then
+		return "🤵 Automatik " .. earner.icon
+	elseif item.role == "multiplier" and earner then
+		return string.format("×%d %s", item.factor, earner.icon)
+	elseif item.role == "global" then
+		return string.format("×%d alles", item.factor)
+	end
+	return ""
+end
+
+-- Investoren, die man insgesamt mit diesem Geschaeftseinkommen haette
+function Config.investorsFor(lifetimeEarned: number): number
+	if type(lifetimeEarned) ~= "number" or lifetimeEarned ~= lifetimeEarned or lifetimeEarned <= 0 then
+		return 0
+	end
+	return math.floor((lifetimeEarned / Config.Rebirth.divisor) ^ Config.Rebirth.power)
 end
 
 -- Liefert die IDs der fehlenden Voraussetzungen (leere Liste = alles erfuellt)
@@ -667,13 +842,25 @@ function Config.requirementText(missing: { string }): string
 end
 
 -- Status eines Items fuer die Anzeige: "owned" | "locked" | "available"
+-- Status eines Kaufobjekts: Kaufbar sind die naechsten Config.VisiblePads
+-- noch nicht gekauften Objekte der Kaufreihenfolge (wie die Knoepfe in einem Tycoon).
 function Config.itemStatus(item, owned: { [string]: boolean }): (string, { string })
 	if owned[item.id] then
 		return "owned", {}
 	end
-	local missing = Config.missingRequirements(item.requires, owned)
-	if #missing > 0 then
-		return "locked", missing
+	local before = {}
+	local open = 0
+	for _, other in Config.Items do
+		if other == item then
+			break
+		end
+		if not owned[other.id] then
+			open += 1
+			table.insert(before, other.id)
+		end
+	end
+	if open >= Config.VisiblePads then
+		return "locked", { before[1] }
 	end
 	return "available", {}
 end
@@ -826,7 +1013,7 @@ end
 function Config.nextGoal(owned: { [string]: boolean })
 	local best = nil
 	for _, item in Config.Items do
-		if not owned[item.id] and #Config.missingRequirements(item.requires, owned) == 0 then
+		if Config.itemStatus(item, owned) == "available" then
 			if best == nil or item.price < best.price then
 				best = item
 			end
@@ -874,7 +1061,7 @@ function Config.dailyReward(day: number, incomePerSec: number): (number, number)
 end
 
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">KebabPetConfig</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX31"><Properties><string name="Name">KebabPetConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPetConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabPetConfig
 
@@ -918,8 +1105,8 @@ PetConfig.Rarities = {
 -- Pet-Plaetze: 3 frei, weitere fuer Spielgeld (serverseitig geprueft)
 PetConfig.BaseSlots = 3
 PetConfig.SlotUpgrades = {
-	{ slots = 4, price = 1500000, requiresStage = 6 },
-	{ slots = 5, price = 60000000, requiresStage = 8 },
+	{ slots = 4, price = 2e10, requiresStage = 6 },
+	{ slots = 5, price = 1e12, requiresStage = 8 },
 }
 PetConfig.MaxMultiplier = 12 -- Obergrenze des Pet-Multiplikators
 PetConfig.MaxInventory = 150 -- Exemplare pro Spieler (DataStore-Groesse)
@@ -931,22 +1118,22 @@ PetConfig.MaxInventory = 150 -- Exemplare pro Spieler (DataStore-Groesse)
 ]]
 PetConfig.Eggs = {
 	{
-		id = "basic", name = "Basic Egg", subtitle = "Wiesen-Ei", price = 15000, requiresStage = 3, angle = 45,
+		id = "basic", name = "Basic Egg", subtitle = "Wiesen-Ei", price = 50000000, requiresStage = 3, angle = 45,
 		color = Color3.fromRGB(245, 245, 235), accent = Color3.fromRGB(110, 200, 90),
 		pets = { "dog", "cat", "bunny", "fox", "luckycat" },
 	},
 	{
-		id = "premium", name = "Premium Egg", subtitle = "Imbiss-Ei", price = 500000, requiresStage = 6, angle = 135,
+		id = "premium", name = "Premium Egg", subtitle = "Imbiss-Ei", price = 10000000000, requiresStage = 6, angle = 135,
 		color = Color3.fromRGB(60, 120, 230), accent = Color3.fromRGB(255, 200, 60),
 		pets = { "fries", "ayran", "kebab", "panda", "octopus" },
 	},
 	{
-		id = "elite", name = "Elite Egg", subtitle = "Kristall-Ei", price = 8000000, requiresStage = 8, angle = 225,
+		id = "elite", name = "Elite Egg", subtitle = "Kristall-Ei", price = 500000000000, requiresStage = 8, angle = 225,
 		color = Color3.fromRGB(150, 80, 230), accent = Color3.fromRGB(120, 240, 255),
 		pets = { "hedgehog", "penguin", "owl", "unicorn", "whale" },
 	},
 	{
-		id = "legendary", name = "Legendary Egg", subtitle = "Kosmos-Ei", price = 250000000, requiresStage = 9, angle = 315,
+		id = "legendary", name = "Legendary Egg", subtitle = "Kosmos-Ei", price = 20000000000000, requiresStage = 9, angle = 315,
 		color = Color3.fromRGB(30, 26, 40), accent = Color3.fromRGB(255, 200, 50),
 		pets = { "turtle", "robodog", "phoenix", "dragon", "lion" },
 	},
@@ -1058,7 +1245,7 @@ function PetConfig.eggStatus(egg, stage: number): string
 end
 
 return PetConfig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX31"><Properties><string name="Name">KebabPetModels</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX32"><Properties><string name="Name">KebabPetModels</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPetModels  (ModuleScript)
 	Ort: ReplicatedStorage > KebabPetModels
 
@@ -1836,7 +2023,7 @@ function PetModels.eggIds(): { string }
 end
 
 return PetModels
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX32"><Properties><string name="Name">KebabQuestConfig</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX33"><Properties><string name="Name">KebabQuestConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabQuestConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabQuestConfig
 
@@ -1858,7 +2045,10 @@ return PetModels
 	  staff    Anzahl Mitarbeiter >= target
 	  pets     Anzahl verschiedener entdeckter Pet-Arten >= target
 	  hatched  Anzahl geoeffneter Eier >= target
-	  upgrades Summe aller gekauften Upgrade-Stufen >= target
+	  upgrades gekaufte Geschaeftsstufen (ueber Stufe 1 hinaus) >= target
+	  managers eingestellte Manager >= target
+	  rebirths Anzahl Rebirths >= target
+	Geld-Belohnung = max(money, Einkommen pro Sekunde x 60)
 ]]
 
 local QuestConfig = {}
@@ -1867,13 +2057,13 @@ QuestConfig.RepeatCooldown = 5 * 60 -- Sekunden bis zur naechsten Runde einer wi
 
 QuestConfig.Milestones = {
 	{ id = "m_stand", name = "Der erste Stand", desc = "Baue deinen ersten Dönerstand.", kind = "owned", key = "stand", target = 1, money = 60, xp = 25 },
-	{ id = "m_sell5", name = "Die ersten Kunden", desc = "Verkaufe deine ersten 5 Döner.", kind = "stat", key = "Sales", target = 5, money = 50, xp = 15 },
+	{ id = "m_sell5", name = "Die ersten Kunden", desc = "Verkaufe deine ersten 5 Döner am Dönerstand.", kind = "stat", key = "Sales", target = 5, money = 50, xp = 15 },
 	{ id = "m_earn500", name = "Erste Einnahmen", desc = "Verdiene insgesamt $500.", kind = "stat", key = "TotalEarned", target = 500, money = 120, xp = 25 },
-	{ id = "m_upgrade1", name = "Besser als gestern", desc = "Kaufe deine erste Verbesserung im Upgrade-Menü.", kind = "upgrades", target = 1, money = 100, xp = 20 },
+	{ id = "m_upgrade1", name = "Besser als gestern", desc = "Stell dich auf das Feld einer Geschäfts-Station und kauf eine Stufe.", kind = "upgrades", target = 1, money = 100, xp = 20 },
 	{ id = "m_sell25", name = "Erste Stammkunden", desc = "Verkaufe insgesamt 25 Döner.", kind = "stat", key = "Sales", target = 25, money = 150, xp = 40 },
 	{ id = "m_machine", name = "Technik-Fan", desc = "Kaufe deine erste Maschine.", kind = "category", key = "Maschinen", target = 1, money = 200, xp = 40 },
 	{ id = "m_staff1", name = "Chef sein", desc = "Stelle deinen ersten Mitarbeiter ein.", kind = "staff", target = 1, money = 300, xp = 50 },
-	{ id = "m_serve50", name = "Mit Herz bedient", desc = "Bediene 50 Kunden selbst an der Theke.", kind = "stat", key = "ManualServes", target = 50, money = 500, xp = 60 },
+	{ id = "m_serve50", name = "Mit Herz bedient", desc = "Starte 50 Verkäufe selbst (Taste E an einer Station).", kind = "stat", key = "ManualServes", target = 50, money = 500, xp = 60 },
 	{ id = "m_shop", name = "Ein richtiger Laden", desc = "Erweitere deinen Stand zum Dönerladen.", kind = "owned", key = "shop", target = 1, money = 800, xp = 80 },
 	{ id = "m_pet", name = "Bester Freund", desc = "Öffne dein erstes Ei am Brunnen.", kind = "hatched", target = 1, money = 600, xp = 60 },
 	{ id = "m_quiz5", name = "Döner-Experte", desc = "Beantworte 5 Quizfragen richtig.", kind = "stat", key = "QuizCorrect", target = 5, money = 1000, xp = 100 },
@@ -1886,24 +2076,27 @@ QuestConfig.Milestones = {
 	{ id = "m_factory", name = "Fabrikant", desc = "Schalte die Dönerfabrik frei.", kind = "owned", key = "factory", target = 1, money = 200000, xp = 400 },
 	{ id = "m_quiz20", name = "Wandelndes Lexikon", desc = "Beantworte 20 Quizfragen richtig.", kind = "stat", key = "QuizCorrect", target = 20, money = 150000, xp = 400 },
 	{ id = "m_stage7", name = "Logistik-Profi", desc = "Erreiche Unternehmensstufe 7.", kind = "stage", target = 7, money = 500000, xp = 500 },
-	{ id = "m_earn10m", name = "Millionär", desc = "Verdiene insgesamt $10.000.000.", kind = "stat", key = "TotalEarned", target = 10000000, money = 1000000, xp = 600 },
+	{ id = "m_earn10m", name = "Millionär", desc = "Verdiene insgesamt $10 Mio.", kind = "stat", key = "TotalEarned", target = 10000000, money = 1000000, xp = 600 },
+	{ id = "m_earn1b", name = "Milliardär", desc = "Verdiene insgesamt $1 Mrd.", kind = "stat", key = "TotalEarned", target = 1e9, money = 5000000, xp = 800 },
+	{ id = "m_manager4", name = "Chefetage", desc = "Stelle 4 Manager ein – vier Geschäfte laufen automatisch.", kind = "managers", target = 4, money = 2000000, xp = 700 },
+	{ id = "m_rebirth", name = "Neustart mit Investoren", desc = "Mache deinen ersten Rebirth.", kind = "rebirths", target = 1, money = 1000, xp = 1000 },
 	{ id = "m_pets5", name = "Pet-Sammler", desc = "Entdecke 5 verschiedene Pets.", kind = "pets", target = 5, money = 750000, xp = 600 },
 	{ id = "m_stage9", name = "Dönerkaiser", desc = "Erreiche Unternehmensstufe 9 – das Dönerimperium.", kind = "stage", target = 9, money = 5000000, xp = 1500 },
 }
 
 --[[
 	Wiederholbare Aufgaben. event = welches Server-Ereignis zaehlt:
-	  sale     jeder Verkauf (auch durch Mitarbeiter)
-	  serve    Verkauf, den der Spieler selbst an der Theke macht
-	  earn     verdientes Geld (Verkauf, Produktion, Lieferungen)
-	  produce  passives Einkommen aus Produktion/Fabrik/Filialen
+	  sale     jeder Durchlauf des Doenerstands
+	  serve    Durchlauf, den der Spieler selbst startet (Taste E)
+	  earn     verdientes Geld aller Geschaefte
+	  produce  Geld aus automatisch laufenden Geschaeften (mit Manager)
 	  quiz     richtig beantwortete Quizfrage
 	Ziel und Belohnung haengen von der aktuellen Stufe/dem Einkommen ab und
 	werden vom Server beim Start einer Runde festgelegt.
 ]]
 QuestConfig.Repeatables = {
 	{ id = "r_sell", name = "Dönerschicht", event = "sale", minStage = 1, xp = 30, desc = "Verkaufe %s Döner." },
-	{ id = "r_serve", name = "Persönlicher Service", event = "serve", minStage = 1, xp = 30, desc = "Bediene %s Kunden selbst an der Theke." },
+	{ id = "r_serve", name = "Persönlicher Service", event = "serve", minStage = 1, xp = 30, desc = "Starte %s Verkäufe selbst (Taste E an einer Station)." },
 	{ id = "r_earn", name = "Umsatzziel", event = "earn", minStage = 1, xp = 40, desc = "Verdiene %s." },
 	{ id = "r_quiz", name = "Wissensdurst", event = "quiz", minStage = 1, xp = 40, desc = "Beantworte %s Quizfragen richtig." },
 	{ id = "r_produce", name = "Volle Produktion", event = "produce", minStage = 5, xp = 60, desc = "Produziere Waren im Wert von %s." },
@@ -1946,7 +2139,7 @@ function QuestConfig.roundFor(quest, stage: number, income: number, saleValue: n
 end
 
 return QuestConfig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX33"><Properties><string name="Name">KebabSounds</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX34"><Properties><string name="Name">KebabSounds</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabSounds  (ModuleScript)
 	Ort: ReplicatedStorage > KebabSounds
 
@@ -2054,7 +2247,7 @@ function Sounds.configured(): number
 end
 
 return Sounds
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX34"><Properties><string name="Name">KebabVehicleModels</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX35"><Properties><string name="Name">KebabVehicleModels</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabVehicleModels  (ModuleScript)
 	Ort: ReplicatedStorage > KebabVehicleModels
 
@@ -2217,7 +2410,7 @@ function VehicleModels.place(model: Model, cf: CFrame)
 end
 
 return VehicleModels
-]]></ProtectedString></Properties></Item></Item><Item class="ServerScriptService" referent="RBX36"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">KebabAmbient</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item></Item><Item class="ServerScriptService" referent="RBX37"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">KebabAmbient</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabAmbient  (ModuleScript)
 	Ort: ServerScriptService > KebabAmbient
 
@@ -2896,12 +3089,11 @@ local function leave(customer, happy: boolean)
 	customer.leaveSignal = true
 end
 
-local function completeSale(runtime, customer, manual: boolean?)
+-- Kunden sind Atmosphaere: das Geld verdienen die Geschaefte (KebabEarners)
+local function completeSale(_runtime, customer)
 	if customer.state ~= "ordering" or not customer.alive then
 		return false
 	end
-	local position = customer.root.Position + Vector3.new(0, 4, 0)
-	deps.Economy.creditSale(runtime.player, position, manual)
 	leave(customer, true)
 	return true
 end
@@ -3109,43 +3301,9 @@ local function buildServicePoints(runtime)
 	if not slots then
 		return
 	end
-	local stats = deps.Economy.getStats(runtime.player)
 	for i, z in slots do
 		local part = Parts.block(folder, "ServicePoint" .. i, runtime.frame * CFrame.new(Layout.COUNTER_FRONT_X + 0.6, Layout.LAWN_TOP + 5.6, z), Vector3.new(1.5, 1.5, 5), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false, CanQuery = false })
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "ServePrompt"
-		prompt.ActionText = "Döner verkaufen"
-		prompt.ObjectText = "Schalter " .. i
-		prompt.KeyboardKeyCode = Enum.KeyCode.F
-		prompt.HoldDuration = stats and stats.prepTime or Config.BasePrepTime
-		prompt.MaxActivationDistance = 13
-		prompt.RequiresLineOfSight = false
-		prompt.Style = Enum.ProximityPromptStyle.Default
-		prompt:SetAttribute("OwnerUserId", runtime.player.UserId)
-		prompt:SetAttribute("HasCustomer", false)
-		prompt:SetAttribute("ServePrompt", true)
-		prompt.Parent = part
-		runtime.prompts[i] = prompt
-		prompt.Triggered:Connect(function(who)
-			if who ~= runtime.player or not runtime.active then
-				return
-			end
-			local customer = runtime.slots[i]
-			if not customer or customer.state ~= "ordering" then
-				return
-			end
-			-- Exploit-Schutz: Entfernung und Cooldown pruefen
-			local character = who.Character
-			local hrp = character and character:FindFirstChild("HumanoidRootPart")
-			if not hrp or ((hrp :: BasePart).Position - part.Position).Magnitude > 22 then
-				return
-			end
-			if not deps.Economy.canManualSell(who) then
-				return
-			end
-			deps.Economy.markManualSale(who)
-			completeSale(runtime, customer, true)
-		end)
+		part:SetAttribute("Slot", i)
 	end
 end
 
@@ -3333,13 +3491,7 @@ local function truckLoop(runtime, truck: Model)
 		if truck.Parent then
 			root.CFrame = parked
 		end
-		if truck.Parent and runtime.active then
-			local stats = deps.Economy.getStats(runtime.player)
-			local bonus = math.max(50, math.floor((stats and stats.passivePerSec or 0) * 20))
-			if deps.Economy.addMoney(runtime.player, bonus, "delivery") then
-				deps.Economy.notify(runtime.player, "🚚 Lieferauftrag erledigt: +" .. Config.formatMoney(bonus), "money")
-			end
-		end
+
 	end
 end
 
@@ -3402,16 +3554,14 @@ local function step(runtime)
 				customer.orderedAt = now
 				local multiplier = stats.orderMultiplier
 				setBubble(customer, multiplier >= 1.5 and string.format("🥙 x%d", math.floor(multiplier + 0.5)) or "🥙 Döner, bitte!")
-				if i <= stats.servingStaff then
-					customer.serveAt = now + stats.staffServeTime
-				end
+				customer.serveAt = now + math.max(1.5, stats.staffServeTime)
 				Customers.updatePrompt(runtime, i)
 				-- Kunde schaut zur Theke
 				local look = runtime.frame:VectorToWorldSpace(Vector3.new(-1, 0, 0))
 				customer.root.CFrame = CFrame.lookAt(customer.root.Position, customer.root.Position + look)
 			elseif customer.state == "ordering" then
-				if i <= stats.servingStaff and not customer.serveAt then
-					customer.serveAt = now + stats.staffServeTime
+				if not customer.serveAt then
+					customer.serveAt = now + math.max(1.5, stats.staffServeTime)
 				end
 				if customer.serveAt and now >= customer.serveAt then
 					completeSale(runtime, customer)
@@ -3613,7 +3763,15 @@ function Data.defaultData()
 		-- Tutorial: Step 0..5 (5 = fertig), Bonus = Startbonus nach dem ersten Verkauf erhalten
 		Tutorial = { Step = 0, Bonus = false },
 		Owned = {},
-		Upgrades = {},
+		-- Geschaefte: Stufe je Geschaeft (0 = noch nicht freigeschaltet)
+		Earners = {},
+		-- Rebirth: Investoren (+2 % je Investor), Anzahl Rebirths,
+		-- Geschaeftseinkommen insgesamt / seit dem letzten Rebirth
+		Investors = 0,
+		Rebirths = 0,
+		LifetimeEarned = 0,
+		RunEarned = 0,
+		LastOnline = 0, -- os.time() des letzten Online-Moments (Offline-Einnahmen)
 		Receipts = {},
 		Stats = { Sales = 0, PlayTime = 0, Joins = 0, ManualServes = 0, Produced = 0, QuizCorrect = 0, QuizAnswered = 0, MoneyMark = 0 },
 		Settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, ReduceFX = false, Sounds = true, RareAnnounce = true, UIScale = 1 },
@@ -3660,12 +3818,18 @@ function Data.sanitize(raw: any)
 			end
 		end
 	end
-	if type(raw.Upgrades) == "table" then
-		for id, level in raw.Upgrades do
-			local upgrade = Config.UpgradesById[id]
-			if upgrade and isFiniteNumber(level) then
-				data.Upgrades[id] = math.clamp(math.floor(level), 0, upgrade.maxLevel)
-			end
+	-- Geschaefte: nur bekannte, Stufe passend zum Besitz des Freischalt-Objekts
+	-- (alte Spielstaende ohne Earners bekommen fuer jedes freigeschaltete Geschaeft Stufe 1)
+	for _, earner in Config.Earners do
+		local level = if type(raw.Earners) == "table" then raw.Earners[earner.id] else nil
+		local value = if isFiniteNumber(level) then math.clamp(math.floor(level), 0, Config.EarnerMaxLevel) else 0
+		if data.Owned[earner.unlockItem] then
+			data.Earners[earner.id] = math.max(1, value)
+		end
+	end
+	for _, key in { "Investors", "Rebirths", "LifetimeEarned", "RunEarned", "LastOnline" } do
+		if isFiniteNumber(raw[key]) then
+			data[key] = math.max(0, math.floor(raw[key]))
 		end
 	end
 	if type(raw.Receipts) == "table" then
@@ -4117,16 +4281,497 @@ function Data.start()
 end
 
 return Data
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">KebabEconomy</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">KebabEarners</string><ProtectedString name="Source"><![CDATA[--[[
+	KebabEarners  (ModuleScript)
+	Ort: ServerScriptService > KebabEarners
+
+	Die Geschaefte ("Earner") – Herz der Wirtschaft im Idle-Tycoon-Stil:
+	  * Jedes freigeschaltete Geschaeft hat eine Station auf dem Grundstueck:
+	    ein rundes Feld (draufstehen = Stufen kaufen, immer schneller) und eine
+	    Anzeige mit Stufe, Verdienst pro Durchlauf und Fortschrittsbalken.
+	  * Ein Durchlauf dauert interval Sekunden und bringt Geld.
+	    Ohne Manager startet der Spieler jeden Durchlauf selbst (Taste E an der
+	    Station), mit Manager laeuft das Geschaeft automatisch weiter.
+	  * Werte und Preise kommen nur aus KebabConfig; der Client schickt nichts
+	    ausser "Prompt ausgeloest" bzw. steht auf einem Feld.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+
+local Earners = {}
+
+local deps -- { Data, Economy, Plots, Tutorial, Quests, Remotes }
+local runtimes = {} -- [Player] = { cycles = { [id] = { running, start, finish } }, buying = { [id] = true }, values = {} }
+
+Earners.TICK = 0.1
+Earners.REARM_DISTANCE = 5.6 -- so weit darf man sich vom Feld entfernen, bevor das Kaufen stoppt
+Earners.BUY_DELAYS = { 0.5, 0.4, 0.3, 0.25, 0.2, 0.15 } -- danach 0.1 s pro Stufe
+Earners.MAX_CATCHUP = 50
+
+function Earners.init(dependencies)
+	deps = dependencies
+end
+
+local function now(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function levelOf(data, earnerId: string): number
+	return data.Earners[earnerId] or 0
+end
+
+local function isAuto(data, earner): boolean
+	return data.Owned[earner.managerItem] == true
+end
+
+-- Boni, die auf alle Geschaefte wirken (Level, Pets, Investoren, Game Pass)
+local function globalMultiplier(player: Player, data): number
+	local bonus = deps.Economy.bonusFor(player)
+	local levelFactor = 1 + math.clamp(bonus.levelPct or 0, 0, Config.MaxIncomeBonusPct) / 100
+	local investors = 1 + (data.Investors or 0) * Config.Rebirth.bonusPerInvestor
+	return levelFactor * (bonus.petMultiplier or 1) * investors
+end
+
+local function intervalFor(player: Player, earner): number
+	local state = deps.Economy.getState(player)
+	local turbo = state and state.passes and state.passes.TurboGrill
+	return earner.interval * (if turbo then 0.85 else 1)
+end
+
+-- Wert pro Durchlauf und Dauer (serverseitig, aus dem Spielstand)
+function Earners.valueOf(player: Player, earnerId: string): (number, number)
+	local data = deps.Data.get(player)
+	local earner = Config.EarnersById[earnerId]
+	if not data or not earner then
+		return 0, 1
+	end
+	local level = levelOf(data, earnerId)
+	local value = earner.value * Config.levelFactor(level) * Config.earnerItemMultiplier(earnerId, data.Owned) * globalMultiplier(player, data)
+	return value, intervalFor(player, earner)
+end
+
+-- Einkommen pro Sekunde: auto = nur automatische Geschaefte, total = alle
+function Earners.income(player: Player): (number, number)
+	local data = deps.Data.get(player)
+	if not data then
+		return 0, 0
+	end
+	local auto, total = 0, 0
+	for _, earner in Config.Earners do
+		if levelOf(data, earner.id) > 0 then
+			local value, interval = Earners.valueOf(player, earner.id)
+			local perSecond = value / interval
+			total += perSecond
+			if isAuto(data, earner) then
+				auto += perSecond
+			end
+		end
+	end
+	return auto, total
+end
+
+-------------------------------------------------------------------------------
+-- Stationen auf dem Grundstueck
+-------------------------------------------------------------------------------
+local function stationFolder(player: Player): Instance?
+	local index = deps.Plots.getIndex(player)
+	local plot = index and deps.Plots.getFolder(index)
+	return plot and plot:FindFirstChild("Stations")
+end
+
+local function station(player: Player, earnerId: string): Model?
+	local folder = stationFolder(player)
+	local model = folder and folder:FindFirstChild("Station_" .. earnerId)
+	return if model and model:IsA("Model") then model else nil
+end
+Earners.station = station
+
+-- Attribute der Station = Daten fuer die Anzeige im Client
+local function syncStation(player: Player, earner)
+	local model = station(player, earner.id)
+	local data = deps.Data.get(player)
+	local runtime = runtimes[player]
+	if not model or not data or not runtime then
+		return
+	end
+	local level = levelOf(data, earner.id)
+	local value, interval = Earners.valueOf(player, earner.id)
+	local cycle = runtime.cycles[earner.id]
+	model:SetAttribute("Level", level)
+	model:SetAttribute("Value", value)
+	model:SetAttribute("Interval", interval)
+	model:SetAttribute("Auto", isAuto(data, earner))
+	model:SetAttribute("NextCost", Config.earnerLevelCost(earner.id, level) or -1)
+	model:SetAttribute("Running", cycle ~= nil and cycle.running == true)
+	model:SetAttribute("CycleStart", cycle and cycle.start or 0)
+	model:SetAttribute("CycleEnd", cycle and cycle.finish or 0)
+	local prompt = model:FindFirstChild("SellPrompt", true)
+	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.Enabled = not isAuto(data, earner)
+	end
+end
+
+-- Kaufen durch Draufstehen: kauft Stufe um Stufe, solange man auf dem Feld steht
+local function startBuying(player: Player, earnerId: string, button: BasePart)
+	local runtime = runtimes[player]
+	if not runtime or runtime.buying[earnerId] then
+		return
+	end
+	runtime.buying[earnerId] = true
+	task.spawn(function()
+		local bought = 0
+		local nextBuy = os.clock()
+		local lastDenied = 0
+		while runtimes[player] == runtime and button.Parent do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if not root or not root:IsA("BasePart") then
+				break
+			end
+			local offset = root.Position - button.Position
+			if Vector3.new(offset.X, 0, offset.Z).Magnitude > Earners.REARM_DISTANCE or math.abs(offset.Y) > 9 then
+				break
+			end
+			if os.clock() >= nextBuy then
+				local ok, message = Earners.buyLevels(player, earnerId, 1)
+				if ok then
+					bought += 1
+					nextBuy = os.clock() + (Earners.BUY_DELAYS[bought] or 0.1)
+				else
+					if os.clock() - lastDenied > 3 then
+						lastDenied = os.clock()
+						deps.Remotes.Effect:FireClient(player, { kind = "padDenied", earnerId = earnerId, plotIndex = deps.Plots.getIndex(player), message = message })
+					end
+					nextBuy = os.clock() + 0.5
+				end
+			end
+			task.wait(0.05)
+		end
+		if runtime.buying then
+			runtime.buying[earnerId] = nil
+		end
+	end)
+end
+
+-- Stationen fuer alle freigeschalteten Geschaefte anlegen (fehlende nachbauen)
+function Earners.refreshStations(player: Player)
+	local data = deps.Data.get(player)
+	local index = deps.Plots.getIndex(player)
+	local plot = index and deps.Plots.getFolder(index)
+	if not data or not plot then
+		return
+	end
+	local folder = plot:FindFirstChild("Stations")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "Stations"
+		folder.Parent = plot
+	end
+	for _, earner in Config.Earners do
+		local unlocked = levelOf(data, earner.id) > 0
+		local existing = folder:FindFirstChild("Station_" .. earner.id)
+		if not unlocked then
+			if existing then
+				existing:Destroy()
+			end
+		elseif not existing then
+			local model, prompt, button = deps.Plots.makeStation(folder, index, earner, player.UserId)
+			if model then
+				prompt.Triggered:Connect(function(who)
+					if who == player then
+						Earners.startCycle(player, earner.id, true)
+					end
+				end)
+				button.Touched:Connect(function(hit)
+					local character = hit.Parent
+					if character and Players:GetPlayerFromCharacter(character) == player then
+						startBuying(player, earner.id, button)
+					end
+				end)
+			end
+		end
+		syncStation(player, earner)
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Durchlaeufe
+-------------------------------------------------------------------------------
+function Earners.startCycle(player: Player, earnerId: string, manual: boolean): boolean
+	local runtime = runtimes[player]
+	local data = deps.Data.get(player)
+	local earner = Config.EarnersById[earnerId]
+	if not runtime or not data or not earner or levelOf(data, earnerId) <= 0 then
+		return false
+	end
+	local cycle = runtime.cycles[earnerId]
+	if cycle and cycle.running then
+		return false
+	end
+	-- Manuell nur in der Naehe der eigenen Station (Exploit-Schutz)
+	if manual then
+		local model = station(player, earnerId)
+		local base = model and model:FindFirstChild("Base")
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not base or not root or ((root :: BasePart).Position - (base :: BasePart).Position).Magnitude > 18 then
+			return false
+		end
+	end
+	local _, interval = Earners.valueOf(player, earnerId)
+	local start = now()
+	runtime.cycles[earnerId] = { running = true, start = start, finish = start + interval, manual = manual }
+	syncStation(player, earner)
+	return true
+end
+
+local function payout(player: Player, earner, cycles: number, manual: boolean)
+	local data = deps.Data.get(player)
+	if not data then
+		return
+	end
+	local value = Earners.valueOf(player, earner.id)
+	local amount = value * cycles
+	if amount < 1 then
+		return
+	end
+	if deps.Economy.addMoney(player, amount, "earner") then
+		data.LifetimeEarned = (data.LifetimeEarned or 0) + amount
+		data.RunEarned = (data.RunEarned or 0) + amount
+		local model = station(player, earner.id)
+		local base = model and model:FindFirstChild("Base")
+		deps.Remotes.SaleFx:FireClient(player, {
+			amount = amount,
+			position = base and (base :: BasePart).Position + Vector3.new(0, 7, 0) or nil,
+			earnerId = earner.id,
+			manual = manual,
+		})
+		deps.Quests.onEvent(player, "earn", amount)
+		if earner.id == "stand" then
+			data.Stats.Sales += cycles
+			deps.Quests.onEvent(player, "sale", cycles)
+		end
+		if manual then
+			data.Stats.ManualServes += 1
+			deps.Quests.onEvent(player, "serve", 1)
+			deps.Economy.addXP(player, 2, "sale")
+			deps.Tutorial.onSale(player)
+		else
+			data.Stats.Produced += amount
+			deps.Quests.onEvent(player, "produce", amount)
+		end
+	end
+end
+
+local function step()
+	local t = now()
+	for player, runtime in runtimes do
+		local data = deps.Data.get(player)
+		if data then
+			for _, earner in Config.Earners do
+				if levelOf(data, earner.id) > 0 then
+					local cycle = runtime.cycles[earner.id]
+					local auto = isAuto(data, earner)
+					if cycle and cycle.running and t >= cycle.finish then
+						local interval = math.max(0.05, cycle.finish - cycle.start)
+						local count = 1
+						if auto then
+							-- verpasste Durchlaeufe nachholen (z. B. bei Server-Ruckler), gedeckelt
+							count = math.min(Earners.MAX_CATCHUP, 1 + math.floor((t - cycle.finish) / interval))
+						end
+						payout(player, earner, count, cycle.manual == true)
+						if auto and runtimes[player] == runtime then
+							local _, newInterval = Earners.valueOf(player, earner.id)
+							local start = math.max(cycle.finish + (count - 1) * interval, t - newInterval)
+							runtime.cycles[earner.id] = { running = true, start = start, finish = start + newInterval, manual = false }
+						else
+							runtime.cycles[earner.id] = { running = false, start = 0, finish = 0 }
+						end
+						syncStation(player, earner)
+					elseif auto and not (cycle and cycle.running) then
+						Earners.startCycle(player, earner.id, false)
+					end
+				end
+			end
+		end
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Stufen kaufen
+-------------------------------------------------------------------------------
+function Earners.buyLevels(player: Player, earnerId: any, count: number?): (boolean, string)
+	if type(earnerId) ~= "string" then
+		return false, "Ungültige Anfrage."
+	end
+	local earner = Config.EarnersById[earnerId]
+	local data = deps.Data.get(player)
+	if not earner or not data then
+		return false, "Unbekanntes Geschäft."
+	end
+	local level = levelOf(data, earnerId)
+	if level <= 0 then
+		return false, earner.name .. " ist noch nicht freigeschaltet."
+	end
+	local n = math.clamp(math.floor(tonumber(count) or 1), 1, 100)
+	local cost = Config.earnerLevelsCost(earnerId, level, n)
+	if not cost then
+		return false, earner.name .. " ist auf der Höchststufe."
+	end
+	if not deps.Economy.spend(player, cost) then
+		return false, string.format("Dir fehlen %s für %s Stufe %d.", Config.formatMoney(cost - data.Money), earner.name, level + 1)
+	end
+	data.Earners[earnerId] = level + n
+	deps.Economy.addXP(player, n, "level")
+	Earners.recompute(player)
+	deps.Remotes.Effect:FireClient(player, { kind = "earnerLevel", earnerId = earnerId, level = level + n, plotIndex = deps.Plots.getIndex(player) })
+	-- Meilenstein: jede 25. Stufe verdoppelt den Wert
+	if (level + n) // 25 > level // 25 then
+		deps.Economy.notify(player, string.format("⚡ %s Stufe %d: Verdienst verdoppelt!", earner.name, ((level + n) // 25) * 25), "level")
+	end
+	deps.Tutorial.onPurchase(player, "level:" .. earnerId)
+	deps.Quests.refresh(player)
+	deps.Economy.pushState(player)
+	deps.Data.requestSave(player)
+	return true, earner.name .. " Stufe " .. (level + n)
+end
+
+-------------------------------------------------------------------------------
+-- Kaeufe, Zustand, Offline-Einnahmen
+-------------------------------------------------------------------------------
+function Earners.onItemPurchased(player: Player, item)
+	local data = deps.Data.get(player)
+	if not data then
+		return
+	end
+	if item.role == "unlock" and item.earner and levelOf(data, item.earner) <= 0 then
+		data.Earners[item.earner] = 1
+		local earner = Config.EarnersById[item.earner]
+		deps.Economy.notify(player, string.format("%s Neues Geschäft: %s!", earner.icon, earner.name), "stage")
+	elseif item.role == "manager" and item.earner then
+		local earner = Config.EarnersById[item.earner]
+		deps.Economy.notify(player, string.format("🤵 Manager eingestellt: %s läuft jetzt automatisch!", earner.name), "success")
+	end
+	Earners.recompute(player)
+end
+
+-- Werte neu berechnen, Stationen aktualisieren
+function Earners.recompute(player: Player)
+	if not runtimes[player] then
+		return
+	end
+	Earners.refreshStations(player)
+	for _, earner in Config.Earners do
+		syncStation(player, earner)
+	end
+	local auto, total = Earners.income(player)
+	player:SetAttribute("IncomeRate", auto)
+	player:SetAttribute("IncomeTotal", total)
+end
+
+function Earners.snapshot(player: Player)
+	local data = deps.Data.get(player)
+	if not data then
+		return {}
+	end
+	local list = {}
+	for _, earner in Config.Earners do
+		local level = levelOf(data, earner.id)
+		local value, interval = Earners.valueOf(player, earner.id)
+		table.insert(list, {
+			id = earner.id,
+			level = level,
+			value = value,
+			interval = interval,
+			auto = isAuto(data, earner),
+			nextCost = Config.earnerLevelCost(earner.id, level),
+			multiplier = Config.earnerItemMultiplier(earner.id, data.Owned),
+		})
+	end
+	return list
+end
+
+function Earners.setup(player: Player)
+	runtimes[player] = { cycles = {}, buying = {} }
+	local data = deps.Data.get(player)
+	if not data then
+		return
+	end
+	-- Offline-Einnahmen (nur automatische Geschaefte, Anteil und Dauer gedeckelt)
+	local last = data.LastOnline or 0
+	local away = os.time() - last
+	if last > 0 and away >= Config.Offline.minSeconds then
+		local seconds = math.min(away, Config.Offline.maxSeconds)
+		local auto = Earners.income(player)
+		local amount = math.floor(auto * seconds * Config.Offline.rate)
+		if amount >= 1 and deps.Economy.addMoney(player, amount, "offline") then
+			data.LifetimeEarned = (data.LifetimeEarned or 0) + amount
+			data.RunEarned = (data.RunEarned or 0) + amount
+			deps.Remotes.Effect:FireClient(player, { kind = "offline", amount = amount, seconds = seconds })
+		end
+	end
+	data.LastOnline = os.time()
+	Earners.recompute(player)
+end
+
+-- Rebirth: alles Geschaeftliche zuruecksetzen
+function Earners.reset(player: Player)
+	local runtime = runtimes[player]
+	if runtime then
+		runtime.cycles = {}
+	end
+	local folder = stationFolder(player)
+	if folder then
+		folder:ClearAllChildren()
+	end
+end
+
+function Earners.cleanup(player: Player)
+	local data = deps.Data.get(player)
+	if data then
+		data.LastOnline = os.time()
+	end
+	runtimes[player] = nil
+end
+
+function Earners.start()
+	task.spawn(function()
+		local lastStamp = os.clock()
+		while true do
+			task.wait(Earners.TICK)
+			local ok, err = pcall(step)
+			if not ok then
+				warn("[KebabEarners] " .. tostring(err))
+			end
+			-- Zeitstempel fuer Offline-Einnahmen (falls der Server abstuerzt)
+			if os.clock() - lastStamp > 30 then
+				lastStamp = os.clock()
+				for player in runtimes do
+					local data = deps.Data.get(player)
+					if data then
+						data.LastOnline = os.time()
+					end
+				end
+			end
+		end
+	end)
+end
+
+return Earners
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">KebabEconomy</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabEconomy  (ModuleScript)
 	Ort: ServerScriptService > KebabEconomy
 
 	Geld- und Kaufsystem. NUR hier wird Geld veraendert.
-	  * Geld gutschreiben (Verkauf, Produktion, Lieferungen, Robux-Pakete)
-	  * Items und Stufen-Upgrades kaufen – mit Pruefung von Grundstueck,
-	    Voraussetzungen, Preis und Doppelkauf
-	  * Passives Einkommen im Sekundentakt
+	  * Geld gutschreiben (Geschaefte, Belohnungen, Robux-Pakete)
+	  * Kauf-Felder kaufen – mit Pruefung von Grundstueck, Reihenfolge
+	    (nur die naechsten Felder sind kaufbar), Preis und Doppelkauf
 	  * Statuspaket an den Client senden
+	Die Geschaefte selbst (Durchlaeufe, Stufen) stecken in KebabEarners.
 
 	Der Client schickt hoechstens eine Item-ID. Preis, Voraussetzungen und
 	Wirkung kommen ausschliesslich aus der Server-Konfiguration.
@@ -4206,13 +4851,17 @@ function Economy.recompute(player: Player)
 		return nil
 	end
 	state.bonus = Economy.bonusFor(player)
-	local stats = Config.computeStats(data.Owned, data.Upgrades, state.passes, state.bonus.mods)
+	local stats = Config.computeStats(data.Owned, {}, state.passes, state.bonus.mods)
+	-- Einkommen kommt aus den Geschaeften (KebabEarners)
+	local auto, total = deps.Earners.income(player)
+	stats.passivePerSec = auto
+	stats.estimatedIncome = total
 	state.stats = stats
 	local level = Config.levelFromXP(data.XP)
 	player:SetAttribute("Level", level)
 	player:SetAttribute("Stage", stats.stage)
 	player:SetAttribute("Staff", stats.staff)
-	player:SetAttribute("IncomeRate", math.floor(stats.estimatedIncome * 10) / 10)
+	player:SetAttribute("IncomeRate", auto)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local stageValue = leaderstats and leaderstats:FindFirstChild("Stufe")
 	if stageValue then
@@ -4269,7 +4918,7 @@ function Economy.addXP(player: Player, amount: number, _reason: string?)
 		player:SetAttribute("Level", after)
 		Economy.notify(player, string.format("⭐ Level %d erreicht! Einnahmen-Bonus jetzt +%d%%", after, Config.levelBonusPct(after)), "level")
 		Economy.recompute(player)
-		deps.Customers.refreshPlot(player)
+		deps.Earners.recompute(player)
 		Economy.pushState(player)
 	end
 	return whole
@@ -4364,7 +5013,6 @@ function Economy.snapshot(player: Player)
 		money = data.Money,
 		totalEarned = data.TotalEarned,
 		owned = owned,
-		upgrades = data.Upgrades,
 		passes = passes,
 		tutorialStep = data.Tutorial.Step,
 		tutorialTarget = deps.Tutorial.getTarget(player),
@@ -4383,6 +5031,8 @@ function Economy.snapshot(player: Player)
 			incomePct = stats.incomeBonusPct,
 		},
 		pets = deps.Pets.snapshot(player),
+		earners = deps.Earners.snapshot(player),
+		rebirth = deps.Rebirth and deps.Rebirth.snapshot(player) or nil,
 		quiz = deps.Quiz.snapshot(player),
 		daily = deps.Daily and deps.Daily.snapshot(player) or nil,
 		stats = {
@@ -4450,9 +5100,10 @@ function Economy.purchaseItem(player: Player, itemId: any, source: string?): (bo
 	if data.Owned[itemId] then
 		return false, item.name .. " gehört dir bereits."
 	end
-	local missing = Config.missingRequirements(item.requires, data.Owned)
-	if #missing > 0 then
-		local text = Config.requirementText(missing)
+	local status, missing = Config.itemStatus(item, data.Owned)
+	if status ~= "available" then
+		local first = missing[1] and Config.ItemsById[missing[1]]
+		local text = if first then "Erst „" .. first.name .. "“ kaufen – die Felder kommen der Reihe nach." else "Noch nicht verfügbar."
 		if notifyFailures then
 			failNotice(player, text)
 		end
@@ -4468,14 +5119,16 @@ function Economy.purchaseItem(player: Player, itemId: any, source: string?): (bo
 
 	data.Owned[itemId] = true
 	local before = state.stats and state.stats.stage or 0
+	deps.Earners.onItemPurchased(player, item)
 	local stats = Economy.recompute(player)
+	Economy.addXP(player, 5 * math.max(1, item.stage), "purchase")
 
 	-- Sichtbare Auswirkungen
 	deps.Plots.onItemPurchased(player, item)
 	deps.Customers.refreshPlot(player)
 	deps.Tutorial.onPurchase(player, itemId)
 	-- Gebaeude bekommen im Client ein grosses Banner, alles andere eine Meldung
-	deps.Remotes.Notify:FireClient(player, { text = "✅ " .. item.name .. " gekauft!", kind = "purchase", itemId = itemId })
+	deps.Remotes.Notify:FireClient(player, { text = "✅ " .. item.name .. " – " .. Config.itemRoleText(item), kind = "purchase", itemId = itemId })
 	if stats and stats.stage > before then
 		local stage = Config.Stages[stats.stage]
 		-- Was ist mit der neuen Stufe neu kaufbar?
@@ -4500,93 +5153,6 @@ function Economy.purchaseItem(player: Player, itemId: any, source: string?): (bo
 	Economy.pushState(player)
 	deps.Data.requestSave(player)
 	return true, item.name .. " gekauft!"
-end
-
-function Economy.purchaseUpgrade(player: Player, upgradeId: any): (boolean, string)
-	if type(upgradeId) ~= "string" then
-		return false, "Ungültige Anfrage."
-	end
-	local upgrade = Config.UpgradesById[upgradeId]
-	if not upgrade then
-		return false, "Unbekanntes Upgrade."
-	end
-	local data = deps.Data.get(player)
-	if not data or not states[player] then
-		return false, "Dein Spielstand wird noch geladen."
-	end
-	local missing = Config.missingRequirements(upgrade.requires, data.Owned)
-	if #missing > 0 then
-		return false, Config.requirementText(missing)
-	end
-	local level = data.Upgrades[upgradeId] or 0
-	local cost = Config.upgradeCost(upgradeId, level)
-	if not cost then
-		return false, upgrade.name .. " ist bereits auf der Maximalstufe."
-	end
-	if not trySpend(player, cost) then
-		return false, string.format("Nicht genug Geld für %s (%s).", upgrade.name, Config.formatMoney(cost))
-	end
-	data.Upgrades[upgradeId] = level + 1
-	Economy.recompute(player)
-	deps.Customers.refreshPlot(player)
-	deps.Plots.refreshPads(player) -- Upgrade-Pad zeigt die naechste Stufe (oder verschwindet bei MAX)
-	deps.Tutorial.onPurchase(player, "upgrade:" .. upgradeId)
-	Economy.notify(player, string.format("⬆ %s – Stufe %d", upgrade.name, level + 1), "success")
-	-- sichtbarer Effekt am Verkaufsgebaeude (fuer alle Spieler)
-	deps.Remotes.Effect:FireAllClients({
-		kind = "upgrade",
-		plotIndex = deps.Plots.getIndex(player),
-		ownerUserId = player.UserId,
-		upgradeId = upgradeId,
-		level = level + 1,
-	})
-	Economy.pushState(player)
-	deps.Data.requestSave(player)
-	return true, upgrade.name .. " verbessert!"
-end
-
--------------------------------------------------------------------------------
--- Verkaeufe (wird NUR vom Kundensystem aufgerufen)
--------------------------------------------------------------------------------
--- Prueft den serverseitigen Cooldown fuer manuelle Verkaeufe
-function Economy.canManualSell(player: Player): boolean
-	local state = states[player]
-	if not state or not state.stats then
-		return false
-	end
-	local cooldown = state.stats.prepTime * Config.ManualSaleCooldownFactor
-	return os.clock() - state.lastManualSale >= cooldown
-end
-
-function Economy.markManualSale(player: Player)
-	local state = states[player]
-	if state then
-		state.lastManualSale = os.clock()
-	end
-end
-
--- Schreibt einen Verkauf gut. Der Betrag wird HIER berechnet, nie uebergeben.
--- manual = true, wenn der Spieler selbst bedient hat (sonst ein Mitarbeiter)
-function Economy.creditSale(player: Player, worldPosition: Vector3?, manual: boolean?): number
-	local state = states[player]
-	local data = deps.Data.get(player)
-	if not state or not data or not state.stats or state.stats.tier <= 0 then
-		return 0
-	end
-	local value = Config.saleValue(state.stats)
-	if Economy.addMoney(player, value, "sale") then
-		data.Stats.Sales += 1
-		deps.Remotes.SaleFx:FireClient(player, { amount = value, position = worldPosition, manual = manual == true })
-		deps.Tutorial.onSale(player)
-		deps.Quests.onEvent(player, "sale", 1)
-		Economy.addXP(player, Config.XP.sale * (manual and 2 or 1), "sale")
-		if manual then
-			data.Stats.ManualServes += 1
-			deps.Quests.onEvent(player, "serve", 1)
-		end
-		return value
-	end
-	return 0
 end
 
 -- Mitarbeiter-Menue: wie viele Mitarbeiter an der Theke stehen (-1 = automatisch)
@@ -4627,28 +5193,20 @@ function Economy.reward(player: Player, money: number, xp: number, label: string
 end
 
 -------------------------------------------------------------------------------
--- Passives Einkommen (Produktion, Fabrik, Lieferungen, Filialen)
+-- Spielzeit (das Einkommen selbst kommt aus KebabEarners)
 -------------------------------------------------------------------------------
 function Economy.start()
 	task.spawn(function()
 		local last = os.clock()
 		while true do
-			task.wait(Config.PassiveTickInterval)
-			local now = os.clock()
-			local dt = math.min(now - last, 5)
-			last = now
-			for player, state in states do
+			task.wait(1)
+			local t = os.clock()
+			local dt = math.min(t - last, 5)
+			last = t
+			for player in states do
 				local data = deps.Data.get(player)
-				if data and state.stats then
+				if data then
 					data.Stats.PlayTime += dt
-					if state.stats.passivePerSec > 0 then
-						state.passiveCarry += state.stats.passivePerSec * dt
-						local whole = math.floor(state.passiveCarry)
-						if whole >= 1 then
-							state.passiveCarry -= whole
-							Economy.addMoney(player, whole, "passive")
-						end
-					end
 				end
 			end
 		end
@@ -4656,7 +5214,7 @@ function Economy.start()
 end
 
 return Economy
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">KebabLayout</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">KebabLayout</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabLayout  (ModuleScript)
 	Ort: ServerScriptService > KebabLayout
 
@@ -4839,7 +5397,7 @@ Layout.PadPositions = {
 	drive_thru = Vector2.new(228, 75),
 	cold_storage = Vector2.new(-230, 185),
 	meat_line = Vector2.new(-235, 295),
-	bread_oven = Vector2.new(-115, 295),
+	bread_oven = Vector2.new(-180, 245),
 	factory = Vector2.new(110, 225),
 	packaging = Vector2.new(248, 185),
 	warehouse = Vector2.new(248, 278),
@@ -4853,15 +5411,50 @@ Layout.PadPositions = {
 	empire_monument = Vector2.new(0, 468),
 }
 
--- Upgrade-Pads: hinterer Teil des Kundenplatzes direkt neben der Theke
--- (hinter allen Warte-/Schalterwegen z <= 115, links der Laternen x = -21)
-Layout.UpgradePadPositions = {
-	price = Vector2.new(-50, 127),
-	speed = Vector2.new(-37, 127),
-	marketing = Vector2.new(-24, 127),
-	queue = Vector2.new(-50, 141),
-	training = Vector2.new(-37, 141),
-	production = Vector2.new(-24, 141),
+-- Kauf-Felder ohne eigenes Gebaeude (Maschinen, Mitarbeiter, Deko, Fahrzeuge):
+-- in den freien Streifen zwischen den Gebaeudezonen, nahe ihrem Geschaeft
+for id, p in {
+	-- Dönerstand: hinterer Kundenplatz (hinter allen Kundenwegen z <= 115)
+	sign_pylon = Vector2.new(-50, 127),
+	second_spit = Vector2.new(-37, 127),
+	employee_1 = Vector2.new(-24, 127),
+	sauce_bar = Vector2.new(-50, 141),
+	drinks_fridge = Vector2.new(-24, 141),
+	-- Sitzterrasse: Streifen zwischen Terrasse und Laden (x -170 .. -150)
+	employee_2 = Vector2.new(-160, 30),
+	flower_beds = Vector2.new(-160, 50),
+	flags = Vector2.new(-160, 90),
+	string_lights = Vector2.new(-160, 110),
+	-- Profikueche: Streifen z 150 .. 165
+	fryer = Vector2.new(-135, 157.5),
+	employee_3 = Vector2.new(-80, 157.5),
+	veggie_station = Vector2.new(-65, 157.5),
+	-- Drive-In: Streifen x 150 .. 165
+	employee_4 = Vector2.new(157.5, 100),
+	-- Fleischproduktion: Streifen z 235 .. 255
+	employee_5 = Vector2.new(-205, 245),
+	-- Doenerfabrik: Streifen z 130 .. 150
+	conveyor = Vector2.new(85, 140),
+	employee_6 = Vector2.new(135, 140),
+	-- Lieferdienst: Streifen x 130 .. 145
+	truck_1 = Vector2.new(137.5, 350),
+	truck_2 = Vector2.new(137.5, 392),
+	-- Doener-Konzern: Streifen x -170 .. -155
+	employee_7 = Vector2.new(-162.5, 448),
+} do
+	Layout.PadPositions[id] = p
+end
+
+-- Stationen der Geschaefte (rundes Upgrade-Feld + Anzeige), jeweils neben dem Gebaeude
+Layout.StationPositions = {
+	stand = Vector2.new(-37, 141),
+	terrace = Vector2.new(-160, 70),
+	kitchen = Vector2.new(-105, 157.5),
+	drive = Vector2.new(157.5, 75),
+	production = Vector2.new(-230, 245),
+	factory = Vector2.new(110, 140),
+	delivery = Vector2.new(137.5, 371),
+	empire = Vector2.new(-162.5, 425),
 }
 
 -------------------------------------------------------------------------------
@@ -4890,12 +5483,12 @@ Layout.PLOT_SPAWN = Vector3.new(26, 4, 16)
 Layout.TUTORIAL_PAD = Layout.PadPositions.stand
 
 return Layout
-]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX7"><Properties><string name="Name">KebabMain</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX8"><Properties><string name="Name">KebabMain</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabMain  (Script – serverseitig)
 	Ort: ServerScriptService > KebabMain
 
 	Startpunkt des Spiels. Verbindet alle Module:
-	  Welt bauen -> Shop-Pads -> Systeme starten -> Spieler verwalten.
+	  Welt bauen -> Systeme starten -> Spieler verwalten.
 
 	Erzeugt selbst alle RemoteEvents in ReplicatedStorage > KebabRemotes,
 	man muss sie also NICHT von Hand anlegen.
@@ -4917,13 +5510,14 @@ local Economy = require(modules:WaitForChild("KebabEconomy"))
 local Plots = require(modules:WaitForChild("KebabPlots"))
 local Customers = require(modules:WaitForChild("KebabCustomers"))
 local Tutorial = require(modules:WaitForChild("KebabTutorial"))
-local Shop = require(modules:WaitForChild("KebabShop"))
 local Monetization = require(modules:WaitForChild("KebabMonetization"))
 local Quests = require(modules:WaitForChild("KebabQuests"))
 local Quiz = require(modules:WaitForChild("KebabQuiz"))
 local Pets = require(modules:WaitForChild("KebabPets"))
 local Ambient = require(modules:WaitForChild("KebabAmbient"))
 local Daily = require(modules:WaitForChild("KebabDaily"))
+local Earners = require(modules:WaitForChild("KebabEarners"))
+local Rebirth = require(modules:WaitForChild("KebabRebirth"))
 local Materials = require(modules:WaitForChild("KebabMaterials"))
 
 -------------------------------------------------------------------------------
@@ -4964,16 +5558,17 @@ local dependencies = {
 	Plots = Plots,
 	Customers = Customers,
 	Tutorial = Tutorial,
-	Shop = Shop,
 	Monetization = Monetization,
 	Quests = Quests,
 	Quiz = Quiz,
 	Pets = Pets,
 	Ambient = Ambient,
 	Daily = Daily,
+	Earners = Earners,
+	Rebirth = Rebirth,
 	Remotes = Remotes,
 }
-for _, module in { Economy, Plots, Customers, Tutorial, Shop, Monetization, Quests, Quiz, Pets, Ambient, Daily } do
+for _, module in { Economy, Plots, Customers, Tutorial, Monetization, Quests, Quiz, Pets, Ambient, Daily, Earners, Rebirth } do
 	module.init(dependencies)
 end
 
@@ -4982,10 +5577,10 @@ StarterPlayer.CameraMaxZoomDistance = 260
 
 World.build()
 Materials.apply() -- optionale PBR-Texturen (nur wenn in MaterialService vorhanden)
-Shop.build()
 Data.start()
 Economy.start()
 Customers.start()
+Earners.start()
 Ambient.start() -- Besucher am Brunnen (braucht die NPC-Vorlagen der Kunden)
 Tutorial.startWatcher()
 Monetization.start()
@@ -5047,6 +5642,8 @@ local function onPlayerAdded(player: Player)
 	Customers.setupPlot(player, index)
 	Tutorial.start(player)
 	Pets.setup(player)
+	Earners.setup(player) -- Stationen, Offline-Einnahmen
+	Economy.recompute(player)
 	Quests.setup(player)
 	player:SetAttribute("XP", Data.get(player).XP)
 	player:SetAttribute("Ready", true)
@@ -5070,6 +5667,7 @@ local function onPlayerRemoving(player: Player)
 	if index then
 		Customers.clearPlot(index)
 	end
+	Earners.cleanup(player) -- merkt sich den Zeitpunkt fuer Offline-Einnahmen
 	Data.release(player) -- speichert und gibt die Sitzungssperre frei
 	Plots.release(player)
 	Economy.cleanup(player)
@@ -5122,8 +5720,11 @@ handlers.BuyItem = function(player: Player, payload)
 	return { ok = ok, message = message }
 end
 
-handlers.BuyUpgrade = function(player: Player, payload)
-	local ok, message = Economy.purchaseUpgrade(player, payload and payload.id)
+handlers.Rebirth = function(player: Player)
+	local ok, message = Rebirth.rebirth(player)
+	if ok then
+		teleportHome(player)
+	end
 	return { ok = ok, message = message }
 end
 
@@ -5249,7 +5850,7 @@ Remotes.Request.OnServerInvoke = function(player: Player, action: any, payload: 
 	end
 	return result
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">KebabMaterials</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">KebabMaterials</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabMaterials  (ModuleScript)
 	Ort: ServerScriptService > KebabMaterials
 
@@ -5363,7 +5964,7 @@ function Materials.apply(): number
 end
 
 return Materials
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">KebabMonetization</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">KebabMonetization</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabMonetization  (ModuleScript)
 	Ort: ServerScriptService > KebabMonetization
 
@@ -5519,7 +6120,7 @@ function Monetization.isConfigured(): boolean
 end
 
 return Monetization
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">KebabParts</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">KebabParts</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabParts  (ModuleScript)
 	Ort: ServerScriptService > KebabParts
 
@@ -5876,7 +6477,7 @@ function Parts.flowerBed(parent: Instance, cf: CFrame, length: number, width: nu
 end
 
 return Parts
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">KebabPets</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">KebabPets</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPets  (ModuleScript)
 	Ort: ServerScriptService > KebabPets
 
@@ -6290,7 +6891,7 @@ function Pets.cleanup(player: Player)
 end
 
 return Pets
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">KebabPlots</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">KebabPlots</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPlots  (ModuleScript)
 	Ort: ServerScriptService > KebabPlots
 
@@ -6430,7 +7031,7 @@ function Plots.clear(index: number)
 	if not folder then
 		return
 	end
-	for _, name in { "Buildings", "Pads", "NPCs", "Service" } do
+	for _, name in { "Buildings", "Pads", "NPCs", "Service", "Stations" } do
 		local child = folder:FindFirstChild(name)
 		if child then
 			child:ClearAllChildren()
@@ -6675,7 +7276,7 @@ function Plots.makePad(parent: Instance, position: Vector3, item, ownerUserId: n
 	end
 	local rim = Config.CategoryColors[item.category] or Color3.fromRGB(255, 205, 60)
 	local base, button = padBody(model, position, rim, Config.ItemIcons[item.id] or "🛒", 1)
-	Plots.makePadBillboard(base, item.name, Config.formatMoney(item.price), item.desc or "", item.category)
+	Plots.makePadBillboard(base, item.name, Config.formatMoney(item.price), Config.itemRoleText(item), item.category)
 	local prompt = buyPrompt(base, actionText, item.name .. " – " .. Config.formatMoney(item.price), ownerUserId)
 	prompt:SetAttribute("ItemId", item.id)
 	model.PrimaryPart = base
@@ -6683,37 +7284,41 @@ function Plots.makePad(parent: Instance, position: Vector3, item, ownerUserId: n
 	return model, prompt, button
 end
 
--- Texte eines Upgrade-Pads (Name, Preis, Stufe + Wirkung)
-local function upgradeTexts(upgrade, level: number, cost: number): (string, string, string)
-	return upgrade.icon .. " " .. upgrade.name,
-		Config.formatMoney(cost),
-		string.format("Stufe %d → %d  ·  %s", level, level + 1, upgrade.desc)
-end
-
--- Erzeugt ein Upgrade-Pad (jedes Betreten kauft die naechste Stufe)
-function Plots.makeUpgradePad(parent: Instance, position: Vector3, upgrade, level: number, cost: number, ownerUserId: number, backRow: boolean)
-	local model = Instance.new("Model")
-	model.Name = "UpPad_" .. upgrade.id
-	model:SetAttribute("UpgradeId", upgrade.id)
-	model:SetAttribute("OwnerUserId", ownerUserId)
-	model:SetAttribute("Level", level)
-	model:SetAttribute("Cost", cost)
-	local base, button = padBody(model, position, Config.CategoryColors.Upgrades, upgrade.icon, 0.8)
-	local title, price, desc = upgradeTexts(upgrade, level, cost)
-	Plots.makePadBillboard(base, title, price, desc, "Upgrade", { small = true, height = if backRow then 8 else 5 })
-	local prompt = buyPrompt(base, "Verbessern", upgrade.name .. " – " .. price, ownerUserId)
-	prompt:SetAttribute("UpgradeId", upgrade.id)
-	model.PrimaryPart = base
-	model.Parent = parent
-	return model, prompt, button
-end
-
-function Plots.upgradePadWorldPosition(index: number, upgradeId: string): Vector3?
-	local p = Layout.UpgradePadPositions[upgradeId]
+-- Station eines Geschaefts: rundes Feld (draufstehen = Stufen kaufen) und
+-- ProximityPrompt "Verkaufen" (startet einen Durchlauf, solange kein Manager da ist).
+-- Die Anzeige darueber baut der Client (KebabEarnerBoards) aus den Attributen.
+function Plots.stationWorldPosition(index: number, earnerId: string): Vector3?
+	local p = Layout.StationPositions[earnerId]
 	if not p then
 		return nil
 	end
 	return Plots.getFrame(index):PointToWorldSpace(Vector3.new(p.X, surfaceAt(p.X, p.Y), p.Y))
+end
+
+function Plots.makeStation(parent: Instance, index: number, earner, ownerUserId: number): (Model?, ProximityPrompt?, BasePart?)
+	local position = Plots.stationWorldPosition(index, earner.id)
+	if not position then
+		return nil, nil, nil
+	end
+	local model = Instance.new("Model")
+	model.Name = "Station_" .. earner.id
+	model:SetAttribute("EarnerId", earner.id)
+	model:SetAttribute("OwnerUserId", ownerUserId)
+	local base, button = padBody(model, position, earner.color, "⬆", 0.95)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "SellPrompt"
+	prompt.ActionText = "Verkaufen"
+	prompt.ObjectText = earner.icon .. " " .. earner.name
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("OwnerUserId", ownerUserId)
+	prompt.Parent = base
+	model.PrimaryPart = base
+	model:AddTag("KebabStation")
+	model.Parent = parent
+	return model, prompt, button
 end
 
 --[[
@@ -6737,7 +7342,7 @@ function Plots.addBlueprint(player: Player, item, padModel: Model)
 	local mods = (state and state.bonus and state.bonus.mods) or {}
 	local ctx = {
 		owned = owned,
-		stats = Config.computeStats(owned, data.Upgrades, passes, mods),
+		stats = Config.computeStats(owned, {}, passes, mods),
 		passes = passes,
 		ownerName = player.DisplayName,
 		plotIndex = index,
@@ -6806,94 +7411,6 @@ function Plots.addBlueprint(player: Player, item, padModel: Model)
 	end
 end
 
--- Upgrade-Pads: sichtbar, sobald das Upgrade freigeschaltet und nicht ausgereizt ist.
--- Draufsteigen kauft EINE Stufe; fuer die naechste muss man kurz heruntergehen
--- (kein versehentliches Mehrfachkaufen). Der Server prueft Geld und Stufe.
-local REARM_DISTANCE = 6.5
-
-local function refreshUpgradePads(player: Player, index: number, padsFolder: Folder, data)
-	for _, upgrade in Config.Upgrades do
-		local existing = padsFolder:FindFirstChild("UpPad_" .. upgrade.id)
-		local level = data.Upgrades[upgrade.id] or 0
-		local cost = Config.upgradeCost(upgrade.id, level)
-		local unlocked = #Config.missingRequirements(upgrade.requires, data.Owned) == 0
-		local wanted = unlocked and cost ~= nil and Layout.UpgradePadPositions[upgrade.id] ~= nil
-		if not wanted then
-			if existing then
-				existing:Destroy()
-			end
-		elseif existing then
-			-- neue Stufe: Schild und Prompt aktualisieren
-			if existing:GetAttribute("Level") ~= level then
-				existing:SetAttribute("Level", level)
-				existing:SetAttribute("Cost", cost)
-				local title, price, desc = upgradeTexts(upgrade, level, cost :: number)
-				local info = existing:FindFirstChild("PadInfo", true)
-				local card = info and info:FindFirstChild("Card")
-				if card then
-					(card:FindFirstChild("Title") :: TextLabel).Text = title;
-					(card:FindFirstChild("Price") :: TextLabel).Text = price;
-					(card:FindFirstChild("Desc") :: TextLabel).Text = desc
-				end
-				local prompt = existing:FindFirstChild("BuyPrompt", true)
-				if prompt and prompt:IsA("ProximityPrompt") then
-					prompt.ObjectText = upgrade.name .. " – " .. price
-				end
-			end
-		else
-			local position = Plots.upgradePadWorldPosition(index, upgrade.id) :: Vector3
-			local backRow = (Layout.UpgradePadPositions[upgrade.id] :: Vector2).Y > 134
-			local padModel, prompt, button = Plots.makeUpgradePad(padsFolder, position, upgrade, level, cost :: number, player.UserId, backRow)
-			local upgradeId = upgrade.id
-			local lastUse, lastDenied = 0, 0
-			local armed = true
-			local function rearmWhenLeft()
-				task.spawn(function()
-					while padModel.Parent do
-						task.wait(0.25)
-						local character = player.Character
-						local root = character and character:FindFirstChild("HumanoidRootPart")
-						if not root or not root:IsA("BasePart") then
-							break
-						end
-						local offset = root.Position - button.Position
-						if Vector3.new(offset.X, 0, offset.Z).Magnitude > REARM_DISTANCE then
-							break
-						end
-					end
-					armed = true
-				end)
-			end
-			local function tryBuy(who: Player, viaPrompt: boolean)
-				if who ~= player or os.clock() - lastUse < PAD_COOLDOWN or (not viaPrompt and not armed) then
-					return
-				end
-				lastUse = os.clock()
-				local ok, message = deps.Economy.purchaseUpgrade(player, upgradeId)
-				if ok then
-					if not viaPrompt then
-						armed = false
-						rearmWhenLeft()
-					end
-				elseif viaPrompt or os.clock() - lastDenied > 3 then
-					lastDenied = os.clock()
-					deps.Remotes.Effect:FireClient(player, { kind = "padDenied", upgradeId = upgradeId, plotIndex = index, message = message })
-				end
-			end
-			prompt.Triggered:Connect(function(who)
-				tryBuy(who, true)
-			end)
-			button.Touched:Connect(function(hit)
-				local character = hit.Parent
-				local who = character and Players:GetPlayerFromCharacter(character)
-				if who then
-					tryBuy(who, false)
-				end
-			end)
-		end
-	end
-end
-
 -- Zeigt fuer den Besitzer genau die Pads, die jetzt kaufbar sind
 function Plots.refreshPads(player: Player)
 	local index = playerPlot[player]
@@ -6923,7 +7440,11 @@ function Plots.refreshPads(player: Player)
 			local position = Plots.padWorldPosition(index, item.id) :: Vector3
 			local action = if item.id == "stand" then "Bauen" else "Kaufen"
 			local padModel, prompt, button = Plots.makePad(padsFolder, position, item, player.UserId, action)
-			Plots.addBlueprint(player, item, padModel)
+			-- Bauplan-Hologramm nur beim allerersten Kauf (Tutorial) – sonst wuerden
+			-- vier grosse Hologramme gleichzeitig das Grundstueck zustellen
+			if item.id == "stand" then
+				Plots.addBlueprint(player, item, padModel)
+			end
 			local itemId = item.id
 			local lastUse, lastDenied = 0, 0
 			local function tryBuy(who: Player, viaPrompt: boolean)
@@ -6951,7 +7472,6 @@ function Plots.refreshPads(player: Player)
 			end)
 		end
 	end
-	refreshUpgradePads(player, index, padsFolder, data)
 end
 
 -- Weltposition des Tutorial-Pads (fuer den Pfeil)
@@ -6978,7 +7498,7 @@ function Plots.tutorialSpawnCFrame(index: number): CFrame
 end
 
 return Plots
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">KebabQuests</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">KebabQuests</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabQuests  (ModuleScript)
 	Ort: ServerScriptService > KebabQuests
 
@@ -7042,16 +7562,33 @@ local function milestoneProgress(quest, data, stats): number
 			count += 1
 		end
 		return count
+	elseif kind == "managers" then
+		local count = 0
+		for _, earner in Config.Earners do
+			if data.Owned[earner.managerItem] then
+				count += 1
+			end
+		end
+		return count
+	elseif kind == "rebirths" then
+		return data.Rebirths or 0
 	elseif kind == "hatched" then
 		return data.Pets.Hatched
 	elseif kind == "upgrades" then
+		-- gekaufte Geschaeftsstufen (ueber Stufe 1 hinaus)
 		local total = 0
-		for _, level in data.Upgrades do
-			total += level
+		for _, level in data.Earners do
+			total += math.max(0, level - 1)
 		end
 		return total
 	end
 	return 0
+end
+
+-- Geld-Belohnung eines Meilensteins: festgelegt, aber mindestens 1 Minute Einkommen
+local function milestoneMoney(quest, stats): number
+	local income = stats and stats.estimatedIncome or 0
+	return math.max(quest.money, math.floor(income * 60))
 end
 
 -------------------------------------------------------------------------------
@@ -7149,7 +7686,7 @@ function Quests.claim(player: Player, questId: any): (boolean, string)
 			return false, "Diese Aufgabe ist noch nicht erledigt."
 		end
 		data.Quests.Claimed[questId] = true -- zuerst markieren, dann belohnen (kein Doppel-Abholen)
-		deps.Economy.reward(player, math.floor(milestone.money * multiplier), milestone.xp, milestone.name)
+		deps.Economy.reward(player, math.floor(milestoneMoney(milestone, stats) * multiplier), milestone.xp, milestone.name)
 		dirty[player] = true
 		deps.Data.requestSave(player)
 		return true, "Belohnung erhalten!"
@@ -7212,7 +7749,7 @@ function Quests.snapshot(player: Player)
 			desc = quest.desc,
 			progress = math.min(progress, quest.target),
 			target = quest.target,
-			money = math.floor(quest.money * multiplier),
+			money = math.floor(milestoneMoney(quest, stats) * multiplier),
 			xp = quest.xp,
 			claimed = claimed,
 			done = done,
@@ -7297,7 +7834,7 @@ function Quests.start()
 end
 
 return Quests
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">KebabQuiz</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">KebabQuiz</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabQuiz  (ModuleScript)
 	Ort: ServerScriptService > KebabQuiz
 
@@ -7504,7 +8041,7 @@ function Quiz.cleanup(player: Player)
 end
 
 return Quiz
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">KebabQuizData</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">KebabQuizData</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabQuizData  (ModuleScript)
 	Ort: ServerScriptService > KebabQuizData
 
@@ -7631,88 +8168,89 @@ return {
 		answers = { "Wie gut die Erwartungen der Kunden erfüllt werden", "Wie viele Mitarbeiter es gibt", "Wie groß der Laden ist", "Wie teuer die Miete ist" }, correct = 1,
 		explanation = "Zufriedene Kunden kommen wieder und empfehlen dich weiter." },
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">KebabShop</string><ProtectedString name="Source"><![CDATA[--[[
-	KebabShop  (ModuleScript)
-	Ort: ServerScriptService > KebabShop
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">KebabRebirth</string><ProtectedString name="Source"><![CDATA[--[[
+	KebabRebirth  (ModuleScript)
+	Ort: ServerScriptService > KebabRebirth
 
-	Kauf-Pads im zentralen Kaufzentrum rund um den Kreisverkehr.
-	Die Pads sind fuer alle Spieler gleich. Wer den Kauf-Knopf benutzt, kauft
-	FUER SICH SELBST (fuer das eigene Grundstueck) – niemand kann versehentlich
-	fuer andere kaufen. Geprueft wird alles in KebabEconomy.purchaseItem.
-
-	Hier gibt es bewusst KEIN "Draufsteigen = kaufen", nur einen
-	gedrueckt zu haltenden Knopf (ProximityPrompt): auf dem belebten Platz soll
-	niemand aus Versehen etwas kaufen.
-	Der Kaufstatus (gekauft / gesperrt / zu teuer) wird pro Spieler lokal im
-	Client angezeigt.
+	Rebirth mit Investoren (Idle-Tycoon-Prinzip):
+	  * Aus dem gesamten Geschaeftseinkommen ergeben sich Investoren:
+	      Investoren gesamt = floor((Einkommen gesamt / divisor) ^ power)
+	  * Beim Rebirth bekommt man die neuen Investoren dazu; jeder bringt
+	    dauerhaft +2 % auf alle Geschaefte.
+	  * Zurueckgesetzt werden Geld, Kauf-Felder/Gebaeude und Geschaeftsstufen.
+	    Bleiben: Investoren, Pets, XP/Level, Quests, Tagesbonus, Einstellungen.
+	Alles wird auf dem Server geprueft; der Client schickt nur "Rebirth".
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
-local Parts = require(script.Parent:WaitForChild("KebabParts"))
 
-local Shop = {}
+local Rebirth = {}
 
-local deps -- { World, Plots, Economy }
+local deps -- { Data, Economy, Plots, Earners, Customers, Pets, Quests, Remotes }
 
-function Shop.init(dependencies)
+function Rebirth.init(dependencies)
 	deps = dependencies
 end
 
-function Shop.build()
-	local root = workspace:FindFirstChild("KebabWorld")
-	if not root then
-		return
+function Rebirth.snapshot(player: Player)
+	local data = deps.Data.get(player)
+	if not data then
+		return nil
 	end
-	local shopFolder = Parts.folder(root, "ShopPads")
-	shopFolder:ClearAllChildren()
-
-	local byCategory = {}
-	for _, item in Config.Items do
-		if item.location == "center" then
-			byCategory[item.category] = byCategory[item.category] or {}
-			table.insert(byCategory[item.category], item)
-		end
-	end
-
-	for category, items in byCategory do
-		local slots = deps.World.ShopPadSlots[category]
-		if not slots then
-			warn("[KebabShop] Kein Pavillon fuer Kategorie " .. category)
-			continue
-		end
-		if #items > #slots then
-			warn(string.format("[KebabShop] Zu viele Items in %s (%d > %d)", category, #items, #slots))
-		end
-		local folder = Parts.folder(shopFolder, category)
-		for i, item in items do
-			local position = slots[i]
-			if not position then
-				break
-			end
-			local _, prompt = deps.Plots.makePad(folder, position, item, nil, "Kaufen")
-			prompt.HoldDuration = 0.6
-			prompt:SetAttribute("CenterPad", true)
-			local itemId = item.id
-			local lastUse = {}
-			prompt.Triggered:Connect(function(player)
-				if os.clock() - (lastUse[player] or 0) < 1 then
-					return
-				end
-				lastUse[player] = os.clock()
-				local ok, message = deps.Economy.purchaseItem(player, itemId, "center")
-				if not ok then
-					-- kurze Rueckmeldung direkt am Pad (wackeln, rot aufleuchten)
-					deps.Remotes.Effect:FireClient(player, { kind = "padDenied", itemId = itemId, center = true, message = message })
-				end
-			end)
-		end
-	end
+	local total = Config.investorsFor(data.LifetimeEarned)
+	local gain = math.max(0, total - data.Investors)
+	-- Wie viel Einkommen braucht man fuer den naechsten Investor?
+	local nextAt = Config.Rebirth.divisor * ((data.Investors + gain + 1) ^ (1 / Config.Rebirth.power))
+	return {
+		investors = data.Investors,
+		gain = gain,
+		rebirths = data.Rebirths,
+		bonusPct = data.Investors * Config.Rebirth.bonusPerInvestor * 100,
+		bonusAfterPct = (data.Investors + gain) * Config.Rebirth.bonusPerInvestor * 100,
+		nextInvestorAt = nextAt,
+		lifetime = data.LifetimeEarned,
+	}
 end
 
-return Shop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">KebabStructures</string><ProtectedString name="Source"><![CDATA[--[[
+function Rebirth.rebirth(player: Player): (boolean, string)
+	local data = deps.Data.get(player)
+	local index = deps.Plots.getIndex(player)
+	if not data or not index then
+		return false, "Dein Spielstand wird noch geladen."
+	end
+	local total = Config.investorsFor(data.LifetimeEarned)
+	local gain = total - data.Investors
+	if gain < 1 then
+		return false, "Noch keine neuen Investoren – verdiene mehr Geld!"
+	end
+	-- zuerst den neuen Stand festschreiben (ohne Wartezeit dazwischen)
+	data.Investors = total
+	data.Rebirths += 1
+	data.Money = Config.StartMoney
+	data.RunEarned = 0
+	data.Owned = {}
+	data.Earners = {}
+	data.Tutorial.Step = math.max(data.Tutorial.Step, 5)
+	-- Grundstueck leeren und neu aufbauen (nur das Start-Feld bleibt)
+	deps.Earners.reset(player)
+	deps.Customers.clearPlot(index)
+	deps.Plots.clear(index)
+	deps.Economy.recompute(player)
+	deps.Plots.restore(player)
+	deps.Customers.setupPlot(player, index)
+	deps.Earners.recompute(player)
+	deps.Quests.refresh(player)
+	deps.Economy.notify(player, string.format("🔁 Rebirth! +%d Investoren – jetzt +%d %% auf alles.", gain, math.floor(total * Config.Rebirth.bonusPerInvestor * 100 + 0.5)), "stage")
+	deps.Remotes.Effect:FireAllClients({ kind = "rebirth", plotIndex = index, ownerUserId = player.UserId, investors = total, gain = gain })
+	deps.Economy.pushState(player)
+	deps.Data.requestSave(player)
+	return true, "Rebirth erfolgreich!"
+end
+
+return Rebirth
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">KebabStructures</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabStructures  (ModuleScript)
 	Ort: ServerScriptService > KebabStructures
 
@@ -9055,7 +9593,7 @@ end
 Structures.Builder = Builder
 
 return Structures
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">KebabTutorial</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">KebabTutorial</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabTutorial  (ModuleScript)
 	Ort: ServerScriptService > KebabTutorial
 
@@ -9067,17 +9605,17 @@ return Structures
 	     "Los geht's" bringt den Spieler DIREKT vor seinen ersten Baupunkt.
 	  1  (alte Version: zum Grundstueck laufen) -> wird automatisch zu 2
 	  2  Ersten Doenerstand bauen (Pad betreten oder "Bauen" halten)
-	  3  Ersten Doener verkaufen – ein Kunde kommt sofort durch das Tor
-	  4  Stand verbessern (irgendein Kauf oder Upgrade). Nach dem ersten
-	     Verkauf gibt es einmalig einen Startbonus, damit das sofort klappt.
+	  3  Ersten Doener verkaufen: an der Station des Doenerstands Taste E
+	     (startet einen Durchlauf, danach gibt es Geld)
+	  4  Stand verbessern: auf das Stationsfeld stellen (kauft Stufe 2) oder
+	     irgendein Kauf-Feld. Nach dem ersten Verkauf gibt es einmalig einen
+	     Startbonus, damit das sofort klappt.
 	  5  Fertig
 	Erledigt der Spieler etwas schon vorher selbst, wird der Schritt
 	uebersprungen. "Ueberspringen" beendet das Tutorial jederzeit.
 ]]
 
 local Players = game:GetService("Players")
-
-local Layout = require(script.Parent:WaitForChild("KebabLayout"))
 
 local Tutorial = {}
 
@@ -9086,7 +9624,7 @@ local DONE = 5
 local GOTO_COOLDOWN = 3
 
 Tutorial.DONE = DONE
-Tutorial.START_BONUS = 185 -- reicht genau fuer das erste Upgrade (Geheimrezept, $250)
+Tutorial.START_BONUS = 25 -- direkt danach sind Stufe 2 und das erste Kauf-Feld bezahlbar
 
 local lastGoto: { [Player]: number } = {}
 
@@ -9107,13 +9645,9 @@ local function targetFor(player: Player, step: number): Vector3?
 	end
 	if step == 1 or step == 2 then
 		return deps.Plots.tutorialTarget(index)
-	elseif step == 3 then
-		-- vor dem ersten Bestellschalter (dort steht der Spieler zum Verkaufen)
-		local frame = deps.Plots.getFrame(index)
-		return frame:PointToWorldSpace(Vector3.new(Layout.SLOT_X - 2, Layout.PAVE_TOP + 1, Layout.SlotZ[1][1]))
-	elseif step == 4 then
-		-- erstes Upgrade: rundes Feld "Geheimrezept" neben der Theke
-		local position = deps.Plots.upgradePadWorldPosition(index, "price")
+	elseif step == 3 or step == 4 then
+		-- Station des Doenerstands (Taste E = verkaufen, Feld = Stufe kaufen)
+		local position = deps.Plots.stationWorldPosition(index, "stand")
 		return position and position + Vector3.new(0, 1, 0) or nil
 	end
 	return nil
@@ -9160,9 +9694,6 @@ local function setStep(player: Player, step: number, extra: { [string]: any }?)
 		return
 	end
 	data.Tutorial.Step = step
-	if step == 3 then
-		deps.Customers.spawnTutorialCustomer(player)
-	end
 	Tutorial.send(player, extra)
 	deps.Economy.pushState(player)
 	if step == DONE then
@@ -9177,8 +9708,8 @@ local function purchasesBesidesStand(data): number
 			count += 1
 		end
 	end
-	for _, level in data.Upgrades do
-		count += level
+	for _, level in data.Earners do
+		count += math.max(0, level - 1)
 	end
 	return count
 end
@@ -9204,9 +9735,6 @@ function Tutorial.start(player: Player)
 			step = DONE
 		end
 		data.Tutorial.Step = step
-		if step == 3 then
-			deps.Customers.spawnTutorialCustomer(player)
-		end
 	end
 	Tutorial.send(player)
 end
@@ -9307,7 +9835,7 @@ function Tutorial.startWatcher()
 end
 
 return Tutorial
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">KebabWorld</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">KebabWorld</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabWorld  (ModuleScript)
 	Ort: ServerScriptService > KebabWorld
 
@@ -10004,7 +10532,7 @@ local function buildShopCenter(root: Instance)
 		end
 		World.ShopPadSlots[quadrant.category] = slots
 
-		-- Info-Terminal: oeffnet das Shop-Menue (wird im Client ausgewertet)
+		-- Info-Terminal: oeffnet den Shop (Game Passes, wird im Client ausgewertet)
 		local terminalPos = W(179, 98) + Vector3.new(0, top + 0.4, 0)
 		local terminalCf = CFrame.lookAt(terminalPos, Vector3.new(0, terminalPos.Y, 0))
 		local terminal = Parts.block(q, "ShopTerminal", terminalCf * CFrame.new(0, 2.5, 0), Vector3.new(4, 5, 1.5), C.DarkMetal, Enum.Material.Metal)
@@ -10469,18 +10997,16 @@ function World.build()
 end
 
 return World
-]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX38"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX37"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX20"><Properties><string name="Name">KebabClient</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX39"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX38"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX21"><Properties><string name="Name">KebabClient</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabClient  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabClient
-	Benoetigt im selben Ordner: KebabUIKit, KebabPanels, KebabHatch, KebabFX (ModuleScripts)
+	Benoetigt im selben Ordner: KebabUIKit, KebabPanels, KebabHatch, KebabFX, KebabEarnerBoards (ModuleScripts)
 
-	Hauptoberflaeche:
-	  * HUD: Geld (Zaehl-Animation, fliegende Muenzen), Einnahmen/s, Level mit
-	    XP-Balken, Unternehmensstufe, Mitarbeiter
-	  * Ziel-Karte: naechster Meilenstein (mit "Abholen") und naechster Kauf
-	    (Geld-Fortschritt, Wegweiser-Pfeil zum Pad)
-	  * Menueleisten links (Shop, Upgrades, Team, Pets, Aufgaben) und rechts
-	    (Quiz, Robux, Uebersicht, Heim, Markt, Optionen)
+	Hauptoberflaeche (bewusst aufgeraeumt):
+	  * HUD oben: Geld (Zaehl-Animation), Einkommen pro Sekunde, Level
+	  * Kacheln links (Shop, Pets, Rebirth, Bonus) und rechts (Aufgaben, Optionen)
+	  * unten: naechster Kauf mit Fortschritt und Wegweiser zum Feld
+	  * Anzeigen ueber den Geschaefts-Stationen (KebabEarnerBoards)
 	  * Meldungen und grosse Banner (Bau, Stufe, Geldziele) mit Konfetti
 	  * Tutorial: kompakte Begruessung, Schritt-Leiste mit Fortschrittspunkten,
 	    3D-Pfeil + Markierung, "Hinbringen", Hilfe-Hinweise bei Stillstand
@@ -10501,9 +11027,8 @@ local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
 local Panels = require(script.Parent:WaitForChild("KebabPanels"))
 local Hatch = require(script.Parent:WaitForChild("KebabHatch"))
 local FX = require(script.Parent:WaitForChild("KebabFX"))
-local StandBoard = require(script.Parent:WaitForChild("KebabStandBoard"))
+local EarnerBoards = require(script.Parent:WaitForChild("KebabEarnerBoards"))
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
-local QuestConfig = require(ReplicatedStorage:WaitForChild("KebabQuestConfig"))
 local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
 local Request = remotes:WaitForChild("Request") :: RemoteFunction
 
@@ -10622,45 +11147,34 @@ local function toast(text: string, kind: string?)
 end
 
 -------------------------------------------------------------------------------
--- HUD
+-- HUD: oben Geld + Einkommen, darunter Level. Bewusst schlicht.
 -------------------------------------------------------------------------------
-local hud = new("Frame", { Name = "HUD", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(470, 190), BackgroundTransparency = 1, Parent = gui })
+local hud = new("Frame", { Name = "HUD", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(400, 110), BackgroundTransparency = 1, Parent = gui })
 Kit.addScale(hud)
 
-local moneyPill = new("Frame", { Name = "MoneyPill", Size = UDim2.fromOffset(470, 64), BackgroundColor3 = T.Panel, Parent = hud }, {
+local moneyPill = new("Frame", { Name = "MoneyPill", Size = UDim2.fromOffset(400, 66), BackgroundColor3 = T.Panel, Parent = hud }, {
 	Kit.corner(22), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel),
 })
 Kit.shadow(moneyPill, 5, 22, 0.45)
-local coin = Kit.iconCircle(moneyPill, "💰", Color3.fromRGB(255, 200, 40), 50, UDim2.fromOffset(8, 7))
-local moneyLabel = label({ Name = "Money", Text = "$0", Font = Kit.TitleFont, TextSize = 42, TextColor3 = T.Money, Outline = 3.5, Size = UDim2.new(1, -210, 1, 0), Position = UDim2.fromOffset(68, 0), Parent = moneyPill })
-local incomeLabel = label({ Text = "+$0/s", Font = Kit.BoldFont, TextSize = 20, TextColor3 = Color3.fromRGB(255, 240, 140), TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(140, 64), Position = UDim2.new(1, -152, 0, 0), Parent = moneyPill })
+local coin = Kit.iconCircle(moneyPill, "💰", Color3.fromRGB(255, 200, 40), 50, UDim2.fromOffset(8, 8))
+local moneyLabel = label({ Name = "Money", Text = "$0", Font = Kit.TitleFont, TextSize = 42, TextColor3 = T.Money, Outline = 3.5, Size = UDim2.new(1, -190, 1, 0), Position = UDim2.fromOffset(68, 0), Parent = moneyPill })
+local incomeLabel = label({ Name = "Income", Text = "+$0/s", Font = Kit.BoldFont, TextSize = 20, TextColor3 = Color3.fromRGB(255, 240, 140), TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(120, 66), Position = UDim2.new(1, -132, 0, 0), Parent = moneyPill })
 local floatHolder = new("Frame", { Size = UDim2.fromOffset(200, 40), Position = UDim2.new(0, 68, 1, -8), BackgroundTransparency = 1, Parent = moneyPill })
 
-local infoRow = new("Frame", { Position = UDim2.fromOffset(0, 72), Size = UDim2.fromOffset(470, 38), BackgroundTransparency = 1, Parent = hud })
-local levelPill = new("Frame", { Name = "LevelPill", Size = UDim2.fromOffset(150, 38), BackgroundColor3 = T.Purple, Parent = infoRow }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Purple, 0.15), Kit.darken(T.Purple, 0.2)) })
-local levelLabel = label({ Text = "⭐ Lv 1", Font = Kit.TitleFont, TextSize = 17, Size = UDim2.fromOffset(64, 38), Position = UDim2.fromOffset(10, 0), Parent = levelPill })
-local _, setXP = Kit.progressBar(levelPill, UDim2.fromOffset(72, 11), UDim2.fromOffset(68, 16), T.Purple)
-local stagePill = new("Frame", { Position = UDim2.fromOffset(158, 0), Size = UDim2.fromOffset(234, 38), BackgroundColor3 = T.Orange, Parent = infoRow }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Orange, 0.15), Kit.darken(T.Orange, 0.2)) })
-local stageLabel = label({ Text = "🏢 Stufe 0", Font = Kit.BoldFont, TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(10, 0), Parent = stagePill })
-local staffPill = new("Frame", { Position = UDim2.fromOffset(400, 0), Size = UDim2.fromOffset(70, 38), BackgroundColor3 = T.Teal, Parent = infoRow }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Teal, 0.15), Kit.darken(T.Teal, 0.2)) })
-local staffLabel = label({ Text = "👨‍🍳 0", Font = Kit.BoldFont, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = staffPill })
+local levelPill = new("Frame", { Name = "LevelPill", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(170, 34), BackgroundColor3 = T.Purple, Parent = hud }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Purple, 0.15), Kit.darken(T.Purple, 0.2)) })
+local levelLabel = label({ Text = "⭐ Lv 1", Font = Kit.TitleFont, TextSize = 17, Size = UDim2.fromOffset(70, 34), Position = UDim2.fromOffset(10, 0), Parent = levelPill })
+local _, setXP = Kit.progressBar(levelPill, UDim2.fromOffset(80, 10), UDim2.fromOffset(80, 14), T.Gold)
 
--- Ziel-Karte: Zeile 1 = Meilenstein, Zeile 2 = naechster Kauf
-local goalCard = new("Frame", { Name = "GoalCard", Position = UDim2.fromOffset(0, 116), Size = UDim2.fromOffset(470, 74), BackgroundColor3 = T.Panel, Visible = false, Parent = hud }, {
-	Kit.corner(16), Kit.outline(3), Kit.gradient(T.PanelTop, T.Panel),
+-- Naechster Kauf (unten in der Mitte): Symbol, Name, Preis-Fortschritt, Wegweiser
+local nextPill = new("Frame", { Name = "NextPurchase", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(440, 70), BackgroundColor3 = T.Panel, Visible = false, Parent = gui }, {
+	Kit.corner(18), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel),
 })
-local goalIcon = Kit.iconCircle(goalCard, "🎯", T.Orange, 34, UDim2.fromOffset(6, 4))
-local goalIconLabel = goalIcon:FindFirstChildOfClass("TextLabel") :: TextLabel
-local goalButton = new("TextButton", { Name = "GoalRow", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, -10, 0, 42), Position = UDim2.fromOffset(0, 0), ZIndex = 2, Parent = goalCard })
-local goalTitle = label({ Name = "GoalTitle", Text = "", Font = Kit.BoldFont, TextSize = 14, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -150, 0, 18), Position = UDim2.fromOffset(46, 3), ZIndex = 3, Parent = goalCard })
-local _, setGoalProgress = Kit.progressBar(goalCard, UDim2.fromOffset(46, 23), UDim2.new(1, -160, 0, 14), T.Gold, 3)
-local goalReward = label({ Name = "GoalReward", Text = "", Font = Kit.BoldFont, TextSize = 13, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(100, 18), Position = UDim2.new(1, -108, 0, 3), ZIndex = 3, Parent = goalCard })
-local claimFace, claimControl = Kit.button({ Name = "ClaimGoal", Text = "🎁 Abholen", TextSize = 15, Color = T.Green, Size = UDim2.fromOffset(104, 32), Position = UDim2.new(1, -110, 0, 6), ZIndex = 4, Parent = goalCard }, function() end)
-claimControl.Holder.Visible = false
-local buyRow = new("TextButton", { Name = "BuyRow", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, -56, 0, 30), Position = UDim2.fromOffset(0, 42), ZIndex = 2, Parent = goalCard })
-local buyLabel = label({ Name = "BuyLabel", Text = "", Font = Kit.BoldFont, TextSize = 13, TextColor3 = T.SubText, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -230, 0, 24), Position = UDim2.fromOffset(12, 45), ZIndex = 3, Parent = goalCard })
-local _, setBuyProgress = Kit.progressBar(goalCard, UDim2.new(1, -214, 0, 50), UDim2.fromOffset(160, 14), T.Green, 3)
-local navFace, navControl = Kit.button({ Name = "NavButton", Text = "📍", TextSize = 18, Color = T.Blue, Size = UDim2.fromOffset(42, 30), Position = UDim2.new(1, -48, 0, 42), ZIndex = 4, Parent = goalCard }, function() end)
+Kit.addScale(nextPill)
+local nextIcon = Kit.iconCircle(nextPill, "🛒", Color3.fromRGB(235, 238, 248), 50, UDim2.fromOffset(10, 10))
+local nextIconLabel = nextIcon:FindFirstChildOfClass("TextLabel") :: TextLabel
+local nextTitle = label({ Name = "NextTitle", Text = "", Font = Kit.TitleFont, TextSize = 19, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -140, 0, 26), Position = UDim2.fromOffset(70, 6), Parent = nextPill })
+local _, setNextProgress = Kit.progressBar(nextPill, UDim2.fromOffset(70, 38), UDim2.new(1, -140, 0, 20), T.Green)
+local navFace, navControl = Kit.button({ Name = "NavButton", Text = "📍", TextSize = 24, Color = T.Blue, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, -2), Size = UDim2.fromOffset(54, 52), Parent = nextPill }, function() end)
 
 -------------------------------------------------------------------------------
 -- Panels
@@ -10703,39 +11217,6 @@ end
 
 local function ownedSet()
 	return owned
-end
-
--- Vorher/Nachher-Text fuer Upgrades (nutzt dieselben Formeln wie der Server)
-local function upgradeEffect(upgradeId: string): string
-	if not state then
-		return ""
-	end
-	local mods = { incomePct = state.bonus.levelPct, petMultiplier = state.bonus.petMultiplier, counterStaff = state.staffCounter >= 0 and state.staffCounter or nil }
-	local levels = state.upgrades
-	local before = Config.computeStats(owned, levels, passSet, mods)
-	local nextLevels = table.clone(levels)
-	nextLevels[upgradeId] = (nextLevels[upgradeId] or 0) + 1
-	local after = Config.computeStats(owned, nextLevels, passSet, mods)
-	local function sec(v)
-		return string.format("%.1fs", v)
-	end
-	if upgradeId == "price" then
-		return string.format("Verkaufswert %s → %s", Config.formatMoney(Config.saleValue(before)), Config.formatMoney(Config.saleValue(after)))
-	elseif upgradeId == "speed" then
-		return string.format("Zubereitung %s → %s", sec(before.prepTime), sec(after.prepTime))
-	elseif upgradeId == "marketing" then
-		local function rate(s)
-			return s.spawnInterval == math.huge and "–" or string.format("%.1f Kunden/min", 60 / s.spawnInterval * s.orderMultiplier)
-		end
-		return string.format("Andrang %s → %s", rate(before), rate(after))
-	elseif upgradeId == "queue" then
-		return string.format("Kunden gleichzeitig %d → %d", before.customerCap, after.customerCap)
-	elseif upgradeId == "training" then
-		return string.format("Bedienzeit Mitarbeiter %s → %s", sec(before.staffServeTime), sec(after.staffServeTime))
-	elseif upgradeId == "production" then
-		return string.format("Produktion %s/s → %s/s", Config.formatMoney(before.passivePerSec), Config.formatMoney(after.passivePerSec))
-	end
-	return ""
 end
 
 local saveQueued = false
@@ -10786,7 +11267,6 @@ local ctx = {
 	end,
 	ownedSet = ownedSet,
 	money = money,
-	upgradeEffect = upgradeEffect,
 	settings = settings,
 	saveSettings = saveSettings,
 	tutorialStep = function()
@@ -10831,8 +11311,8 @@ Hatch.init({
 	end,
 })
 FX.attachGui(gui, { money = moneyPill, level = levelPill })
--- Anzeige mit Verbesserungen direkt an der eigenen Theke
-StandBoard.init(ctx)
+-- Anzeigen ueber den Geschaefts-Stationen
+EarnerBoards.init(ctx)
 
 -------------------------------------------------------------------------------
 -- Teleport mit Blende (Heim / Markt / Tutorial-Ziel)
@@ -10868,22 +11348,22 @@ end
 ctx.teleport = teleport
 
 -------------------------------------------------------------------------------
--- Menueleisten
+-- Menue-Kacheln: links 2 x 2 (Shop, Pets, Rebirth, Bonus), rechts 2 kleine
 -------------------------------------------------------------------------------
-local function menuColumn(name: string, anchorX: number, positionX: UDim, count: number)
-	local column = new("Frame", {
+local function menuGrid(name: string, anchor: Vector2, position: UDim2, columns: number, rows: number)
+	local frame = new("Frame", {
 		Name = name,
-		AnchorPoint = Vector2.new(anchorX, 0.5),
-		Position = UDim2.new(positionX, UDim.new(0.47, 0)),
-		Size = UDim2.fromOffset(92, count * 92),
+		AnchorPoint = anchor,
+		Position = position,
+		Size = UDim2.fromOffset(columns * 86 + (columns - 1) * 8, rows * 84 + (rows - 1) * 8),
 		BackgroundTransparency = 1,
 		Parent = gui,
-	}, { new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
-	Kit.addScale(column)
-	return column
+	}, { new("UIGridLayout", { CellSize = UDim2.fromOffset(86, 84), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	Kit.addScale(frame)
+	return frame
 end
-local leftMenu = menuColumn("MenuLeft", 0, UDim.new(0, 10), 6)
-local rightMenu = menuColumn("MenuRight", 1, UDim.new(1, -10), 6)
+local leftMenu = menuGrid("MenuLeft", Vector2.new(0, 0.5), UDim2.new(0, 10, 0.5, 0), 2, 2)
+local rightMenu = menuGrid("MenuRight", Vector2.new(1, 0.5), UDim2.new(1, -10, 0.5, 0), 1, 2)
 
 local badges = {}
 local menuFaces = {}
@@ -10898,52 +11378,27 @@ local function menuButton(parent: Instance, order: number, icon: string, caption
 	local badgeText = label({ Text = "0", Font = Kit.TitleFont, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = badge })
 	badges[caption] = function(count: number)
 		badge.Visible = count > 0
-		badgeText.Text = tostring(count)
+		badgeText.Text = if count > 0 then tostring(count) else ""
 	end
 	menuFaces[caption] = button
 	return button
 end
 menuButton(leftMenu, 1, "🛒", "Shop", T.Red, function()
-	-- im Tutorial direkt beim empfohlenen Kauf oeffnen
-	local recommended = recommendedItem()
-	local item = recommended and Config.ItemsById[recommended]
-	if item then
-		openPanel("Shop", { tab = item.category })
-	else
-		openPanel("Shop")
-	end
-end)
-menuButton(leftMenu, 2, "⬆️", "Upgrades", T.Green, function()
-	openPanel("Shop", { tab = "Upgrades" })
-end)
-menuButton(leftMenu, 3, "👨‍🍳", "Team", T.Teal, function()
-	openPanel("Team")
-end)
-menuButton(leftMenu, 4, "🐾", "Pets", T.Pink, function()
-	openPanel("Pets", { tab = "eggs" })
-end)
-menuButton(leftMenu, 5, "📜", "Aufgaben", T.Orange, function()
-	openPanel("Quests")
-end)
-menuButton(leftMenu, 6, "🎁", "Bonus", T.Pink, function()
-	openPanel("Daily")
-end)
-menuButton(rightMenu, 1, "❓", "Quiz", T.Purple, function()
-	openPanel("Quiz")
-end)
-menuButton(rightMenu, 2, "💎", "Robux", T.Blue, function()
 	openPanel("Robux")
 end)
-menuButton(rightMenu, 3, "📊", "Übersicht", Color3.fromRGB(70, 110, 190), function()
-	openPanel("Overview")
+menuButton(leftMenu, 2, "🐾", "Pets", T.Blue, function()
+	openPanel("Pets", { tab = "eggs" })
 end)
-menuButton(rightMenu, 4, "🏠", "Heim", Color3.fromRGB(200, 120, 60), function()
-	teleport("TeleportHome")
+menuButton(leftMenu, 3, "🔁", "Rebirth", T.Purple, function()
+	openPanel("Rebirth")
 end)
-menuButton(rightMenu, 5, "🎪", "Markt", Color3.fromRGB(60, 150, 120), function()
-	teleport("TeleportMarket")
+menuButton(leftMenu, 4, "🎁", "Bonus", T.Orange, function()
+	openPanel("Daily")
 end)
-menuButton(rightMenu, 6, "⚙️", "Optionen", T.Gray, function()
+menuButton(rightMenu, 1, "📜", "Aufgaben", T.Teal, function()
+	openPanel("Quests")
+end)
+menuButton(rightMenu, 2, "⚙️", "Optionen", T.Gray, function()
 	openPanel("Settings")
 end)
 
@@ -11014,8 +11469,8 @@ local function buildMarker(position: Vector3, text: string): Model
 end
 
 local function currentArrowTarget(): (Vector3?, string)
-	if tutorialActive() and tutorialTarget and (tutorialStep == 2 or tutorialStep == 3) then
-		return tutorialTarget, if tutorialStep == 2 then "⬇ HIER BAUEN ⬇" else "⬇ THEKE ⬇"
+	if tutorialActive() and tutorialTarget and tutorialStep and tutorialStep >= 2 then
+		return tutorialTarget, if tutorialStep == 2 then "⬇ HIER BAUEN ⬇" elseif tutorialStep == 3 then "⬇ E: VERKAUFEN ⬇" else "⬇ AUFS FELD ⬇"
 	end
 	if navTarget then
 		return navTarget.position, "⬇ HIER ⬇"
@@ -11126,40 +11581,24 @@ local hintShown: { [string]: boolean } = {}
 local affordableGoal: string? = nil
 local affordableAt = 0
 local affordHinted: { [string]: boolean } = {}
-local customerWaitingSince: number? = nil
 
-local function counterHasCustomer(): boolean
-	local index = player:GetAttribute("PlotIndex")
-	local plots = Workspace:FindFirstChild("KebabPlots")
-	local plot = index and plots and plots:FindFirstChild("Plot" .. tostring(index))
-	local service = plot and plot:FindFirstChild("Service")
-	if not service then
-		return false
-	end
-	for _, part in service:GetChildren() do
-		local prompt = part:FindFirstChild("ServePrompt")
-		if prompt and prompt:GetAttribute("HasCustomer") then
-			return true
+local function standLevel(): number
+	for _, e in (state and state.earners or {}) do
+		if e.id == "stand" then
+			return e.level
 		end
 	end
-	return false
+	return 1
 end
 
 local function tutorialText(step: number): string
 	if step == 2 then
 		return "Bau deinen ersten Dönerstand: Stell dich auf das leuchtende Feld."
 	elseif step == 3 then
-		if counterHasCustomer() then
-			return "Jetzt verkaufen! Halte „Döner verkaufen“ an der Theke gedrückt (Taste F)."
-		end
-		return "Gleich kommt dein erster Kunde. Stell dich an die Theke."
+		return "Verkaufe deinen ersten Döner: Geh zur Station „🥙 Dönerstand“ und drück E (am Handy: Knopf antippen)."
 	elseif step == 4 then
-		local upgrade = Config.UpgradesById.price
-		local cost = Config.upgradeCost("price", (state and state.upgrades and state.upgrades.price) or 0) or 0
-		if money() < cost then
-			return string.format("Verkaufe weiter! Mit %s kannst du auf das grüne Feld „%s %s“ treten.", Config.formatMoney(cost), upgrade.icon, upgrade.name)
-		end
-		return string.format("Verbessere deinen Stand: Stell dich auf das grüne Feld „%s %s“.", upgrade.icon, upgrade.name)
+		local cost = Config.earnerLevelCost("stand", standLevel()) or 0
+		return string.format("Stell dich auf das runde Feld der Station – das kauft Stufe %d für %s.", standLevel() + 1, Config.formatMoney(cost))
 	end
 	return ""
 end
@@ -11185,7 +11624,7 @@ local function updateTutorialUI()
 			dot.BackgroundColor3 = if i < index then T.Green elseif i == index then T.Gold else T.Inset
 		end
 	end
-	goalCard.Visible = not tutorialActive() or step == 4
+	nextPill.Visible = state ~= nil and not tutorialActive()
 	refreshArrow()
 end
 
@@ -11206,25 +11645,17 @@ task.spawn(function()
 			local waited = os.clock() - stepStarted
 			if step == 2 and waited > 25 then
 				showHint("build", "Tipp: Folge dem goldenen Pfeil zum leuchtenden Feld – oder tippe auf „📍 Hinbringen“.")
-			elseif step == 3 then
-				if counterHasCustomer() then
-					customerWaitingSince = customerWaitingSince or os.clock()
-					if os.clock() - customerWaitingSince > 12 then
-						showHint("sell", "Tipp: Geh nah an die Theke. Dann erscheint „Döner verkaufen“ – Taste F gedrückt halten (am Handy: Knopf gedrückt halten).")
-					end
-				else
-					customerWaitingSince = nil
-				end
-				bannerText.Text = tutorialText(3)
-			elseif step == 4 and waited > 30 then
-				showHint("upgrade", "Tipp: Gekauft wird auf den runden Feldern am Boden – drauftreten genügt. Im 🛒 Shop siehst du, wo sie sind.")
+			elseif step == 3 and waited > 15 then
+				showHint("sell", "Tipp: Geh direkt neben das runde Feld mit ⬆. Dann erscheint „Verkaufen“ – Taste E (am Handy: Knopf antippen).")
+			elseif step == 4 and waited > 20 then
+				showHint("upgrade", "Tipp: Einfach draufstellen – solange du stehen bleibst, kauft das Feld Stufe um Stufe.")
 			end
 		elseif not tutorialActive() then
 			-- naechster Kauf ist schon laenger bezahlbar -> einmal freundlich erinnern
 			local item = Config.nextGoal(owned)
 			if item and affordableGoal == item.id and os.clock() - affordableAt > 12 and not affordHinted[item.id] and money() >= item.price then
 				affordHinted[item.id] = true
-				toast(string.format("Du kannst dir jetzt „%s“ leisten! Tippe in der Ziel-Karte auf 📍 – ein Pfeil zeigt dir den Weg.", item.name), "hint")
+				toast(string.format("Du kannst dir jetzt „%s“ leisten! Tippe unten auf 📍 – ein Pfeil zeigt dir den Weg.", item.name), "hint")
 				FX.pulse(navFace, 0.25)
 			end
 		end
@@ -11245,7 +11676,7 @@ RunService.RenderStepped:Connect(function()
 	local distance = flat.Magnitude
 	if banner.Visible then
 		bannerDistance.Text = if distance > 8 then string.format("📍 Noch %d m", math.floor(distance / 3.5 + 0.5)) else "📍 Du bist da!"
-		gotoControl.Holder.Visible = distance > 40 and (tutorialStep == 2 or tutorialStep == 3)
+		gotoControl.Holder.Visible = distance > 40
 	end
 	-- Wegweiser erreicht -> ausblenden
 	if navTarget and not tutorialActive() and distance < 10 then
@@ -11276,116 +11707,54 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -------------------------------------------------------------------------------
--- Ziel-Karte (Meilenstein + naechster Kauf)
+-- Naechster Kauf (unten) + Wegweiser zu Feldern und Stationen
 -------------------------------------------------------------------------------
-local MONEY_KEYS = { TotalEarned = true, Produced = true }
-local currentGoal = nil -- { claim = bool, id = string }
-
-local function formatProgress(questId: string, value: number): string
-	local def = QuestConfig.MilestonesById[questId]
-	if def and def.key and MONEY_KEYS[def.key] then
-		return Config.formatMoney(value)
-	end
-	return tostring(math.floor(value))
-end
-
--- naechstes Ziel aus dem Quest-System (Quiz-Ziele werden hier bewusst nicht gezeigt)
-local function pickGoal()
-	if not quests then
-		return nil
-	end
-	local stage = state and state.stats and state.stats.stage or 0
-	for _, m in quests.milestones do
-		if m.done and not m.claimed then
-			return { claim = true, quest = m }
-		end
-	end
-	for _, r in quests.rounds do
-		if r.available and r.done and not r.claimed then
-			return { claim = true, quest = r, round = true }
-		end
-	end
-	for _, m in quests.milestones do
-		if not m.done and not m.claimed then
-			local def = QuestConfig.MilestonesById[m.id]
-			local skip = def ~= nil and def.key == "QuizCorrect"
-			if def and (def.kind == "hatched" or def.kind == "pets") and stage < 3 then
-				skip = true
-			end
-			if not skip then
-				return { claim = false, quest = m }
-			end
-		end
-	end
-	return nil
-end
-
--- Wo steht das Pad eines Items? (eigenes Grundstueck oder Kaufzentrum)
-local function findPadModel(itemId: string): Model?
-	local item = Config.ItemsById[itemId]
-	if not item then
-		return nil
-	end
-	if item.location == "plot" then
-		local index = player:GetAttribute("PlotIndex")
-		local plots = Workspace:FindFirstChild("KebabPlots")
-		local plot = index and plots and plots:FindFirstChild("Plot" .. tostring(index))
-		local pads = plot and plot:FindFirstChild("Pads")
-		local pad = pads and pads:FindFirstChild("Pad_" .. itemId)
-		return if pad and pad:IsA("Model") then pad else nil
-	end
-	local world = Workspace:FindFirstChild("KebabWorld")
-	local shopPads = world and world:FindFirstChild("ShopPads")
-	if shopPads then
-		for _, d in shopPads:GetDescendants() do
-			if d:IsA("Model") and d:GetAttribute("ItemId") == itemId then
-				return d
-			end
-		end
-	end
-	return nil
-end
-
--- Upgrade-Pad (rundes Feld neben der Theke) des eigenen Grundstuecks
-local function findUpgradePad(upgradeId: string): Model?
+local function myPlot(): Instance?
 	local index = player:GetAttribute("PlotIndex")
 	local plots = Workspace:FindFirstChild("KebabPlots")
-	local plot = index and plots and plots:FindFirstChild("Plot" .. tostring(index))
+	return index and plots and plots:FindFirstChild("Plot" .. tostring(index)) or nil
+end
+
+-- Kauf-Feld eines Items auf dem eigenen Grundstueck
+local function findPadModel(itemId: string): Model?
+	local plot = myPlot()
 	local pads = plot and plot:FindFirstChild("Pads")
-	local pad = pads and pads:FindFirstChild("UpPad_" .. upgradeId)
+	local pad = pads and pads:FindFirstChild("Pad_" .. itemId)
 	return if pad and pad:IsA("Model") then pad else nil
 end
 
--- Wegweiser zu einem Pad (aus den Menues: "📍 Zum Pad")
+-- Station eines Geschaefts auf dem eigenen Grundstueck
+local function findStation(earnerId: string): Model?
+	local plot = myPlot()
+	local stations = plot and plot:FindFirstChild("Stations")
+	local model = stations and stations:FindFirstChild("Station_" .. earnerId)
+	return if model and model:IsA("Model") then model else nil
+end
+
+-- Wegweiser zu einem Feld (kind = "item") oder einer Station (kind = "station")
 function ctx.navigate(kind: string, id: string): boolean
-	local pad = if kind == "upgrade" then findUpgradePad(id) else findPadModel(id)
-	local base = pad and pad:FindFirstChild("Base")
+	local model = if kind == "station" then findStation(id) else findPadModel(id)
+	local base = model and model:FindFirstChild("Base")
 	if not base or not base:IsA("BasePart") then
-		toast("Dieses Feld ist gerade nicht da – erst freischalten.", "warning")
+		toast("Dieses Feld ist gerade nicht da.", "warning")
 		return false
 	end
-	local name = if kind == "upgrade" then (Config.UpgradesById[id] and Config.UpgradesById[id].name or id) else (Config.ItemsById[id] and Config.ItemsById[id].name or id)
-	navTarget = { position = base.Position, itemId = if kind == "upgrade" then nil else id, started = os.clock() }
+	local name = if kind == "station" then (Config.EarnersById[id] and Config.EarnersById[id].name or id) else (Config.ItemsById[id] and Config.ItemsById[id].name or id)
+	navTarget = { position = base.Position, itemId = if kind == "item" then id else nil, started = os.clock() }
 	closePanels()
 	refreshArrow()
-	toast(string.format("📍 Folge dem Pfeil zu „%s“ und stell dich aufs Feld.", name), "info")
+	toast(string.format("📍 Folge dem Pfeil zu „%s“.", name), "info")
 	return true
 end
 
-local function padPosition(itemId: string): Vector3?
-	local pad = findPadModel(itemId)
-	local base = pad and pad:FindFirstChild("Base")
-	return if base and base:IsA("BasePart") then base.Position else nil
-end
-
--- Neu freigeschalteter Kauf: Umriss am Pad + "NEU!"-Zeiger (nach dem Tutorial)
+-- Neu erschienenes Kauf-Feld: Umriss + "NEU!"-Zeiger (nach dem Tutorial)
 local function showNewHint(itemId: string)
 	local item = Config.ItemsById[itemId]
 	if not item or settings.Arrow == false or tutorialActive() then
 		return
 	end
 	task.spawn(function()
-		-- das Pad entsteht auf dem Server im selben Moment; kurz darauf warten
+		-- das Feld entsteht auf dem Server im selben Moment; kurz darauf warten
 		for _ = 1, 25 do
 			local pad = findPadModel(itemId)
 			if pad then
@@ -11399,43 +11768,20 @@ local function showNewHint(itemId: string)
 	end)
 end
 
-local function updateGoalCard()
-	-- Zeile 1: Meilenstein
-	local goal = pickGoal()
-	currentGoal = goal
-	if goal then
-		local q = goal.quest
-		goalTitle.Text = if goal.claim then "🎁 " .. q.name .. " – geschafft!" else (q.desc or q.name)
-		goalIconLabel.Text = if goal.claim then "🎁" else "🎯"
-		goalReward.Text = if goal.claim then "" else ("+" .. Config.formatMoney(q.money or 0))
-		claimControl.Holder.Visible = goal.claim
-		if goal.claim then
-			setGoalProgress(1, "Belohnung: +" .. Config.formatMoney(q.money or 0))
-		else
-			local target = math.max(1, q.target or 1)
-			local progress = math.min(q.progress or 0, target)
-			setGoalProgress(progress / target, formatProgress(q.id, progress) .. " / " .. formatProgress(q.id, target))
-		end
-	else
-		goalTitle.Text = "🏆 Alle Meilensteine geschafft!"
-		goalIconLabel.Text = "🏆"
-		goalReward.Text = ""
-		claimControl.Holder.Visible = false
-		setGoalProgress(1, "")
-	end
-	-- Zeile 2: naechster Kauf
+local function updateNextPill()
 	local item = Config.nextGoal(owned)
+	nextPill.Visible = state ~= nil and not tutorialActive()
 	if item then
 		local current = money()
 		local affordable = current >= item.price
-		buyLabel.Text = string.format("%s Nächster Kauf: %s %s", if affordable then "✅" else "🛒", Panels.ItemIcons[item.id] or "", item.name)
-		buyLabel.TextColor3 = if affordable then T.Money else T.SubText
-		setBuyProgress(current / item.price, if affordable then "Jetzt kaufbar!" else Config.formatMoney(math.min(current, item.price)) .. " / " .. Config.formatMoney(item.price))
+		nextIconLabel.Text = Panels.ItemIcons[item.id] or "🛒"
+		nextTitle.Text = item.name .. "  " .. Config.itemRoleShort(item)
+		setNextProgress(current / item.price, if affordable then "✅ Jetzt kaufbar – " .. Config.formatMoney(item.price) else Config.formatMoney(math.min(current, item.price)) .. " / " .. Config.formatMoney(item.price))
 		if affordable then
 			if affordableGoal ~= item.id then
 				affordableGoal = item.id
 				affordableAt = os.clock()
-				FX.pulse(goalCard, 0.06)
+				FX.pulse(nextPill, 0.06)
 			end
 		else
 			affordableGoal = nil
@@ -11443,44 +11789,60 @@ local function updateGoalCard()
 		navControl.Holder.Visible = true
 	else
 		affordableGoal = nil
-		buyLabel.Text = "🏆 Alles gebaut! Verbessere deine Upgrades."
-		setBuyProgress(1, "")
+		nextIconLabel.Text = "🏆"
+		nextTitle.Text = "Alles gebaut!"
+		setNextProgress(1, "Stufen kaufen oder Rebirth")
 		navControl.Holder.Visible = false
 	end
 end
 
-claimFace.Activated:Connect(function()
-	if currentGoal and currentGoal.claim then
-		local result = request("ClaimQuest", { id = currentGoal.quest.id })
-		if result.ok then
-			ctx.onReward(goalCard)
-		elseif result.message then
-			toast(result.message, "warning")
-		end
-	end
-end)
-goalButton.Activated:Connect(function()
-	openPanel("Quests")
-end)
-buyRow.Activated:Connect(function()
-	local item = Config.nextGoal(owned)
-	if item then
-		navTarget = { position = Vector3.zero, itemId = item.id, started = os.clock() }
-		openPanel("Shop", { tab = item.category })
-		navTarget = nil
-	end
-end)
 navFace.Activated:Connect(function()
 	local item = Config.nextGoal(owned)
-	local position = item and padPosition(item.id)
-	if item and position then
-		navTarget = { position = position, itemId = item.id, started = os.clock() }
-		refreshArrow()
-		toast(string.format("📍 Folge dem Pfeil zu „%s“.", item.name), "info")
-	elseif item then
-		openPanel("Shop", { tab = item.category })
+	if item then
+		ctx.navigate("item", item.id)
 	end
 end)
+
+-------------------------------------------------------------------------------
+-- Offline-Einnahmen: kleines Fenster beim Beitreten
+-------------------------------------------------------------------------------
+FX.setBannerBlocker(function()
+	if gui:FindFirstChild("OfflinePopup") or Hatch.isOpen() then
+		return true
+	end
+	for _, panel in panels or {} do
+		if panel.root.Visible then
+			return true
+		end
+	end
+	return false
+end)
+
+-- liegt ueber allem (auch ueber einem gerade laufenden Banner)
+local function showOffline(amount: number, seconds: number)
+	local dim = new("Frame", { Name = "OfflinePopup", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 8, 14), BackgroundTransparency = 0.45, ZIndex = 80, Active = true, Parent = gui })
+	local card = new("Frame", {
+		Name = "Card",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(440, 250),
+		BackgroundColor3 = T.Panel,
+		ZIndex = 81,
+		Parent = dim,
+	}, { Kit.corner(24), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
+	local scale = Kit.addScale(card)
+	Kit.iconCircle(card, "🌙", T.Purple, 70, UDim2.new(0.5, -35, 0, -35), 82)
+	label({ Text = "Während du weg warst …", Font = Kit.TitleFont, TextSize = 28, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -30, 0, 36), Position = UDim2.fromOffset(15, 44), ZIndex = 82, Parent = card })
+	label({ Name = "Amount", Text = "+" .. Config.formatMoney(amount), Font = Kit.TitleFont, TextSize = 44, TextColor3 = T.Money, Outline = 4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -30, 0, 52), Position = UDim2.fromOffset(15, 84), ZIndex = 82, Parent = card })
+	local hours, minutes = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60)
+	label({ Text = string.format("haben deine Manager verdient (%s)", if hours > 0 then string.format("%d h %d min", hours, minutes) else string.format("%d min", minutes)), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -30, 0, 22), Position = UDim2.fromOffset(15, 140), ZIndex = 82, Parent = card })
+	Kit.button({ Name = "Collect", Text = "Super!", TextSize = 24, Color = T.Green, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(220, 58), ZIndex = 83, Parent = card }, function()
+		ctx.onReward(card)
+		dim:Destroy()
+	end)
+	scale.Scale = Kit.scale * 0.6
+	Kit.tween(scale, 0.4, { Scale = Kit.scale }, Enum.EasingStyle.Back)
+end
 
 -------------------------------------------------------------------------------
 -- Geldanzeige mit Animation
@@ -11523,8 +11885,7 @@ local function updateMoney(newMoney: number)
 		floatText("-" .. Config.formatMoney(-diff), Color3.fromRGB(255, 130, 120))
 	end
 	if state then
-		updateGoalCard()
-		StandBoard.refresh()
+		updateNextPill()
 	end
 end
 
@@ -11553,7 +11914,6 @@ end
 local function setTutorial(step: number?, target: Vector3?)
 	if step ~= tutorialStep then
 		stepStarted = os.clock()
-		customerWaitingSince = nil
 	end
 	tutorialStep = step
 	tutorialTarget = target
@@ -11596,16 +11956,14 @@ local function applyState(newState)
 		pushSettingsLocal()
 	end
 	local s = newState.stats
-	local stage = Config.Stages[s.stage]
-	stageLabel.Text = string.format("🏢 Stufe %d · %s", s.stage, stage and stage.name or "")
-	staffLabel.Text = "👨‍🍳 " .. s.staff
 	incomeLabel.Text = "+" .. Config.formatMoney(s.estimatedIncome) .. "/s"
+	badges.Rebirth(if newState.rebirth and newState.rebirth.gain > 0 then newState.rebirth.gain else 0)
 	updateMoney(newState.money)
 	updateXP()
 	if tutorialStep == nil then
 		setTutorial(newState.tutorialStep, typeof(newState.tutorialTarget) == "Vector3" and newState.tutorialTarget or nil)
-	elseif tutorialStep == 4 then
-		bannerText.Text = tutorialText(4)
+	elseif tutorialStep == 3 or tutorialStep == 4 then
+		bannerText.Text = tutorialText(tutorialStep)
 	end
 	-- Wegweiser-Ziel gekauft -> Pfeil weg
 	if navTarget and navTarget.itemId and owned[navTarget.itemId] then
@@ -11640,9 +11998,8 @@ local function applyState(newState)
 			end)
 		end
 	end
-	updateGoalCard()
+	updateNextPill()
 	refreshOpenPanel(true)
-	StandBoard.refresh()
 end
 
 remotes:WaitForChild("State").OnClientEvent:Connect(applyState)
@@ -11650,7 +12007,6 @@ remotes:WaitForChild("Quests").OnClientEvent:Connect(function(snapshot)
 	if type(snapshot) == "table" then
 		quests = snapshot
 		badges.Aufgaben(snapshot.claimable or 0)
-		updateGoalCard()
 		if openName == "Quests" then
 			refreshOpenPanel(true)
 		end
@@ -11670,7 +12026,6 @@ remotes:WaitForChild("Notify").OnClientEvent:Connect(function(payload)
 	toast(payload.text, payload.kind)
 	if payload.kind == "quest" then
 		FX.sound("questDone")
-		FX.pulse(goalCard, 0.08)
 		FX.pulse(menuFaces.Aufgaben, 0.2)
 	elseif payload.kind == "level" then
 		FX.sound("levelUp")
@@ -11691,7 +12046,7 @@ remotes:WaitForChild("Tutorial").OnClientEvent:Connect(function(payload)
 		local bonus = tonumber(payload.bonus) or 0
 		FX.banner({
 			title = "💰 Dein erstes Geld!",
-			subtitle = if bonus > 0 then string.format("Dein erster Verkauf + %s Startbonus. Jetzt verbesserst du deinen Stand!", Config.formatMoney(bonus)) else "Jetzt verbesserst du deinen Stand!",
+			subtitle = if bonus > 0 then string.format("Dein erster Verkauf + %s Startbonus. Jetzt stell dich aufs Feld und verbessere den Stand!", Config.formatMoney(bonus)) else "Jetzt stell dich aufs Feld und verbessere den Stand!",
 			icon = "💰",
 			color = T.Gold,
 			sound = "reward",
@@ -11700,7 +12055,7 @@ remotes:WaitForChild("Tutorial").OnClientEvent:Connect(function(payload)
 	if payload.finished or (previous and previous < 5 and payload.step == 5 and previous >= 2) then
 		FX.banner({
 			title = "🎉 Du bist startklar!",
-			subtitle = "Oben siehst du jederzeit dein nächstes Ziel. Viel Erfolg mit deinem Imperium!",
+			subtitle = "Unten siehst du jederzeit deinen nächsten Kauf. Viel Erfolg mit deinem Imperium!",
 			icon = "🚀",
 			color = T.Green,
 			sound = "stageUp",
@@ -11731,14 +12086,27 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 			FX.comboSound("purchase")
 			FX.banner({
 				title = string.format("%s %s %s!", Panels.ItemIcons[item.id] or "🏗️", item.name, verb),
-				subtitle = item.desc,
+				subtitle = Config.itemRoleText(item),
 				icon = Panels.ItemIcons[item.id] or "🏗️",
 				color = CATEGORY_COLORS[item.category] or T.Gold,
 				duration = if important then nil else 1.8,
 			})
 		end
-	elseif payload.kind == "upgrade" and mine then
+	elseif payload.kind == "earnerLevel" and payload.plotIndex == player:GetAttribute("PlotIndex") then
 		FX.comboSound("purchase")
+	elseif payload.kind == "offline" then
+		showOffline(tonumber(payload.amount) or 0, tonumber(payload.seconds) or 0)
+	elseif payload.kind == "rebirth" and mine then
+		FX.banner({
+			big = true,
+			title = "🔁 REBIRTH!",
+			subtitle = string.format("+%d Investoren – jedes Geschäft verdient jetzt mehr.", tonumber(payload.gain) or 0),
+			icon = "🔁",
+			color = T.Purple,
+			duration = 3.4,
+			sound = "stageUp",
+		})
+		FX.confetti(80)
 	elseif payload.kind == "stage" and mine then
 		local unlocked = type(payload.unlocked) == "table" and payload.unlocked or {}
 		local list = {}
@@ -11755,7 +12123,7 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 			sound = "stageUp",
 		})
 		FX.confetti(70)
-		FX.pulse(stagePill, 0.2)
+		FX.pulse(levelPill, 0.2)
 	elseif payload.kind == "moneyGoal" then
 		local amount = tonumber(payload.amount) or 0
 		FX.banner({
@@ -11769,7 +12137,7 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 	end
 end)
 
--- Selbst bedient: ein paar Muenzen fliegen vom Kunden zur Geldanzeige
+-- Selbst verkauft (Taste E): ein paar Muenzen fliegen von der Station zur Geldanzeige
 local lastSaleCoins = 0
 remotes:WaitForChild("SaleFx").OnClientEvent:Connect(function(payload)
 	if type(payload) ~= "table" or not payload.manual or settings.Popups == false then
@@ -11793,7 +12161,7 @@ player:GetAttributeChangedSignal("Money"):Connect(function()
 end)
 player:GetAttributeChangedSignal("XP"):Connect(updateXP)
 
--- Knoepfe in der Welt: Ei-Stationen, Quiz-Stand, Shop-Terminals
+-- Knoepfe in der Welt: Ei-Stationen, Quiz-Stand
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	local eggId = prompt:GetAttribute("OpenEgg")
 	if type(eggId) == "string" then
@@ -11804,11 +12172,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	end
 	if prompt:GetAttribute("OpenQuiz") then
 		openPanel("Quiz", {})
-		return
-	end
-	local tab = prompt:GetAttribute("OpenShopTab")
-	if type(tab) == "string" then
-		openPanel("Shop", { tab = tab })
+	elseif prompt:GetAttribute("OpenShopTab") then
+		openPanel("Robux", {})
 	end
 end)
 
@@ -11837,13 +12202,220 @@ task.spawn(function()
 	if result.ok and result.quests then
 		quests = result.quests
 		badges.Aufgaben(result.quests.claimable or 0)
-		updateGoalCard()
 	end
 end)
 
 -- CollectionService wird fuer kuenftige Erweiterungen bereitgehalten (getaggte Ziele)
 local _ = CollectionService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">KebabFX</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">KebabEarnerBoards</string><ProtectedString name="Source"><![CDATA[--[[
+	KebabEarnerBoards  (ModuleScript)
+	Ort: StarterPlayer > StarterPlayerScripts > KebabEarnerBoards
+	(liegt neben KebabClient, der es startet)
+
+	Anzeige ueber jeder Geschaefts-Station (Idle-Tycoon-Stil):
+	  * Name und Stufe, Verdienst pro Durchlauf (gross)
+	  * Fortschrittsbalken des laufenden Durchlaufs (laeuft fluessig im Client,
+	    Start/Ende kommen als Attribute vom Server)
+	  * eigene Stationen: "▶ E: Verkaufen" bzw. "⚙ Automatisch" und der Preis
+	    der naechsten Stufe ("⬆ Feld: $X" / "Fehlt $X")
+	  * bei jeder Auszahlung huepft der Betrag, "+$X" steigt auf
+	Gezeigt wird nur, was der Server in die Attribute schreibt – gekauft und
+	bezahlt wird ausschliesslich auf dem Server.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
+local FX = require(script.Parent:WaitForChild("KebabFX"))
+local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+
+local EarnerBoards = {}
+
+local T = Kit.Theme
+local new = Kit.new
+local player = Players.LocalPlayer
+
+local boards = {} -- [Model] = { gui, refs ... }
+local ctx
+
+local function text(props: { [string]: any }): TextLabel
+	props.BackgroundTransparency = 1
+	props.TextScaled = true
+	props.Font = props.Font or Kit.TitleFont
+	props.TextColor3 = props.TextColor3 or T.Text
+	local outline = props.Outline or 3
+	props.Outline = nil
+	local label = new("TextLabel", props)
+	Kit.textOutline(label, outline)
+	return label
+end
+
+local function build(model: Model)
+	local earner = Config.EarnersById[model:GetAttribute("EarnerId") or ""]
+	local base = model:WaitForChild("Base", 5)
+	if not earner or not base or boards[model] then
+		return
+	end
+	local mine = model:GetAttribute("OwnerUserId") == player.UserId
+	local gui = new("BillboardGui", {
+		Name = "EarnerBoard_" .. earner.id,
+		Adornee = base,
+		Size = UDim2.fromScale(10, 6.2),
+		StudsOffset = Vector3.new(0, 8.5, 0),
+		MaxDistance = if mine then 140 else 70,
+		LightInfluence = 0,
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+	local card = new("Frame", {
+		Name = "Card",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = T.Panel,
+		BackgroundTransparency = 0.05,
+		Parent = gui,
+	}, { new("UICorner", { CornerRadius = UDim.new(0.14, 0) }), Kit.outline(3), Kit.gradient(Kit.lighten(earner.color, 0.1), Kit.darken(earner.color, 0.35)) })
+	local title = text({ Name = "Title", Text = earner.icon .. " " .. earner.name, Size = UDim2.fromScale(0.62, 0.2), Position = UDim2.fromScale(0.04, 0.04), TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
+	local level = text({ Name = "Level", Text = "Lv 1", TextColor3 = Color3.fromRGB(255, 240, 150), Size = UDim2.fromScale(0.26, 0.2), Position = UDim2.fromScale(0.7, 0.04), TextXAlignment = Enum.TextXAlignment.Right, Parent = card })
+	local value = text({ Name = "Value", Text = "$0", TextColor3 = T.Money, Size = UDim2.fromScale(0.92, 0.3), Position = UDim2.fromScale(0.04, 0.24), Outline = 3.5, Parent = card })
+	local pop = new("UIScale", { Parent = value })
+	local barBack = new("Frame", { Name = "Bar", Size = UDim2.fromScale(0.92, 0.13), Position = UDim2.fromScale(0.04, 0.56), BackgroundColor3 = T.Inset, Parent = card }, {
+		new("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Kit.outline(2),
+	})
+	local barFill = new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = T.Money, Parent = barBack }, {
+		new("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Kit.gradient(Color3.fromRGB(190, 255, 160), Color3.fromRGB(60, 210, 70)),
+	})
+	local status = text({ Name = "Status", Text = "", Size = UDim2.fromScale(0.92, 0.13), Position = UDim2.fromScale(0.04, 0.71), Outline = 2.5, Parent = card })
+	local cost = text({ Name = "Cost", Text = "", TextColor3 = Color3.fromRGB(255, 225, 70), Size = UDim2.fromScale(0.92, 0.13), Position = UDim2.fromScale(0.04, 0.85), Outline = 2.5, Parent = card })
+	local floats = new("Frame", { Name = "Floats", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = card })
+	local entry = { model = model, gui = gui, earner = earner, mine = mine, title = title, level = level, value = value, pop = pop, fill = barFill, status = status, cost = cost, floats = floats }
+	boards[model] = entry
+	EarnerBoards.refresh(entry)
+	for _, name in { "Level", "Value", "Auto", "NextCost", "Running" } do
+		model:GetAttributeChangedSignal(name):Connect(function()
+			EarnerBoards.refresh(entry)
+		end)
+	end
+	model.AncestryChanged:Connect(function()
+		if not model:IsDescendantOf(Workspace) then
+			gui:Destroy()
+			boards[model] = nil
+		end
+	end)
+end
+
+-- Texte aus den Attributen der Station
+function EarnerBoards.refresh(entry)
+	local model = entry.model
+	local level = model:GetAttribute("Level") or 0
+	local value = model:GetAttribute("Value") or 0
+	local interval = model:GetAttribute("Interval") or 1
+	local auto = model:GetAttribute("Auto") == true
+	entry.level.Text = "Lv " .. level
+	entry.value.Text = Config.formatMoney(value)
+	if not entry.mine then
+		entry.status.Text = if auto then "⚙ Automatisch" else ""
+		entry.cost.Text = ""
+		return
+	end
+	if auto then
+		entry.status.Text = string.format("⚙ Automatisch · %s/s", Config.formatMoney(value / math.max(interval, 0.05)))
+		entry.status.TextColor3 = Color3.fromRGB(190, 255, 170)
+	else
+		entry.status.Text = if model:GetAttribute("Running") then "⏳ Wird zubereitet …" else "▶ E drücken: Verkaufen"
+		entry.status.TextColor3 = T.Text
+	end
+	local nextCost = model:GetAttribute("NextCost") or -1
+	if nextCost < 0 then
+		entry.cost.Text = "⭐ Höchststufe"
+	else
+		local money = ctx and ctx.money() or 0
+		if money >= nextCost then
+			entry.cost.Text = "⬆ Aufs Feld: " .. Config.formatMoney(nextCost)
+			entry.cost.TextColor3 = Color3.fromRGB(150, 255, 120)
+		else
+			entry.cost.Text = "⬆ Stufe " .. (level + 1) .. ": " .. Config.formatMoney(nextCost)
+			entry.cost.TextColor3 = Color3.fromRGB(255, 225, 70)
+		end
+	end
+end
+
+-- Auszahlung: Betrag huepft, "+$X" steigt auf
+local function onPayout(payload)
+	if type(payload) ~= "table" or type(payload.earnerId) ~= "string" then
+		return
+	end
+	for model, entry in boards do
+		if entry.mine and model:GetAttribute("EarnerId") == payload.earnerId then
+			entry.pop.Scale = 1.25
+			FX.tween(entry.pop, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+			if not FX.reduced() and (ctx == nil or ctx.settings.Popups ~= false) then
+				local float = text({
+					Name = "Plus",
+					Text = "+" .. Config.formatMoney(tonumber(payload.amount) or 0),
+					TextColor3 = T.Money,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Size = UDim2.fromScale(0.6, 0.18),
+					Position = UDim2.fromScale(0.5, 0.3),
+					ZIndex = 6,
+					Parent = entry.floats,
+				})
+				FX.tween(float, 0.8, { Position = UDim2.fromScale(0.5, -0.15), TextTransparency = 1 })
+				task.delay(0.85, function()
+					float:Destroy()
+				end)
+			end
+		end
+	end
+end
+
+function EarnerBoards.refreshAll()
+	for _, entry in boards do
+		EarnerBoards.refresh(entry)
+	end
+end
+
+function EarnerBoards.init(context)
+	ctx = context
+	for _, model in CollectionService:GetTagged("KebabStation") do
+		task.spawn(build, model)
+	end
+	CollectionService:GetInstanceAddedSignal("KebabStation"):Connect(function(model)
+		task.spawn(build, model)
+	end)
+	local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
+	remotes:WaitForChild("SaleFx").OnClientEvent:Connect(onPayout)
+	-- Fortschrittsbalken fluessig im Client
+	RunService.RenderStepped:Connect(function()
+		local t = Workspace:GetServerTimeNow()
+		for model, entry in boards do
+			local running = model:GetAttribute("Running") == true
+			local start = model:GetAttribute("CycleStart") or 0
+			local finish = model:GetAttribute("CycleEnd") or 0
+			local fraction = 0
+			if running and finish > start then
+				fraction = math.clamp((t - start) / (finish - start), 0, 1)
+			end
+			-- sehr schnelle Durchlaeufe: voller Balken statt Flackern
+			if running and (finish - start) < 0.35 then
+				fraction = 1
+			end
+			entry.fill.Size = UDim2.fromScale(fraction, 1)
+			entry.fill.Visible = fraction > 0.001
+		end
+	end)
+	-- Geld aendert sich -> Preisfarben aktualisieren
+	player:GetAttributeChangedSignal("Money"):Connect(function()
+		EarnerBoards.refreshAll()
+	end)
+end
+
+return EarnerBoards
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">KebabFX</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabFX  (ModuleScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabFX
 	(liegt neben KebabClient, KebabWorldFX und KebabPetFollow)
@@ -12242,6 +12814,12 @@ end
 -------------------------------------------------------------------------------
 local bannerQueue = {}
 local bannerBusy = false
+local bannerBlocked: (() -> boolean)? = nil
+
+-- Solange ein Fenster offen ist, warten Banner (nichts legt sich ueber Menues)
+function FX.setBannerBlocker(fn: () -> boolean)
+	bannerBlocked = fn
+end
 
 local function showBanner(spec)
 	if not gui then
@@ -12371,6 +12949,9 @@ function FX.banner(spec: { [string]: any })
 	bannerBusy = true
 	task.spawn(function()
 		while #bannerQueue > 0 do
+			while bannerBlocked and bannerBlocked() do
+				task.wait(0.25)
+			end
 			local nextSpec = table.remove(bannerQueue, 1)
 			local ok, err = pcall(showBanner, nextSpec)
 			if not ok then
@@ -13058,7 +13639,7 @@ function FX.padAppear(model: Model)
 end
 
 return FX
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">KebabHatch</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">KebabHatch</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabHatch  (ModuleScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabHatch
 
@@ -13627,7 +14208,7 @@ function Hatch.init(context)
 end
 
 return Hatch
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">KebabPanels</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">KebabPanels</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPanels  (ModuleScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabPanels
 
@@ -13635,9 +14216,8 @@ return Hatch
 	Kontext-Objekt (ctx) aufgerufen. Jede Aktion geht ueber ctx.request an den
 	Server (RemoteFunction "Request") – der Server prueft alles.
 
-	Panels: Shop (Gebaeude, Maschinen, Mitarbeiter, Fahrzeuge, Deko, Upgrades),
-	        Team (Mitarbeiter + Aufgaben), Quests, Quiz, Pets, Robux,
-	        Uebersicht, Optionen
+	Panels: Aufgaben, Tagesbonus, Quiz, Pets, Shop (Robux), Rebirth, Optionen.
+	Gekauft wird NICHT im Menue, sondern auf den runden Feldern in der Welt.
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -13664,10 +14244,6 @@ local CATEGORY_STYLE = {
 	["Upgrades"] = { icon = "⬆️", color = T.Green },
 }
 Panels.CategoryStyle = CATEGORY_STYLE
-
-local function fmtSeconds(value: number): string
-	return string.format("%.1fs", value)
-end
 
 local function fmtHours(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
@@ -13824,221 +14400,8 @@ function Panels.build(ctx)
 		return result
 	end
 
-	local function ownedSet(): { [string]: boolean }
-		return ctx.ownedSet()
-	end
-
 	local function money(): number
 		return ctx.money()
-	end
-
-	---------------------------------------------------------------------------
-	-- SHOP (inkl. Upgrades)
-	---------------------------------------------------------------------------
-	do
-		local panel = createPanel("Shop", "Shop", "🛒", T.Red)
-		local current = "Gebäude"
-		local tabs = {}
-		for _, name in { "Gebäude", "Maschinen", "Mitarbeiter", "Fahrzeuge", "Dekoration", "Upgrades" } do
-			local style = CATEGORY_STYLE[name]
-			table.insert(tabs, { name = name, text = style.icon .. " " .. name, color = style.color })
-		end
-		local list
-		local _, highlight = tabBar(panel.body, tabs, function(name)
-			current = name
-			panel.refresh()
-		end)
-		list = scrollList(panel.body, UDim2.fromOffset(0, 60), UDim2.new(1, 0, 1, -60))
-
-		local function renderUpgrades()
-			local state = ctx.getState()
-			local levels = state and state.upgrades or {}
-			for order, upgrade in Config.Upgrades do
-				local level = levels[upgrade.id] or 0
-				local cost = Config.upgradeCost(upgrade.id, level)
-				local missing = Config.missingRequirements(upgrade.requires, ownedSet())
-				local info, infoColor
-				if #missing > 0 then
-					info, infoColor = "🔒 " .. Config.requirementText(missing), Color3.fromRGB(245, 150, 130)
-				elseif not cost then
-					info, infoColor = "Maximalstufe erreicht", T.Money
-				else
-					info, infoColor = ctx.upgradeEffect(upgrade.id), T.Gold
-				end
-				local frame = card(list, order, 118, upgrade.icon, if #missing > 0 then T.Gray else T.Green, string.format("%s  ·  %d/%d", upgrade.name, level, upgrade.maxLevel), upgrade.desc, info, infoColor)
-				-- gekauft wird auf dem runden Upgrade-Feld neben der Theke
-				if #missing > 0 then
-					cardAction(frame, cost and Config.formatMoney(cost) or "", "🔒 Gesperrt", T.Gray, false)
-				elseif not cost then
-					cardAction(frame, "", "MAX", T.Gray, false)
-				else
-					cardAction(frame, Config.formatMoney(cost), "📍 Zum Feld", if money() >= cost then T.Blue else T.Orange, true, function()
-						ctx.navigate("upgrade", upgrade.id)
-					end)
-				end
-			end
-		end
-
-		function panel.refresh(opts)
-			if opts and opts.tab then
-				current = opts.tab
-			end
-			highlight(current)
-			clear(list)
-			if current == "Upgrades" then
-				renderUpgrades()
-				return
-			end
-			local owned = ownedSet()
-			local items = {}
-			for _, item in Config.Items do
-				if item.category == current then
-					table.insert(items, item)
-				end
-			end
-			-- empfohlener Kauf (Tutorial / Wegweiser) steht ganz oben
-			local recommended = ctx.recommended and ctx.recommended() or nil
-			local rank = { available = 0, locked = 1, owned = 2 }
-			table.sort(items, function(a, b)
-				if (a.id == recommended) ~= (b.id == recommended) then
-					return a.id == recommended
-				end
-				local sa, sb = Config.itemStatus(a, owned), Config.itemStatus(b, owned)
-				if sa ~= sb then
-					return rank[sa] < rank[sb]
-				end
-				return a.order < b.order
-			end)
-			local style = CATEGORY_STYLE[current]
-			for order, item in items do
-				local status, missing = Config.itemStatus(item, owned)
-				local info = item.location == "center" and "📍 Pad im Kaufzentrum am Kreisverkehr" or "📍 Pad auf deinem Grundstück"
-				local infoColor = T.Gold
-				if status == "locked" then
-					info, infoColor = "🔒 " .. Config.requirementText(missing), Color3.fromRGB(245, 150, 130)
-				elseif status == "owned" then
-					info, infoColor = "✓ Bereits gebaut", T.Money
-				end
-				if status == "available" and money() < item.price then
-					info, infoColor = "Fehlt noch " .. Config.formatMoney(item.price - money()) .. "  ·  " .. info, Color3.fromRGB(255, 190, 150)
-				end
-				local frame = card(list, order, 118, Panels.ItemIcons[item.id] or style.icon, if status == "locked" then T.Gray else style.color, item.name, item.desc, info, infoColor)
-				Kit.chip(frame, "Stufe " .. item.stage, Kit.darken(style.color, 0.2), UDim2.new(1, -290, 0, 12))
-				if item.id == recommended and status ~= "owned" then
-					frame.Name = "Recommended"
-					local stroke = frame:FindFirstChildOfClass("UIStroke")
-					if stroke then
-						stroke.Color = T.Gold
-						stroke.Thickness = 3
-						stroke.Transparency = 0
-					end
-					Kit.chip(frame, "⭐ Empfohlen", T.Gold, UDim2.new(1, -400, 0, 12))
-				end
-				-- gekauft wird auf dem runden Feld am Boden; hier gibt es den Wegweiser
-				local price = Config.formatMoney(item.price)
-				if status == "owned" then
-					cardAction(frame, price, "✓ Gekauft", T.Gray, false)
-				elseif status == "locked" then
-					cardAction(frame, price, "🔒 Gesperrt", T.Gray, false)
-				else
-					cardAction(frame, price, "📍 Zum Feld", if money() >= item.price then T.Blue else T.Orange, true, function()
-						ctx.navigate("item", item.id)
-					end)
-				end
-			end
-		end
-	end
-
-	---------------------------------------------------------------------------
-	-- TEAM (Mitarbeiter und Aufgaben)
-	---------------------------------------------------------------------------
-	do
-		local panel = createPanel("Team", "Mitarbeiter", "👨‍🍳", T.Teal)
-		local list = scrollList(panel.body, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
-		local TASKS = { "Küche", "Kühlhaus", "Produktion", "Fabrik", "Verpackung", "Logistik", "Zentrale" }
-
-		function panel.refresh()
-			clear(list)
-			local state = ctx.getState()
-			if not state then
-				return
-			end
-			local s = state.stats
-			-- Zuteilung Theke / Produktion
-			local top = new("Frame", { Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = T.Card, LayoutOrder = 1, Parent = list }, { Kit.corner(16), Kit.gradient(T.CardTop, T.Card) })
-			label({ Text = string.format("👥 Team: %d Mitarbeiter", s.staff), Font = Kit.TitleFont, TextSize = 24, Size = UDim2.new(1, -24, 0, 32), Position = UDim2.fromOffset(16, 10), Parent = top })
-			label({
-				Text = string.format("An der Theke: %d von %d Schaltern  ·  In der Produktion: %d (+%d%% Produktion)", s.servingStaff, s.slots, s.extraStaff, s.extraStaff * 8),
-				TextSize = 15, TextColor3 = T.SubText, TextWrapped = true, Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(16, 44), Parent = top,
-			})
-			label({
-				Text = state.staffCounter < 0 and "Einteilung: automatisch (alle Schalter zuerst)" or ("Einteilung: " .. state.staffCounter .. " an der Theke (manuell)"),
-				Font = Kit.BoldFont, TextSize = 15, TextColor3 = T.Gold, Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(16, 68), Parent = top,
-			})
-			local maxCounter = math.min(s.staff, s.slots)
-			local currentCounter = state.staffCounter < 0 and s.servingStaff or state.staffCounter
-			local buttons = new("Frame", { Position = UDim2.fromOffset(16, 96), Size = UDim2.new(1, -32, 0, 48), BackgroundTransparency = 1, Parent = top }, {
-				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
-			Kit.button({ Text = "− Theke", TextSize = 17, Color = T.Orange, Enabled = s.staff > 0 and currentCounter > 0, Size = UDim2.fromOffset(170, 46), LayoutOrder = 1, Parent = buttons }, function()
-				act("SetStaffCounter", { value = currentCounter - 1 })
-			end)
-			Kit.button({ Text = "+ Theke", TextSize = 17, Color = T.Blue, Enabled = currentCounter < maxCounter, Size = UDim2.fromOffset(170, 46), LayoutOrder = 2, Parent = buttons }, function()
-				act("SetStaffCounter", { value = currentCounter + 1 })
-			end)
-			Kit.button({ Text = "Automatisch", TextSize = 17, Color = T.Green, Enabled = state.staffCounter >= 0, Size = UDim2.fromOffset(170, 46), LayoutOrder = 3, Parent = buttons }, function()
-				act("SetStaffCounter", { value = -1 })
-			end)
-
-			-- einzelne Mitarbeiter mit Aufgabe
-			local owned = ownedSet()
-			local index, extraIndex = 0, 0
-			local order = 2
-			for _, item in Config.Items do
-				if item.category == "Mitarbeiter" then
-					order += 1
-					local status, missing = Config.itemStatus(item, owned)
-					if status == "owned" then
-						index += 1
-						local task
-						if index <= s.servingStaff then
-							task = "🧾 Aufgabe: Schalter " .. index .. " – bedient Kunden automatisch"
-						else
-							extraIndex += 1
-							task = "🏭 Aufgabe: " .. (TASKS[extraIndex] or "Produktion") .. " – +8% Produktion"
-						end
-						local frame = card(list, order, 100, Panels.ItemIcons[item.id] or "👨‍🍳", T.Teal, item.name, item.desc, task, T.Money)
-						Kit.chip(frame, "Angestellt", T.Green, UDim2.new(1, -140, 0.5, -11))
-					else
-						local frame = card(list, order, 118, Panels.ItemIcons[item.id] or "👨‍🍳", T.Gray, item.name, item.desc,
-							status == "locked" and ("🔒 " .. Config.requirementText(missing)) or "📍 Einstellen auf dem Feld im Kaufzentrum", status == "locked" and Color3.fromRGB(245, 150, 130) or T.Gold)
-						if status == "available" then
-							cardAction(frame, Config.formatMoney(item.price), "📍 Zum Feld", if money() >= item.price then T.Blue else T.Orange, true, function()
-								ctx.navigate("item", item.id)
-							end)
-						else
-							cardAction(frame, Config.formatMoney(item.price), "🔒 Gesperrt", T.Gray, false)
-						end
-					end
-				end
-			end
-			-- Schulung
-			local training = Config.UpgradesById.training
-			local level = state.upgrades.training or 0
-			local cost = Config.upgradeCost("training", level)
-			local frame = card(list, 100, 118, "🎓", T.Purple, string.format("%s  ·  %d/%d", training.name, level, training.maxLevel), training.desc,
-				string.format("Bedienzeit der Mitarbeiter: %s", fmtSeconds(s.staffServeTime)), T.Gold)
-			local unlocked = #Config.missingRequirements(training.requires, owned) == 0
-			if not unlocked then
-				cardAction(frame, "", "🔒 Gesperrt", T.Gray, false)
-			elseif not cost then
-				cardAction(frame, "", "MAX", T.Gray, false)
-			else
-				cardAction(frame, Config.formatMoney(cost), "📍 Zum Feld", T.Purple, true, function()
-					ctx.navigate("upgrade", "training")
-				end)
-			end
-		end
 	end
 
 	---------------------------------------------------------------------------
@@ -14588,7 +14951,7 @@ function Panels.build(ctx)
 	-- ROBUX
 	---------------------------------------------------------------------------
 	do
-		local panel = createPanel("Robux", "Robux-Shop", "💎", T.Blue)
+		local panel = createPanel("Robux", "Shop", "🛒", T.Red)
 		local list = scrollList(panel.body, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
 		local function prompt(kind: string, id: number)
 			if id == 0 then
@@ -14635,61 +14998,71 @@ function Panels.build(ctx)
 	end
 
 	---------------------------------------------------------------------------
-	-- UEBERSICHT
+	-- REBIRTH (Investoren) – geprueft und ausgefuehrt wird auf dem Server
 	---------------------------------------------------------------------------
 	do
-		local panel = createPanel("Overview", "Dein Unternehmen", "📊", T.Blue)
-		local list = scrollList(panel.body, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
+		local panel = createPanel("Rebirth", "Rebirth", "🔁", T.Purple)
+		local view = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = panel.body })
+		local confirming = false
+
 		function panel.refresh()
-			clear(list)
+			clear(view)
 			local state = ctx.getState()
-			if not state then
+			local info = state and state.rebirth
+			if not info then
+				label({ Text = "Wird geladen …", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 40), Parent = view })
 				return
 			end
-			local s = state.stats
-			local level, xpInto, xpNeed = Config.levelFromXP(state.xp or 0)
-			local grid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1, Parent = list }, {
-				new("UIGridLayout", { CellSize = UDim2.new(0.333, -8, 0, 78), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+			-- Kopf: aktuelle Investoren
+			local top = new("Frame", { Name = "Investors", Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = T.Purple, Parent = view }, {
+				Kit.corner(16), Kit.outline(3), Kit.gradient(Kit.lighten(T.Purple, 0.1), Kit.darken(T.Purple, 0.3)),
 			})
-			local tiles = {
-				{ "⭐ Stufe", string.format("%d · %s", s.stage, Config.Stages[s.stage].name), T.Orange },
-				{ "🎖 Level", string.format("%d  (%d/%d XP)", level, xpInto, xpNeed), T.Purple },
-				{ "💵 Einnahmen", Config.formatMoney(s.estimatedIncome) .. "/s", T.Green },
-				{ "🥙 Wert pro Verkauf", Config.formatMoney(s.saleValue), T.Red },
-				{ "⏱ Zubereitung", s.tier > 0 and fmtSeconds(s.prepTime) or "–", T.Blue },
-				{ "🧍 Kunde alle", s.spawnInterval > 0 and fmtSeconds(s.spawnInterval) or "–", T.Teal },
-				{ "👨‍🍳 Mitarbeiter", string.format("%d (Theke %d · Prod. %d)", s.staff, s.servingStaff, s.extraStaff), T.Teal },
-				{ "🏭 Produktion", Config.formatMoney(s.passivePerSec) .. "/s", T.Orange },
-				{ "📈 Bonus gesamt", string.format("+%d%% (Level +%d%% · Pets %s)", math.floor(state.bonus.incomePct + 0.5), state.bonus.levelPct, PetConfig.multiplierText(state.bonus.petMultiplier or 1)), T.Gold },
-				{ "🧾 Verkäufe", tostring(state.sales), T.Red },
-				{ "💰 Insgesamt verdient", Config.formatMoney(state.totalEarned), T.Green },
-				{ "💾 Speichern", state.saveEnabled and "aktiv" or "AUS (siehe Optionen)", state.saveEnabled and T.Green or T.Red },
-			}
-			for i, tile in tiles do
-				local frame = new("Frame", { BackgroundColor3 = T.Card, LayoutOrder = i, Parent = grid }, { Kit.corner(14), Kit.gradient(T.CardTop, T.Card), Kit.pad(10) })
-				new("Frame", { Size = UDim2.new(0, 4, 1, 0), Position = UDim2.fromOffset(-6, 0), BackgroundColor3 = tile[3], Parent = frame }, { Kit.corner(2) })
-				label({ Text = tile[1], TextSize = 14, TextColor3 = T.SubText, Size = UDim2.new(1, 0, 0, 20), Parent = frame })
-				label({ Text = tile[2], Font = Kit.TitleFont, TextSize = 19, TextWrapped = true, Size = UDim2.new(1, 0, 1, -22), Position = UDim2.fromOffset(0, 22), Parent = frame })
-			end
-			label({ Text = "Entwicklungsstufen", Font = Kit.TitleFont, TextSize = 24, Size = UDim2.new(1, 0, 0, 34), LayoutOrder = 2, Parent = list })
-			for stage = 1, 9 do
-				local have, total = 0, 0
-				for _, item in Config.Items do
-					if item.stage == stage then
-						total += 1
-						if ownedSet()[item.id] then
-							have += 1
+			Kit.iconCircle(top, "🤝", Color3.fromRGB(235, 238, 248), 80, UDim2.new(0, 14, 0.5, -40))
+			label({ Text = string.format("%s Investoren", Config.formatNumber(info.investors)), Font = Kit.TitleFont, TextSize = 30, Size = UDim2.new(1, -110, 0, 40), Position = UDim2.fromOffset(100, 18), Parent = top })
+			label({ Text = string.format("+%s %% auf alle Geschäfte  ·  %d Rebirths", Config.formatNumber(info.bonusPct), info.rebirths), Font = Kit.BoldFont, TextSize = 20, TextColor3 = Color3.fromRGB(255, 240, 150), Size = UDim2.new(1, -110, 0, 30), Position = UDim2.fromOffset(100, 64), Parent = top })
+			-- Was der Rebirth bringt
+			local gainText = if info.gain > 0
+				then string.format("Rebirth jetzt: +%s Investoren  →  +%s %% auf alles", Config.formatNumber(info.gain), Config.formatNumber(info.bonusAfterPct))
+				else "Noch keine neuen Investoren – verdiene weiter!"
+			label({ Name = "Gain", Text = gainText, Font = Kit.TitleFont, TextSize = 22, TextColor3 = if info.gain > 0 then T.Money else T.Text, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 32), Position = UDim2.fromOffset(0, 154), Parent = view })
+			local _, setProgress = Kit.progressBar(view, UDim2.new(0.5, -260, 0, 200), UDim2.fromOffset(520, 26), T.Purple)
+			local previous = Config.Rebirth.divisor * ((info.investors + info.gain) ^ (1 / Config.Rebirth.power))
+			local span = math.max(1, info.nextInvestorAt - previous)
+			setProgress((info.lifetime - previous) / span, "nächster Investor bei " .. Config.formatMoney(info.nextInvestorAt) .. " Gesamteinkommen")
+			label({
+				Text = "Beim Rebirth startest du neu (Geld, Gebäude und Geschäftsstufen). Du behältst Investoren, Pets, Level, Aufgaben und den Tagesbonus.",
+				TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -40, 0, 44), Position = UDim2.fromOffset(20, 244), Parent = view,
+			})
+			Kit.button({
+				Name = "DoRebirth",
+				Text = if confirming then "Ja, Rebirth jetzt!" else "🔁 Rebirth",
+				TextSize = 24,
+				Color = if confirming then T.Red else T.Purple,
+				Enabled = info.gain > 0,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Size = UDim2.fromOffset(320, 72),
+				Position = UDim2.new(0.5, 0, 0, 312),
+				Parent = view,
+			}, function()
+				if not confirming then
+					confirming = true
+					panel.refresh()
+					task.delay(4, function()
+						if confirming then
+							confirming = false
+							if panel.root.Visible then
+								panel.refresh()
+							end
 						end
-					end
+					end)
+					return
 				end
-				local reached, nextStage = s.stage >= stage, s.stage + 1 == stage
-				local row = new("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = nextStage and T.CardTop or T.Card, LayoutOrder = 2 + stage, Parent = list }, {
-					Kit.corner(12), if nextStage then Kit.stroke(T.Gold, 3) else Kit.outline(2),
-				})
-				label({ Text = (reached and "✅ " or (nextStage and "➡ " or "⬜ ")) .. stage .. ". " .. Config.Stages[stage].name, Font = Kit.BoldFont, TextSize = 17, Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(14, 0), Parent = row })
-				local _, set = Kit.progressBar(row, UDim2.new(0.5, 0, 0.5, -10), UDim2.new(0.5, -16, 0, 20), reached and T.Green or T.Blue)
-				set(total > 0 and have / total or 0, string.format("%d / %d gebaut", have, total))
-			end
+				confirming = false
+				local result = act("Rebirth")
+				if result.ok then
+					ctx.closePanels()
+				end
+			end)
 		end
 	end
 
@@ -14741,14 +15114,16 @@ function Panels.build(ctx)
 				end)
 			end
 			order += 1
-			local home = row(order, "🏠 Zu meinem Grundstück teleportieren")
-			Kit.button({ Text = "Los", Color = T.Blue, Size = UDim2.fromOffset(130, 50), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Parent = home }, function()
-				if ctx.teleport then
-					ctx.teleport("TeleportHome")
-				else
-					act("TeleportHome")
-				end
-			end)
+			local travel = row(order, "🧭 Reisen: zu deinem Grundstück oder zum Markt (Eier, Quiz)")
+			for i, entry in { { "🏠 Heim", "TeleportHome", T.Orange }, { "🎪 Markt", "TeleportMarket", T.Teal } } do
+				Kit.button({ Name = entry[2], Text = entry[1], TextSize = 17, Color = entry[3], Size = UDim2.fromOffset(120, 50), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14 - (2 - i) * 130, 0.5, 0), Parent = travel }, function()
+					if ctx.teleport then
+						ctx.teleport(entry[2])
+					else
+						act(entry[2])
+					end
+				end)
+			end
 			local state = ctx.getState()
 			if ctx.tutorialStep() and ctx.tutorialStep() < 5 then
 				order += 1
@@ -14780,7 +15155,7 @@ function Panels.build(ctx)
 end
 
 return Panels
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX24"><Properties><string name="Name">KebabPetFollow</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX26"><Properties><string name="Name">KebabPetFollow</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPetFollow  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabPetFollow
 
@@ -15243,231 +15618,7 @@ task.spawn(function()
 		refreshFilter()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">KebabStandBoard</string><ProtectedString name="Source"><![CDATA[--[[
-	KebabStandBoard  (ModuleScript)
-	Ort: StarterPlayer > StarterPlayerScripts > KebabStandBoard
-	(liegt neben KebabClient, der es startet)
-
-	Anzeige direkt ueber der eigenen Verkaufstheke – nur fuer den Besitzer und
-	nur, wenn er in der Naehe steht:
-	  * Verkaufswert pro Doener (huepft bei jedem Verkauf, Muenzen steigen auf)
-	  * Zubereitungszeit und Kundenandrang
-	  * Stand der zwei wichtigsten Verbesserungen: Preis (Geheimrezept) und
-	    Tempo (schnellere Zubereitung) mit Preis bzw. "Fehlt $X"
-	Gekauft wird NICHT hier, sondern auf den runden Upgrade-Feldern direkt
-	neben der Theke (Draufsteigen, der Server prueft alles).
-]]
-
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
-
-local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
-local FX = require(script.Parent:WaitForChild("KebabFX"))
-local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
-
-local StandBoard = {}
-
-local T = Kit.Theme
-local new = Kit.new
-local player = Players.LocalPlayer
-
-local SHOW_DISTANCE = 55 -- so nah muss man an der Theke stehen
-local BUTTONS = {
-	{ id = "price", text = "Preis ⬆" },
-	{ id = "speed", text = "Tempo ⬆" },
-}
-
-local ctx
-local board: BillboardGui? = nil
-local anchor: Part? = nil
-local refs: { [string]: any } = { buttons = {} }
-local lastPop = 0
-local rng = Random.new()
-
--- Mitte der Bestellschalter des eigenen Grundstuecks (dort steht man zum Verkaufen)
-local function counterCenter(): Vector3?
-	local index = player:GetAttribute("PlotIndex")
-	local plots = Workspace:FindFirstChild("KebabPlots")
-	local plot = index and plots and plots:FindFirstChild("Plot" .. tostring(index))
-	local buildings = plot and plot:FindFirstChild("Buildings")
-	local service = plot and plot:FindFirstChild("Service")
-	if not buildings or not buildings:FindFirstChild("sales") or not service then
-		return nil
-	end
-	local sum, count = Vector3.zero, 0
-	for _, part in service:GetChildren() do
-		if part:IsA("BasePart") then
-			sum += part.Position
-			count += 1
-		end
-	end
-	return if count > 0 then sum / count else nil
-end
-
-local function textLabel(props: { [string]: any }): TextLabel
-	props.BackgroundTransparency = 1
-	props.TextScaled = true
-	props.Font = props.Font or Kit.BoldFont
-	props.TextColor3 = props.TextColor3 or T.Text
-	return new("TextLabel", props)
-end
-
-local function build()
-	local part = Instance.new("Part")
-	part.Name = "StandBoardAnchor"
-	part.Size = Vector3.new(1, 1, 1)
-	part.Transparency = 1
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Parent = FX.folder()
-	anchor = part
-
-	local gui = new("BillboardGui", {
-		Name = "StandBoard",
-		Adornee = part,
-		Size = UDim2.fromScale(12, 6.4),
-		MaxDistance = 90,
-		LightInfluence = 0,
-		AlwaysOnTop = false,
-		Enabled = false,
-		ResetOnSpawn = false,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		Parent = player:WaitForChild("PlayerGui"),
-	})
-	board = gui
-	local card = new("Frame", {
-		Name = "Card",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = T.Panel,
-		BackgroundTransparency = 0.06,
-		Parent = gui,
-	}, { new("UICorner", { CornerRadius = UDim.new(0.12, 0) }), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
-	refs.title = textLabel({ Name = "Title", Text = "🥙 Dein Dönerstand", Font = Kit.TitleFont, TextColor3 = T.Gold, Size = UDim2.fromScale(0.9, 0.16), Position = UDim2.fromScale(0.05, 0.04), Parent = card })
-	local earn = textLabel({ Name = "Earn", Text = "$0 pro Döner", Font = Kit.TitleFont, TextColor3 = T.Money, Size = UDim2.fromScale(0.9, 0.24), Position = UDim2.fromScale(0.05, 0.2), Parent = card })
-	new("UIStroke", { Color = Color3.fromRGB(10, 40, 10), Thickness = 2, Parent = earn })
-	refs.earn = earn
-	refs.pop = new("UIScale", { Parent = earn })
-	refs.info = textLabel({ Name = "Info", Text = "", Font = Kit.BodyFont, TextColor3 = T.SubText, Size = UDim2.fromScale(0.9, 0.12), Position = UDim2.fromScale(0.05, 0.45), Parent = card })
-	refs.coins = new("Frame", { Name = "Coins", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = card })
-
-	for i, def in BUTTONS do
-		local button = new("Frame", {
-			Name = "Upgrade_" .. def.id,
-			BackgroundColor3 = T.Gray,
-			Size = UDim2.fromScale(0.43, 0.33),
-			Position = UDim2.fromScale(if i == 1 then 0.05 else 0.52, 0.61),
-			Parent = card,
-		}, { new("UICorner", { CornerRadius = UDim.new(0.22, 0) }), Kit.stroke(Kit.Outline, 3) })
-		local title = textLabel({ Name = "Title", Text = def.text, Font = Kit.TitleFont, Size = UDim2.fromScale(0.9, 0.48), Position = UDim2.fromScale(0.05, 0.06), Parent = button })
-		local cost = textLabel({ Name = "Cost", Text = "", Font = Kit.BoldFont, Size = UDim2.fromScale(0.9, 0.38), Position = UDim2.fromScale(0.05, 0.56), Parent = button })
-		refs.buttons[def.id] = { button = button, title = title, cost = cost }
-	end
-end
-
--- Texte und Knoepfe auf den aktuellen Stand bringen (nur wenn sichtbar)
-function StandBoard.refresh()
-	if not board or not board.Enabled or not ctx then
-		return
-	end
-	local state = ctx.getState()
-	if not state or not state.stats then
-		return
-	end
-	local stats = state.stats
-	local owned = ctx.ownedSet()
-	refs.title.Text = if owned.restaurant then "🍽️ Dein Restaurant" elseif owned.shop then "🏪 Dein Dönerladen" else "🥙 Dein Dönerstand"
-	refs.earn.Text = Config.formatMoney(Config.saleValue(stats)) .. " pro Döner"
-	local perMinute = if stats.spawnInterval == math.huge then 0 else 60 / stats.spawnInterval * stats.orderMultiplier
-	refs.info.Text = string.format("⏱ %.1fs Zubereitung  ·  👥 %.1f Kunden/min", stats.prepTime, perMinute)
-	local money = ctx.money()
-	for _, def in BUTTONS do
-		local entry = refs.buttons[def.id]
-		local upgrade = Config.UpgradesById[def.id]
-		local level = (state.upgrades and state.upgrades[def.id]) or 0
-		local cost = Config.upgradeCost(def.id, level)
-		local locked = #Config.missingRequirements(upgrade.requires, owned) > 0
-		local text, color
-		if locked then
-			text, color = "🔒 gesperrt", T.Gray
-		elseif not cost then
-			text, color = "MAX", T.Gray
-		elseif money >= cost then
-			text, color = "⬆ Feld: " .. Config.formatMoney(cost), T.Green
-		else
-			text, color = "Fehlt " .. Config.formatMoney(cost - money), T.Orange
-		end
-		entry.title.Text = string.format("%s %s  %d/%d", upgrade.icon, def.text, level, upgrade.maxLevel)
-		entry.cost.Text = text
-		entry.button.BackgroundColor3 = color
-	end
-end
-
--- Verkauf: Wert huepft, ein paar Muenzen steigen auf
-local function pop()
-	if not board or not board.Enabled or os.clock() - lastPop < 0.25 then
-		return
-	end
-	lastPop = os.clock()
-	refs.pop.Scale = 1.35
-	FX.tween(refs.pop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
-	if FX.reduced() then
-		return
-	end
-	for _ = 1, 3 do
-		local x = rng:NextNumber(0.2, 0.8)
-		local coin = new("TextLabel", {
-			Name = "Coin",
-			Text = "💰",
-			TextScaled = true,
-			BackgroundTransparency = 1,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromScale(0.09, 0.16),
-			Position = UDim2.fromScale(x, 0.36),
-			ZIndex = 6,
-			Parent = refs.coins,
-		})
-		FX.tween(coin, 0.7, { Position = UDim2.fromScale(x + rng:NextNumber(-0.08, 0.08), -0.05), TextTransparency = 1 })
-		task.delay(0.75, function()
-			coin:Destroy()
-		end)
-	end
-end
-
-function StandBoard.init(context)
-	ctx = context
-	build()
-	local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
-	remotes:WaitForChild("SaleFx").OnClientEvent:Connect(pop)
-	-- sichtbar nur in der Naehe der eigenen Theke (und nicht ganz am Anfang des Tutorials)
-	task.spawn(function()
-		while board and board.Parent do
-			task.wait(0.25)
-			local center = counterCenter()
-			local step = ctx.tutorialStep()
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			local show = false
-			if center and root and root:IsA("BasePart") and (step == nil or step >= 4) and anchor then
-				local position = center + Vector3.new(0, 9, 0)
-				if (anchor.Position - position).Magnitude > 0.01 then
-					anchor.CFrame = CFrame.new(position)
-				end
-				show = (root.Position - position).Magnitude < SHOW_DISTANCE
-			end
-			if show ~= board.Enabled then
-				board.Enabled = show
-				StandBoard.refresh()
-			end
-		end
-	end)
-end
-
-return StandBoard
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">KebabUIKit</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">KebabUIKit</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabUIKit  (ModuleScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabUIKit
 
@@ -15875,7 +16026,7 @@ function Kit.updateScale()
 end
 
 return Kit
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX27"><Properties><string name="Name">KebabWorldFX</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX28"><Properties><string name="Name">KebabWorldFX</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabWorldFX  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabWorldFX
 	(Alternative, falls StarterPlayerScripts in Studio Lite fehlt: StarterGui)
@@ -16283,7 +16434,8 @@ remotes:WaitForChild("SaleFx").OnClientEvent:Connect(function(payload)
 		return
 	end
 	local position = typeof(payload.position) == "Vector3" and payload.position
-	if not position then
+	-- Auszahlungen von Stationen zeigt deren eigene Anzeige (KebabEarnerBoards)
+	if not position or payload.earnerId ~= nil then
 		return
 	end
 	local part = anchorPart(position)
@@ -16379,8 +16531,8 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 		elseif type(payload.plotIndex) == "number" then
 			local plots = Workspace:FindFirstChild("KebabPlots")
 			local plot = plots and plots:FindFirstChild("Plot" .. payload.plotIndex)
-			local pads = plot and plot:FindFirstChild("Pads")
-			local found = pads and pads:FindFirstChild(if payload.upgradeId then "UpPad_" .. tostring(payload.upgradeId) else "Pad_" .. tostring(itemId))
+			local folder = plot and plot:FindFirstChild(if payload.earnerId then "Stations" else "Pads")
+			local found = folder and folder:FindFirstChild(if payload.earnerId then "Station_" .. tostring(payload.earnerId) else "Pad_" .. tostring(itemId))
 			if found and found:IsA("Model") then
 				model = found
 			end
@@ -16437,22 +16589,15 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 			FX.ring(payload.padPosition + Vector3.new(0, 0.6, 0), Color3.fromRGB(255, 220, 90), 9, 0.6)
 			FX.beam(payload.padPosition, Color3.fromRGB(255, 235, 150), 30, 0.9)
 		end
-	elseif payload.kind == "upgrade" then
-		-- Upgrade: Funken und Ringwelle am Verkaufsgebaeude, schwebender Text
+	elseif payload.kind == "earnerLevel" then
+		-- neue Stufe: kurzer gruener Ring am Feld der Station
 		local plots = Workspace:FindFirstChild("KebabPlots")
 		local plot = plots and plots:FindFirstChild("Plot" .. payload.plotIndex)
-		local buildings = plot and plot:FindFirstChild("Buildings")
-		local sales = buildings and buildings:FindFirstChild("sales")
-		if sales and sales:IsA("Model") then
-			local cf, size = sales:GetBoundingBox()
-			local top = cf.Position + Vector3.new(0, size.Y / 2 + 2, 0)
-			local ground = cf.Position - Vector3.new(0, size.Y / 2 - 0.5, 0)
-			FX.burst(top, Color3.fromRGB(130, 255, 150), 40, 16)
-			FX.ring(ground, Color3.fromRGB(130, 255, 150), math.max(size.X, size.Z) * 0.75, 0.8)
-			local upgrade = Config.UpgradesById[payload.upgradeId]
-			if upgrade then
-				FX.floatText(top, string.format("⬆ %s %s · Stufe %d", upgrade.icon or "", upgrade.name, tonumber(payload.level) or 1), Color3.fromRGB(160, 255, 160), 9)
-			end
+		local stations = plot and plot:FindFirstChild("Stations")
+		local station = stations and stations:FindFirstChild("Station_" .. tostring(payload.earnerId))
+		local button = station and station:FindFirstChild("Button")
+		if button and button:IsA("BasePart") then
+			FX.ring(button.Position + Vector3.new(0, 0.4, 0), Color3.fromRGB(130, 255, 150), 6, 0.35)
 		end
 	end
 end)

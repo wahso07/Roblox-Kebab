@@ -10,17 +10,17 @@
 	     "Los geht's" bringt den Spieler DIREKT vor seinen ersten Baupunkt.
 	  1  (alte Version: zum Grundstueck laufen) -> wird automatisch zu 2
 	  2  Ersten Doenerstand bauen (Pad betreten oder "Bauen" halten)
-	  3  Ersten Doener verkaufen – ein Kunde kommt sofort durch das Tor
-	  4  Stand verbessern (irgendein Kauf oder Upgrade). Nach dem ersten
-	     Verkauf gibt es einmalig einen Startbonus, damit das sofort klappt.
+	  3  Ersten Doener verkaufen: an der Station des Doenerstands Taste E
+	     (startet einen Durchlauf, danach gibt es Geld)
+	  4  Stand verbessern: auf das Stationsfeld stellen (kauft Stufe 2) oder
+	     irgendein Kauf-Feld. Nach dem ersten Verkauf gibt es einmalig einen
+	     Startbonus, damit das sofort klappt.
 	  5  Fertig
 	Erledigt der Spieler etwas schon vorher selbst, wird der Schritt
 	uebersprungen. "Ueberspringen" beendet das Tutorial jederzeit.
 ]]
 
 local Players = game:GetService("Players")
-
-local Layout = require(script.Parent:WaitForChild("KebabLayout"))
 
 local Tutorial = {}
 
@@ -29,7 +29,7 @@ local DONE = 5
 local GOTO_COOLDOWN = 3
 
 Tutorial.DONE = DONE
-Tutorial.START_BONUS = 185 -- reicht genau fuer das erste Upgrade (Geheimrezept, $250)
+Tutorial.START_BONUS = 25 -- direkt danach sind Stufe 2 und das erste Kauf-Feld bezahlbar
 
 local lastGoto: { [Player]: number } = {}
 
@@ -50,13 +50,9 @@ local function targetFor(player: Player, step: number): Vector3?
 	end
 	if step == 1 or step == 2 then
 		return deps.Plots.tutorialTarget(index)
-	elseif step == 3 then
-		-- vor dem ersten Bestellschalter (dort steht der Spieler zum Verkaufen)
-		local frame = deps.Plots.getFrame(index)
-		return frame:PointToWorldSpace(Vector3.new(Layout.SLOT_X - 2, Layout.PAVE_TOP + 1, Layout.SlotZ[1][1]))
-	elseif step == 4 then
-		-- erstes Upgrade: rundes Feld "Geheimrezept" neben der Theke
-		local position = deps.Plots.upgradePadWorldPosition(index, "price")
+	elseif step == 3 or step == 4 then
+		-- Station des Doenerstands (Taste E = verkaufen, Feld = Stufe kaufen)
+		local position = deps.Plots.stationWorldPosition(index, "stand")
 		return position and position + Vector3.new(0, 1, 0) or nil
 	end
 	return nil
@@ -103,9 +99,6 @@ local function setStep(player: Player, step: number, extra: { [string]: any }?)
 		return
 	end
 	data.Tutorial.Step = step
-	if step == 3 then
-		deps.Customers.spawnTutorialCustomer(player)
-	end
 	Tutorial.send(player, extra)
 	deps.Economy.pushState(player)
 	if step == DONE then
@@ -120,8 +113,8 @@ local function purchasesBesidesStand(data): number
 			count += 1
 		end
 	end
-	for _, level in data.Upgrades do
-		count += level
+	for _, level in data.Earners do
+		count += math.max(0, level - 1)
 	end
 	return count
 end
@@ -147,9 +140,6 @@ function Tutorial.start(player: Player)
 			step = DONE
 		end
 		data.Tutorial.Step = step
-		if step == 3 then
-			deps.Customers.spawnTutorialCustomer(player)
-		end
 	end
 	Tutorial.send(player)
 end

@@ -61,14 +61,15 @@ check(Data.get(players[2]).Money == Config.StartMoney, "foreign pad cost nothing
 Sim.touch(pad.Button, players[1].Character.HumanoidRootPart)
 Sim.advance(1)
 check(Data.get(players[1]).Owned.stand == true, "owner touch buys")
-check(Data.get(players[1]).Money == Config.StartMoney - 100, "charged once")
+check(Data.get(players[1]).Money == Config.StartMoney - Config.ItemsById.stand.price, "charged once")
 Sim.touch(button, players[1].Character.HumanoidRootPart)
 Sim.advance(2)
-check(Data.get(players[1]).Money == Config.StartMoney - 100, "not charged twice")
--- Fuer Bilder: P2 baut bis zum Laden
+check(Data.get(players[1]).Money == Config.StartMoney - Config.ItemsById.stand.price, "not charged twice")
+-- Fuer Bilder: P2 kauft die ersten zehn Felder (der Reihe nach)
 local Eco = req(SSS.KebabEconomy)
-Data.get(players[2]).Money = 100000
-for _, id in { "stand", "sign_pylon", "second_spit", "sauce_bar", "employee_1", "shop", "drinks_fridge", "seating", "employee_2", "flower_beds" } do
+Data.get(players[2]).Money = 1e8
+for i = 1, 10 do
+	local id = Config.PurchaseOrder[i]
 	local okb, msg = Eco.purchaseItem(players[2], id, "menu")
 	check(okb, "p2 buys " .. id .. " " .. tostring(msg))
 end

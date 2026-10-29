@@ -28,7 +28,7 @@ end
 
 check(ui:FindFirstChild("MenuLeft") ~= nil and ui:FindFirstChild("MenuRight") ~= nil, "menu columns exist")
 check(ui:FindFirstChild("HUD") ~= nil, "HUD exists")
-local expected = { "Shop", "Team", "Pets", "Quests", "Quiz", "Robux", "Overview", "Settings" }
+local expected = { "Robux", "Pets", "Rebirth", "Daily", "Quests", "Quiz", "Settings" }
 for _, name in expected do
 	check(ui:FindFirstChild(name .. "Panel") ~= nil, "panel exists: " .. name)
 end
@@ -39,7 +39,7 @@ for _, columnName in { "MenuLeft", "MenuRight" } do
 	for _, holder in ui[columnName]:GetChildren() do
 		local face = holder:FindFirstChild("Face")
 		-- "Heim" und "Markt" teleportieren (kein Panel) -> eigener Test
-		if face and holder.Name ~= "Heim" and holder.Name ~= "Markt" then
+		if face then
 			click(face)
 			clicked += 1
 			local visible = openPanels()
@@ -49,7 +49,9 @@ for _, columnName in { "MenuLeft", "MenuRight" } do
 				opened[panel.Name] = true
 				-- alle Knoepfe im offenen Panel einmal druecken (Kaufen, Tabs, Ausruesten ...)
 				for _, x in faces(panel) do
-					if x.Parent and x:IsDescendantOf(panel) and x.Text ~= "✕" then
+					-- Rebirth-Knopf und Reise-Knoepfe haben eigene Tests
+					local special = x.Parent and (x.Parent.Name == "TeleportHome" or x.Parent.Name == "TeleportMarket" or x.Parent.Name == "DoRebirth")
+					if x.Parent and x:IsDescendantOf(panel) and x.Text ~= "✕" and not special then
 						click(x)
 						clicked += 1
 						-- "Öffnen" eines Eis zeigt die Bestaetigung -> abbrechen
@@ -86,7 +88,10 @@ for _, columnName in { "MenuLeft", "MenuRight" } do
 end
 print("ui buttons clicked:", clicked)
 for _, name in expected do
-	check(opened[name .. "Panel"], "menu opened " .. name)
+	-- das Quiz oeffnet sich am Quiz-Stand (Test unten), nicht ueber das Menue
+	if name ~= "Quiz" then
+		check(opened[name .. "Panel"], "menu opened " .. name)
+	end
 end
 check(#Sim.errors == errorsBefore, "no errors clicking through UI")
 for i = errorsBefore + 1, #Sim.errors do
@@ -97,7 +102,7 @@ end
 local terminal = Sim.Workspace.KebabWorld.ShopCenter.Maschinen.ShopTerminal
 Sim.triggerPrompt(terminal.ProximityPrompt, alice)
 Sim.advance(0.5)
-check(ui.ShopPanel.Visible, "terminal opens shop")
+check(ui.RobuxPanel.Visible, "terminal opens shop")
 -- Ei-Station oeffnet das Pets-Menue mit diesem Ei
 local station = Sim.Workspace.KebabWorld.PetPlaza:FindFirstChild("EggStation_basic")
 check(station ~= nil, "egg station exists")
@@ -107,7 +112,7 @@ if station then
 	if prompt then
 		Sim.triggerPrompt(prompt, alice)
 		Sim.advance(0.5)
-		check(ui.PetsPanel.Visible and not ui.ShopPanel.Visible, "egg prompt opens pets panel")
+		check(ui.PetsPanel.Visible and not ui.RobuxPanel.Visible, "egg prompt opens pets panel")
 	end
 end
 local quizPrompt

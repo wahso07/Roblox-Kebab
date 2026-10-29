@@ -42,8 +42,8 @@ PetConfig.Rarities = {
 -- Pet-Plaetze: 3 frei, weitere fuer Spielgeld (serverseitig geprueft)
 PetConfig.BaseSlots = 3
 PetConfig.SlotUpgrades = {
-	{ slots = 4, price = 1500000, requiresStage = 6 },
-	{ slots = 5, price = 60000000, requiresStage = 8 },
+	{ slots = 4, price = 2e10, requiresStage = 6 },
+	{ slots = 5, price = 1e12, requiresStage = 8 },
 }
 PetConfig.MaxMultiplier = 12 -- Obergrenze des Pet-Multiplikators
 PetConfig.MaxInventory = 150 -- Exemplare pro Spieler (DataStore-Groesse)
@@ -55,22 +55,22 @@ PetConfig.MaxInventory = 150 -- Exemplare pro Spieler (DataStore-Groesse)
 ]]
 PetConfig.Eggs = {
 	{
-		id = "basic", name = "Basic Egg", subtitle = "Wiesen-Ei", price = 15000, requiresStage = 3, angle = 45,
+		id = "basic", name = "Basic Egg", subtitle = "Wiesen-Ei", price = 50000000, requiresStage = 3, angle = 45,
 		color = Color3.fromRGB(245, 245, 235), accent = Color3.fromRGB(110, 200, 90),
 		pets = { "dog", "cat", "bunny", "fox", "luckycat" },
 	},
 	{
-		id = "premium", name = "Premium Egg", subtitle = "Imbiss-Ei", price = 500000, requiresStage = 6, angle = 135,
+		id = "premium", name = "Premium Egg", subtitle = "Imbiss-Ei", price = 10000000000, requiresStage = 6, angle = 135,
 		color = Color3.fromRGB(60, 120, 230), accent = Color3.fromRGB(255, 200, 60),
 		pets = { "fries", "ayran", "kebab", "panda", "octopus" },
 	},
 	{
-		id = "elite", name = "Elite Egg", subtitle = "Kristall-Ei", price = 8000000, requiresStage = 8, angle = 225,
+		id = "elite", name = "Elite Egg", subtitle = "Kristall-Ei", price = 500000000000, requiresStage = 8, angle = 225,
 		color = Color3.fromRGB(150, 80, 230), accent = Color3.fromRGB(120, 240, 255),
 		pets = { "hedgehog", "penguin", "owl", "unicorn", "whale" },
 	},
 	{
-		id = "legendary", name = "Legendary Egg", subtitle = "Kosmos-Ei", price = 250000000, requiresStage = 9, angle = 315,
+		id = "legendary", name = "Legendary Egg", subtitle = "Kosmos-Ei", price = 20000000000000, requiresStage = 9, angle = 315,
 		color = Color3.fromRGB(30, 26, 40), accent = Color3.fromRGB(255, 200, 50),
 		pets = { "turtle", "robodog", "phoenix", "dragon", "lion" },
 	},

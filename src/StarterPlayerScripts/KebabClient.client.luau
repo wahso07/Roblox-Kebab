@@ -1,15 +1,13 @@
 --[[
 	KebabClient  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabClient
-	Benoetigt im selben Ordner: KebabUIKit, KebabPanels, KebabHatch, KebabFX (ModuleScripts)
+	Benoetigt im selben Ordner: KebabUIKit, KebabPanels, KebabHatch, KebabFX, KebabEarnerBoards (ModuleScripts)
 
-	Hauptoberflaeche:
-	  * HUD: Geld (Zaehl-Animation, fliegende Muenzen), Einnahmen/s, Level mit
-	    XP-Balken, Unternehmensstufe, Mitarbeiter
-	  * Ziel-Karte: naechster Meilenstein (mit "Abholen") und naechster Kauf
-	    (Geld-Fortschritt, Wegweiser-Pfeil zum Pad)
-	  * Menueleisten links (Shop, Upgrades, Team, Pets, Aufgaben) und rechts
-	    (Quiz, Robux, Uebersicht, Heim, Markt, Optionen)
+	Hauptoberflaeche (bewusst aufgeraeumt):
+	  * HUD oben: Geld (Zaehl-Animation), Einkommen pro Sekunde, Level
+	  * Kacheln links (Shop, Pets, Rebirth, Bonus) und rechts (Aufgaben, Optionen)
+	  * unten: naechster Kauf mit Fortschritt und Wegweiser zum Feld
+	  * Anzeigen ueber den Geschaefts-Stationen (KebabEarnerBoards)
 	  * Meldungen und grosse Banner (Bau, Stufe, Geldziele) mit Konfetti
 	  * Tutorial: kompakte Begruessung, Schritt-Leiste mit Fortschrittspunkten,
 	    3D-Pfeil + Markierung, "Hinbringen", Hilfe-Hinweise bei Stillstand
@@ -30,9 +28,8 @@ local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
 local Panels = require(script.Parent:WaitForChild("KebabPanels"))
 local Hatch = require(script.Parent:WaitForChild("KebabHatch"))
 local FX = require(script.Parent:WaitForChild("KebabFX"))
-local StandBoard = require(script.Parent:WaitForChild("KebabStandBoard"))
+local EarnerBoards = require(script.Parent:WaitForChild("KebabEarnerBoards"))
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
-local QuestConfig = require(ReplicatedStorage:WaitForChild("KebabQuestConfig"))
 local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
 local Request = remotes:WaitForChild("Request") :: RemoteFunction
 
@@ -151,45 +148,34 @@ local function toast(text: string, kind: string?)
 end
 
 -------------------------------------------------------------------------------
--- HUD
+-- HUD: oben Geld + Einkommen, darunter Level. Bewusst schlicht.
 -------------------------------------------------------------------------------
-local hud = new("Frame", { Name = "HUD", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(470, 190), BackgroundTransparency = 1, Parent = gui })
+local hud = new("Frame", { Name = "HUD", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(400, 110), BackgroundTransparency = 1, Parent = gui })
 Kit.addScale(hud)
 
-local moneyPill = new("Frame", { Name = "MoneyPill", Size = UDim2.fromOffset(470, 64), BackgroundColor3 = T.Panel, Parent = hud }, {
+local moneyPill = new("Frame", { Name = "MoneyPill", Size = UDim2.fromOffset(400, 66), BackgroundColor3 = T.Panel, Parent = hud }, {
 	Kit.corner(22), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel),
 })
 Kit.shadow(moneyPill, 5, 22, 0.45)
-local coin = Kit.iconCircle(moneyPill, "💰", Color3.fromRGB(255, 200, 40), 50, UDim2.fromOffset(8, 7))
-local moneyLabel = label({ Name = "Money", Text = "$0", Font = Kit.TitleFont, TextSize = 42, TextColor3 = T.Money, Outline = 3.5, Size = UDim2.new(1, -210, 1, 0), Position = UDim2.fromOffset(68, 0), Parent = moneyPill })
-local incomeLabel = label({ Text = "+$0/s", Font = Kit.BoldFont, TextSize = 20, TextColor3 = Color3.fromRGB(255, 240, 140), TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(140, 64), Position = UDim2.new(1, -152, 0, 0), Parent = moneyPill })
+local coin = Kit.iconCircle(moneyPill, "💰", Color3.fromRGB(255, 200, 40), 50, UDim2.fromOffset(8, 8))
+local moneyLabel = label({ Name = "Money", Text = "$0", Font = Kit.TitleFont, TextSize = 42, TextColor3 = T.Money, Outline = 3.5, Size = UDim2.new(1, -190, 1, 0), Position = UDim2.fromOffset(68, 0), Parent = moneyPill })
+local incomeLabel = label({ Name = "Income", Text = "+$0/s", Font = Kit.BoldFont, TextSize = 20, TextColor3 = Color3.fromRGB(255, 240, 140), TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(120, 66), Position = UDim2.new(1, -132, 0, 0), Parent = moneyPill })
 local floatHolder = new("Frame", { Size = UDim2.fromOffset(200, 40), Position = UDim2.new(0, 68, 1, -8), BackgroundTransparency = 1, Parent = moneyPill })
 
-local infoRow = new("Frame", { Position = UDim2.fromOffset(0, 72), Size = UDim2.fromOffset(470, 38), BackgroundTransparency = 1, Parent = hud })
-local levelPill = new("Frame", { Name = "LevelPill", Size = UDim2.fromOffset(150, 38), BackgroundColor3 = T.Purple, Parent = infoRow }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Purple, 0.15), Kit.darken(T.Purple, 0.2)) })
-local levelLabel = label({ Text = "⭐ Lv 1", Font = Kit.TitleFont, TextSize = 17, Size = UDim2.fromOffset(64, 38), Position = UDim2.fromOffset(10, 0), Parent = levelPill })
-local _, setXP = Kit.progressBar(levelPill, UDim2.fromOffset(72, 11), UDim2.fromOffset(68, 16), T.Purple)
-local stagePill = new("Frame", { Position = UDim2.fromOffset(158, 0), Size = UDim2.fromOffset(234, 38), BackgroundColor3 = T.Orange, Parent = infoRow }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Orange, 0.15), Kit.darken(T.Orange, 0.2)) })
-local stageLabel = label({ Text = "🏢 Stufe 0", Font = Kit.BoldFont, TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(10, 0), Parent = stagePill })
-local staffPill = new("Frame", { Position = UDim2.fromOffset(400, 0), Size = UDim2.fromOffset(70, 38), BackgroundColor3 = T.Teal, Parent = infoRow }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Teal, 0.15), Kit.darken(T.Teal, 0.2)) })
-local staffLabel = label({ Text = "👨‍🍳 0", Font = Kit.BoldFont, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = staffPill })
+local levelPill = new("Frame", { Name = "LevelPill", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(170, 34), BackgroundColor3 = T.Purple, Parent = hud }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Purple, 0.15), Kit.darken(T.Purple, 0.2)) })
+local levelLabel = label({ Text = "⭐ Lv 1", Font = Kit.TitleFont, TextSize = 17, Size = UDim2.fromOffset(70, 34), Position = UDim2.fromOffset(10, 0), Parent = levelPill })
+local _, setXP = Kit.progressBar(levelPill, UDim2.fromOffset(80, 10), UDim2.fromOffset(80, 14), T.Gold)
 
--- Ziel-Karte: Zeile 1 = Meilenstein, Zeile 2 = naechster Kauf
-local goalCard = new("Frame", { Name = "GoalCard", Position = UDim2.fromOffset(0, 116), Size = UDim2.fromOffset(470, 74), BackgroundColor3 = T.Panel, Visible = false, Parent = hud }, {
-	Kit.corner(16), Kit.outline(3), Kit.gradient(T.PanelTop, T.Panel),
+-- Naechster Kauf (unten in der Mitte): Symbol, Name, Preis-Fortschritt, Wegweiser
+local nextPill = new("Frame", { Name = "NextPurchase", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(440, 70), BackgroundColor3 = T.Panel, Visible = false, Parent = gui }, {
+	Kit.corner(18), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel),
 })
-local goalIcon = Kit.iconCircle(goalCard, "🎯", T.Orange, 34, UDim2.fromOffset(6, 4))
-local goalIconLabel = goalIcon:FindFirstChildOfClass("TextLabel") :: TextLabel
-local goalButton = new("TextButton", { Name = "GoalRow", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, -10, 0, 42), Position = UDim2.fromOffset(0, 0), ZIndex = 2, Parent = goalCard })
-local goalTitle = label({ Name = "GoalTitle", Text = "", Font = Kit.BoldFont, TextSize = 14, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -150, 0, 18), Position = UDim2.fromOffset(46, 3), ZIndex = 3, Parent = goalCard })
-local _, setGoalProgress = Kit.progressBar(goalCard, UDim2.fromOffset(46, 23), UDim2.new(1, -160, 0, 14), T.Gold, 3)
-local goalReward = label({ Name = "GoalReward", Text = "", Font = Kit.BoldFont, TextSize = 13, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(100, 18), Position = UDim2.new(1, -108, 0, 3), ZIndex = 3, Parent = goalCard })
-local claimFace, claimControl = Kit.button({ Name = "ClaimGoal", Text = "🎁 Abholen", TextSize = 15, Color = T.Green, Size = UDim2.fromOffset(104, 32), Position = UDim2.new(1, -110, 0, 6), ZIndex = 4, Parent = goalCard }, function() end)
-claimControl.Holder.Visible = false
-local buyRow = new("TextButton", { Name = "BuyRow", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, -56, 0, 30), Position = UDim2.fromOffset(0, 42), ZIndex = 2, Parent = goalCard })
-local buyLabel = label({ Name = "BuyLabel", Text = "", Font = Kit.BoldFont, TextSize = 13, TextColor3 = T.SubText, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -230, 0, 24), Position = UDim2.fromOffset(12, 45), ZIndex = 3, Parent = goalCard })
-local _, setBuyProgress = Kit.progressBar(goalCard, UDim2.new(1, -214, 0, 50), UDim2.fromOffset(160, 14), T.Green, 3)
-local navFace, navControl = Kit.button({ Name = "NavButton", Text = "📍", TextSize = 18, Color = T.Blue, Size = UDim2.fromOffset(42, 30), Position = UDim2.new(1, -48, 0, 42), ZIndex = 4, Parent = goalCard }, function() end)
+Kit.addScale(nextPill)
+local nextIcon = Kit.iconCircle(nextPill, "🛒", Color3.fromRGB(235, 238, 248), 50, UDim2.fromOffset(10, 10))
+local nextIconLabel = nextIcon:FindFirstChildOfClass("TextLabel") :: TextLabel
+local nextTitle = label({ Name = "NextTitle", Text = "", Font = Kit.TitleFont, TextSize = 19, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -140, 0, 26), Position = UDim2.fromOffset(70, 6), Parent = nextPill })
+local _, setNextProgress = Kit.progressBar(nextPill, UDim2.fromOffset(70, 38), UDim2.new(1, -140, 0, 20), T.Green)
+local navFace, navControl = Kit.button({ Name = "NavButton", Text = "📍", TextSize = 24, Color = T.Blue, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, -2), Size = UDim2.fromOffset(54, 52), Parent = nextPill }, function() end)
 
 -------------------------------------------------------------------------------
 -- Panels
@@ -232,39 +218,6 @@ end
 
 local function ownedSet()
 	return owned
-end
-
--- Vorher/Nachher-Text fuer Upgrades (nutzt dieselben Formeln wie der Server)
-local function upgradeEffect(upgradeId: string): string
-	if not state then
-		return ""
-	end
-	local mods = { incomePct = state.bonus.levelPct, petMultiplier = state.bonus.petMultiplier, counterStaff = state.staffCounter >= 0 and state.staffCounter or nil }
-	local levels = state.upgrades
-	local before = Config.computeStats(owned, levels, passSet, mods)
-	local nextLevels = table.clone(levels)
-	nextLevels[upgradeId] = (nextLevels[upgradeId] or 0) + 1
-	local after = Config.computeStats(owned, nextLevels, passSet, mods)
-	local function sec(v)
-		return string.format("%.1fs", v)
-	end
-	if upgradeId == "price" then
-		return string.format("Verkaufswert %s → %s", Config.formatMoney(Config.saleValue(before)), Config.formatMoney(Config.saleValue(after)))
-	elseif upgradeId == "speed" then
-		return string.format("Zubereitung %s → %s", sec(before.prepTime), sec(after.prepTime))
-	elseif upgradeId == "marketing" then
-		local function rate(s)
-			return s.spawnInterval == math.huge and "–" or string.format("%.1f Kunden/min", 60 / s.spawnInterval * s.orderMultiplier)
-		end
-		return string.format("Andrang %s → %s", rate(before), rate(after))
-	elseif upgradeId == "queue" then
-		return string.format("Kunden gleichzeitig %d → %d", before.customerCap, after.customerCap)
-	elseif upgradeId == "training" then
-		return string.format("Bedienzeit Mitarbeiter %s → %s", sec(before.staffServeTime), sec(after.staffServeTime))
-	elseif upgradeId == "production" then
-		return string.format("Produktion %s/s → %s/s", Config.formatMoney(before.passivePerSec), Config.formatMoney(after.passivePerSec))
-	end
-	return ""
 end
 
 local saveQueued = false
@@ -315,7 +268,6 @@ local ctx = {
 	end,
 	ownedSet = ownedSet,
 	money = money,
-	upgradeEffect = upgradeEffect,
 	settings = settings,
 	saveSettings = saveSettings,
 	tutorialStep = function()
@@ -360,8 +312,8 @@ Hatch.init({
 	end,
 })
 FX.attachGui(gui, { money = moneyPill, level = levelPill })
--- Anzeige mit Verbesserungen direkt an der eigenen Theke
-StandBoard.init(ctx)
+-- Anzeigen ueber den Geschaefts-Stationen
+EarnerBoards.init(ctx)
 
 -------------------------------------------------------------------------------
 -- Teleport mit Blende (Heim / Markt / Tutorial-Ziel)
@@ -397,22 +349,22 @@ end
 ctx.teleport = teleport
 
 -------------------------------------------------------------------------------
--- Menueleisten
+-- Menue-Kacheln: links 2 x 2 (Shop, Pets, Rebirth, Bonus), rechts 2 kleine
 -------------------------------------------------------------------------------
-local function menuColumn(name: string, anchorX: number, positionX: UDim, count: number)
-	local column = new("Frame", {
+local function menuGrid(name: string, anchor: Vector2, position: UDim2, columns: number, rows: number)
+	local frame = new("Frame", {
 		Name = name,
-		AnchorPoint = Vector2.new(anchorX, 0.5),
-		Position = UDim2.new(positionX, UDim.new(0.47, 0)),
-		Size = UDim2.fromOffset(92, count * 92),
+		AnchorPoint = anchor,
+		Position = position,
+		Size = UDim2.fromOffset(columns * 86 + (columns - 1) * 8, rows * 84 + (rows - 1) * 8),
 		BackgroundTransparency = 1,
 		Parent = gui,
-	}, { new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
-	Kit.addScale(column)
-	return column
+	}, { new("UIGridLayout", { CellSize = UDim2.fromOffset(86, 84), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	Kit.addScale(frame)
+	return frame
 end
-local leftMenu = menuColumn("MenuLeft", 0, UDim.new(0, 10), 6)
-local rightMenu = menuColumn("MenuRight", 1, UDim.new(1, -10), 6)
+local leftMenu = menuGrid("MenuLeft", Vector2.new(0, 0.5), UDim2.new(0, 10, 0.5, 0), 2, 2)
+local rightMenu = menuGrid("MenuRight", Vector2.new(1, 0.5), UDim2.new(1, -10, 0.5, 0), 1, 2)
 
 local badges = {}
 local menuFaces = {}
@@ -427,52 +379,27 @@ local function menuButton(parent: Instance, order: number, icon: string, caption
 	local badgeText = label({ Text = "0", Font = Kit.TitleFont, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = badge })
 	badges[caption] = function(count: number)
 		badge.Visible = count > 0
-		badgeText.Text = tostring(count)
+		badgeText.Text = if count > 0 then tostring(count) else ""
 	end
 	menuFaces[caption] = button
 	return button
 end
 menuButton(leftMenu, 1, "🛒", "Shop", T.Red, function()
-	-- im Tutorial direkt beim empfohlenen Kauf oeffnen
-	local recommended = recommendedItem()
-	local item = recommended and Config.ItemsById[recommended]
-	if item then
-		openPanel("Shop", { tab = item.category })
-	else
-		openPanel("Shop")
-	end
-end)
-menuButton(leftMenu, 2, "⬆️", "Upgrades", T.Green, function()
-	openPanel("Shop", { tab = "Upgrades" })
-end)
-menuButton(leftMenu, 3, "👨‍🍳", "Team", T.Teal, function()
-	openPanel("Team")
-end)
-menuButton(leftMenu, 4, "🐾", "Pets", T.Pink, function()
-	openPanel("Pets", { tab = "eggs" })
-end)
-menuButton(leftMenu, 5, "📜", "Aufgaben", T.Orange, function()
-	openPanel("Quests")
-end)
-menuButton(leftMenu, 6, "🎁", "Bonus", T.Pink, function()
-	openPanel("Daily")
-end)
-menuButton(rightMenu, 1, "❓", "Quiz", T.Purple, function()
-	openPanel("Quiz")
-end)
-menuButton(rightMenu, 2, "💎", "Robux", T.Blue, function()
 	openPanel("Robux")
 end)
-menuButton(rightMenu, 3, "📊", "Übersicht", Color3.fromRGB(70, 110, 190), function()
-	openPanel("Overview")
+menuButton(leftMenu, 2, "🐾", "Pets", T.Blue, function()
+	openPanel("Pets", { tab = "eggs" })
 end)
-menuButton(rightMenu, 4, "🏠", "Heim", Color3.fromRGB(200, 120, 60), function()
-	teleport("TeleportHome")
+menuButton(leftMenu, 3, "🔁", "Rebirth", T.Purple, function()
+	openPanel("Rebirth")
 end)
-menuButton(rightMenu, 5, "🎪", "Markt", Color3.fromRGB(60, 150, 120), function()
-	teleport("TeleportMarket")
+menuButton(leftMenu, 4, "🎁", "Bonus", T.Orange, function()
+	openPanel("Daily")
 end)
-menuButton(rightMenu, 6, "⚙️", "Optionen", T.Gray, function()
+menuButton(rightMenu, 1, "📜", "Aufgaben", T.Teal, function()
+	openPanel("Quests")
+end)
+menuButton(rightMenu, 2, "⚙️", "Optionen", T.Gray, function()
 	openPanel("Settings")
 end)
 
@@ -543,8 +470,8 @@ local function buildMarker(position: Vector3, text: string): Model
 end
 
 local function currentArrowTarget(): (Vector3?, string)
-	if tutorialActive() and tutorialTarget and (tutorialStep == 2 or tutorialStep == 3) then
-		return tutorialTarget, if tutorialStep == 2 then "⬇ HIER BAUEN ⬇" else "⬇ THEKE ⬇"
+	if tutorialActive() and tutorialTarget and tutorialStep and tutorialStep >= 2 then
+		return tutorialTarget, if tutorialStep == 2 then "⬇ HIER BAUEN ⬇" elseif tutorialStep == 3 then "⬇ E: VERKAUFEN ⬇" else "⬇ AUFS FELD ⬇"
 	end
 	if navTarget then
 		return navTarget.position, "⬇ HIER ⬇"
@@ -655,40 +582,24 @@ local hintShown: { [string]: boolean } = {}
 local affordableGoal: string? = nil
 local affordableAt = 0
 local affordHinted: { [string]: boolean } = {}
-local customerWaitingSince: number? = nil
 
-local function counterHasCustomer(): boolean
-	local index = player:GetAttribute("PlotIndex")
-	local plots = Workspace:FindFirstChild("KebabPlots")
-	local plot = index and plots and plots:FindFirstChild("Plot" .. tostring(index))
-	local service = plot and plot:FindFirstChild("Service")
-	if not service then
-		return false
-	end
-	for _, part in service:GetChildren() do
-		local prompt = part:FindFirstChild("ServePrompt")
-		if prompt and prompt:GetAttribute("HasCustomer") then
-			return true
+local function standLevel(): number
+	for _, e in (state and state.earners or {}) do
+		if e.id == "stand" then
+			return e.level
 		end
 	end
-	return false
+	return 1
 end
 
 local function tutorialText(step: number): string
 	if step == 2 then
 		return "Bau deinen ersten Dönerstand: Stell dich auf das leuchtende Feld."
 	elseif step == 3 then
-		if counterHasCustomer() then
-			return "Jetzt verkaufen! Halte „Döner verkaufen“ an der Theke gedrückt (Taste F)."
-		end
-		return "Gleich kommt dein erster Kunde. Stell dich an die Theke."
+		return "Verkaufe deinen ersten Döner: Geh zur Station „🥙 Dönerstand“ und drück E (am Handy: Knopf antippen)."
 	elseif step == 4 then
-		local upgrade = Config.UpgradesById.price
-		local cost = Config.upgradeCost("price", (state and state.upgrades and state.upgrades.price) or 0) or 0
-		if money() < cost then
-			return string.format("Verkaufe weiter! Mit %s kannst du auf das grüne Feld „%s %s“ treten.", Config.formatMoney(cost), upgrade.icon, upgrade.name)
-		end
-		return string.format("Verbessere deinen Stand: Stell dich auf das grüne Feld „%s %s“.", upgrade.icon, upgrade.name)
+		local cost = Config.earnerLevelCost("stand", standLevel()) or 0
+		return string.format("Stell dich auf das runde Feld der Station – das kauft Stufe %d für %s.", standLevel() + 1, Config.formatMoney(cost))
 	end
 	return ""
 end
@@ -714,7 +625,7 @@ local function updateTutorialUI()
 			dot.BackgroundColor3 = if i < index then T.Green elseif i == index then T.Gold else T.Inset
 		end
 	end
-	goalCard.Visible = not tutorialActive() or step == 4
+	nextPill.Visible = state ~= nil and not tutorialActive()
 	refreshArrow()
 end
 
@@ -735,25 +646,17 @@ task.spawn(function()
 			local waited = os.clock() - stepStarted
 			if step == 2 and waited > 25 then
 				showHint("build", "Tipp: Folge dem goldenen Pfeil zum leuchtenden Feld – oder tippe auf „📍 Hinbringen“.")
-			elseif step == 3 then
-				if counterHasCustomer() then
-					customerWaitingSince = customerWaitingSince or os.clock()
-					if os.clock() - customerWaitingSince > 12 then
-						showHint("sell", "Tipp: Geh nah an die Theke. Dann erscheint „Döner verkaufen“ – Taste F gedrückt halten (am Handy: Knopf gedrückt halten).")
-					end
-				else
-					customerWaitingSince = nil
-				end
-				bannerText.Text = tutorialText(3)
-			elseif step == 4 and waited > 30 then
-				showHint("upgrade", "Tipp: Gekauft wird auf den runden Feldern am Boden – drauftreten genügt. Im 🛒 Shop siehst du, wo sie sind.")
+			elseif step == 3 and waited > 15 then
+				showHint("sell", "Tipp: Geh direkt neben das runde Feld mit ⬆. Dann erscheint „Verkaufen“ – Taste E (am Handy: Knopf antippen).")
+			elseif step == 4 and waited > 20 then
+				showHint("upgrade", "Tipp: Einfach draufstellen – solange du stehen bleibst, kauft das Feld Stufe um Stufe.")
 			end
 		elseif not tutorialActive() then
 			-- naechster Kauf ist schon laenger bezahlbar -> einmal freundlich erinnern
 			local item = Config.nextGoal(owned)
 			if item and affordableGoal == item.id and os.clock() - affordableAt > 12 and not affordHinted[item.id] and money() >= item.price then
 				affordHinted[item.id] = true
-				toast(string.format("Du kannst dir jetzt „%s“ leisten! Tippe in der Ziel-Karte auf 📍 – ein Pfeil zeigt dir den Weg.", item.name), "hint")
+				toast(string.format("Du kannst dir jetzt „%s“ leisten! Tippe unten auf 📍 – ein Pfeil zeigt dir den Weg.", item.name), "hint")
 				FX.pulse(navFace, 0.25)
 			end
 		end
@@ -774,7 +677,7 @@ RunService.RenderStepped:Connect(function()
 	local distance = flat.Magnitude
 	if banner.Visible then
 		bannerDistance.Text = if distance > 8 then string.format("📍 Noch %d m", math.floor(distance / 3.5 + 0.5)) else "📍 Du bist da!"
-		gotoControl.Holder.Visible = distance > 40 and (tutorialStep == 2 or tutorialStep == 3)
+		gotoControl.Holder.Visible = distance > 40
 	end
 	-- Wegweiser erreicht -> ausblenden
 	if navTarget and not tutorialActive() and distance < 10 then
@@ -805,116 +708,54 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -------------------------------------------------------------------------------
--- Ziel-Karte (Meilenstein + naechster Kauf)
+-- Naechster Kauf (unten) + Wegweiser zu Feldern und Stationen
 -------------------------------------------------------------------------------
-local MONEY_KEYS = { TotalEarned = true, Produced = true }
-local currentGoal = nil -- { claim = bool, id = string }
-
-local function formatProgress(questId: string, value: number): string
-	local def = QuestConfig.MilestonesById[questId]
-	if def and def.key and MONEY_KEYS[def.key] then
-		return Config.formatMoney(value)
-	end
-	return tostring(math.floor(value))
-end
-
--- naechstes Ziel aus dem Quest-System (Quiz-Ziele werden hier bewusst nicht gezeigt)
-local function pickGoal()
-	if not quests then
-		return nil
-	end
-	local stage = state and state.stats and state.stats.stage or 0
-	for _, m in quests.milestones do
-		if m.done and not m.claimed then
-			return { claim = true, quest = m }
-		end
-	end
-	for _, r in quests.rounds do
-		if r.available and r.done and not r.claimed then
-			return { claim = true, quest = r, round = true }
-		end
-	end
-	for _, m in quests.milestones do
-		if not m.done and not m.claimed then
-			local def = QuestConfig.MilestonesById[m.id]
-			local skip = def ~= nil and def.key == "QuizCorrect"
-			if def and (def.kind == "hatched" or def.kind == "pets") and stage < 3 then
-				skip = true
-			end
-			if not skip then
-				return { claim = false, quest = m }
-			end
-		end
-	end
-	return nil
-end
-
--- Wo steht das Pad eines Items? (eigenes Grundstueck oder Kaufzentrum)
-local function findPadModel(itemId: string): Model?
-	local item = Config.ItemsById[itemId]
-	if not item then
-		return nil
-	end
-	if item.location == "plot" then
-		local index = player:GetAttribute("PlotIndex")
-		local plots = Workspace:FindFirstChild("KebabPlots")
-		local plot = index and plots and plots:FindFirstChild("Plot" .. tostring(index))
-		local pads = plot and plot:FindFirstChild("Pads")
-		local pad = pads and pads:FindFirstChild("Pad_" .. itemId)
-		return if pad and pad:IsA("Model") then pad else nil
-	end
-	local world = Workspace:FindFirstChild("KebabWorld")
-	local shopPads = world and world:FindFirstChild("ShopPads")
-	if shopPads then
-		for _, d in shopPads:GetDescendants() do
-			if d:IsA("Model") and d:GetAttribute("ItemId") == itemId then
-				return d
-			end
-		end
-	end
-	return nil
-end
-
--- Upgrade-Pad (rundes Feld neben der Theke) des eigenen Grundstuecks
-local function findUpgradePad(upgradeId: string): Model?
+local function myPlot(): Instance?
 	local index = player:GetAttribute("PlotIndex")
 	local plots = Workspace:FindFirstChild("KebabPlots")
-	local plot = index and plots and plots:FindFirstChild("Plot" .. tostring(index))
+	return index and plots and plots:FindFirstChild("Plot" .. tostring(index)) or nil
+end
+
+-- Kauf-Feld eines Items auf dem eigenen Grundstueck
+local function findPadModel(itemId: string): Model?
+	local plot = myPlot()
 	local pads = plot and plot:FindFirstChild("Pads")
-	local pad = pads and pads:FindFirstChild("UpPad_" .. upgradeId)
+	local pad = pads and pads:FindFirstChild("Pad_" .. itemId)
 	return if pad and pad:IsA("Model") then pad else nil
 end
 
--- Wegweiser zu einem Pad (aus den Menues: "📍 Zum Pad")
+-- Station eines Geschaefts auf dem eigenen Grundstueck
+local function findStation(earnerId: string): Model?
+	local plot = myPlot()
+	local stations = plot and plot:FindFirstChild("Stations")
+	local model = stations and stations:FindFirstChild("Station_" .. earnerId)
+	return if model and model:IsA("Model") then model else nil
+end
+
+-- Wegweiser zu einem Feld (kind = "item") oder einer Station (kind = "station")
 function ctx.navigate(kind: string, id: string): boolean
-	local pad = if kind == "upgrade" then findUpgradePad(id) else findPadModel(id)
-	local base = pad and pad:FindFirstChild("Base")
+	local model = if kind == "station" then findStation(id) else findPadModel(id)
+	local base = model and model:FindFirstChild("Base")
 	if not base or not base:IsA("BasePart") then
-		toast("Dieses Feld ist gerade nicht da – erst freischalten.", "warning")
+		toast("Dieses Feld ist gerade nicht da.", "warning")
 		return false
 	end
-	local name = if kind == "upgrade" then (Config.UpgradesById[id] and Config.UpgradesById[id].name or id) else (Config.ItemsById[id] and Config.ItemsById[id].name or id)
-	navTarget = { position = base.Position, itemId = if kind == "upgrade" then nil else id, started = os.clock() }
+	local name = if kind == "station" then (Config.EarnersById[id] and Config.EarnersById[id].name or id) else (Config.ItemsById[id] and Config.ItemsById[id].name or id)
+	navTarget = { position = base.Position, itemId = if kind == "item" then id else nil, started = os.clock() }
 	closePanels()
 	refreshArrow()
-	toast(string.format("📍 Folge dem Pfeil zu „%s“ und stell dich aufs Feld.", name), "info")
+	toast(string.format("📍 Folge dem Pfeil zu „%s“.", name), "info")
 	return true
 end
 
-local function padPosition(itemId: string): Vector3?
-	local pad = findPadModel(itemId)
-	local base = pad and pad:FindFirstChild("Base")
-	return if base and base:IsA("BasePart") then base.Position else nil
-end
-
--- Neu freigeschalteter Kauf: Umriss am Pad + "NEU!"-Zeiger (nach dem Tutorial)
+-- Neu erschienenes Kauf-Feld: Umriss + "NEU!"-Zeiger (nach dem Tutorial)
 local function showNewHint(itemId: string)
 	local item = Config.ItemsById[itemId]
 	if not item or settings.Arrow == false or tutorialActive() then
 		return
 	end
 	task.spawn(function()
-		-- das Pad entsteht auf dem Server im selben Moment; kurz darauf warten
+		-- das Feld entsteht auf dem Server im selben Moment; kurz darauf warten
 		for _ = 1, 25 do
 			local pad = findPadModel(itemId)
 			if pad then
@@ -928,43 +769,20 @@ local function showNewHint(itemId: string)
 	end)
 end
 
-local function updateGoalCard()
-	-- Zeile 1: Meilenstein
-	local goal = pickGoal()
-	currentGoal = goal
-	if goal then
-		local q = goal.quest
-		goalTitle.Text = if goal.claim then "🎁 " .. q.name .. " – geschafft!" else (q.desc or q.name)
-		goalIconLabel.Text = if goal.claim then "🎁" else "🎯"
-		goalReward.Text = if goal.claim then "" else ("+" .. Config.formatMoney(q.money or 0))
-		claimControl.Holder.Visible = goal.claim
-		if goal.claim then
-			setGoalProgress(1, "Belohnung: +" .. Config.formatMoney(q.money or 0))
-		else
-			local target = math.max(1, q.target or 1)
-			local progress = math.min(q.progress or 0, target)
-			setGoalProgress(progress / target, formatProgress(q.id, progress) .. " / " .. formatProgress(q.id, target))
-		end
-	else
-		goalTitle.Text = "🏆 Alle Meilensteine geschafft!"
-		goalIconLabel.Text = "🏆"
-		goalReward.Text = ""
-		claimControl.Holder.Visible = false
-		setGoalProgress(1, "")
-	end
-	-- Zeile 2: naechster Kauf
+local function updateNextPill()
 	local item = Config.nextGoal(owned)
+	nextPill.Visible = state ~= nil and not tutorialActive()
 	if item then
 		local current = money()
 		local affordable = current >= item.price
-		buyLabel.Text = string.format("%s Nächster Kauf: %s %s", if affordable then "✅" else "🛒", Panels.ItemIcons[item.id] or "", item.name)
-		buyLabel.TextColor3 = if affordable then T.Money else T.SubText
-		setBuyProgress(current / item.price, if affordable then "Jetzt kaufbar!" else Config.formatMoney(math.min(current, item.price)) .. " / " .. Config.formatMoney(item.price))
+		nextIconLabel.Text = Panels.ItemIcons[item.id] or "🛒"
+		nextTitle.Text = item.name .. "  " .. Config.itemRoleShort(item)
+		setNextProgress(current / item.price, if affordable then "✅ Jetzt kaufbar – " .. Config.formatMoney(item.price) else Config.formatMoney(math.min(current, item.price)) .. " / " .. Config.formatMoney(item.price))
 		if affordable then
 			if affordableGoal ~= item.id then
 				affordableGoal = item.id
 				affordableAt = os.clock()
-				FX.pulse(goalCard, 0.06)
+				FX.pulse(nextPill, 0.06)
 			end
 		else
 			affordableGoal = nil
@@ -972,44 +790,60 @@ local function updateGoalCard()
 		navControl.Holder.Visible = true
 	else
 		affordableGoal = nil
-		buyLabel.Text = "🏆 Alles gebaut! Verbessere deine Upgrades."
-		setBuyProgress(1, "")
+		nextIconLabel.Text = "🏆"
+		nextTitle.Text = "Alles gebaut!"
+		setNextProgress(1, "Stufen kaufen oder Rebirth")
 		navControl.Holder.Visible = false
 	end
 end
 
-claimFace.Activated:Connect(function()
-	if currentGoal and currentGoal.claim then
-		local result = request("ClaimQuest", { id = currentGoal.quest.id })
-		if result.ok then
-			ctx.onReward(goalCard)
-		elseif result.message then
-			toast(result.message, "warning")
-		end
-	end
-end)
-goalButton.Activated:Connect(function()
-	openPanel("Quests")
-end)
-buyRow.Activated:Connect(function()
-	local item = Config.nextGoal(owned)
-	if item then
-		navTarget = { position = Vector3.zero, itemId = item.id, started = os.clock() }
-		openPanel("Shop", { tab = item.category })
-		navTarget = nil
-	end
-end)
 navFace.Activated:Connect(function()
 	local item = Config.nextGoal(owned)
-	local position = item and padPosition(item.id)
-	if item and position then
-		navTarget = { position = position, itemId = item.id, started = os.clock() }
-		refreshArrow()
-		toast(string.format("📍 Folge dem Pfeil zu „%s“.", item.name), "info")
-	elseif item then
-		openPanel("Shop", { tab = item.category })
+	if item then
+		ctx.navigate("item", item.id)
 	end
 end)
+
+-------------------------------------------------------------------------------
+-- Offline-Einnahmen: kleines Fenster beim Beitreten
+-------------------------------------------------------------------------------
+FX.setBannerBlocker(function()
+	if gui:FindFirstChild("OfflinePopup") or Hatch.isOpen() then
+		return true
+	end
+	for _, panel in panels or {} do
+		if panel.root.Visible then
+			return true
+		end
+	end
+	return false
+end)
+
+-- liegt ueber allem (auch ueber einem gerade laufenden Banner)
+local function showOffline(amount: number, seconds: number)
+	local dim = new("Frame", { Name = "OfflinePopup", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 8, 14), BackgroundTransparency = 0.45, ZIndex = 80, Active = true, Parent = gui })
+	local card = new("Frame", {
+		Name = "Card",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(440, 250),
+		BackgroundColor3 = T.Panel,
+		ZIndex = 81,
+		Parent = dim,
+	}, { Kit.corner(24), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
+	local scale = Kit.addScale(card)
+	Kit.iconCircle(card, "🌙", T.Purple, 70, UDim2.new(0.5, -35, 0, -35), 82)
+	label({ Text = "Während du weg warst …", Font = Kit.TitleFont, TextSize = 28, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -30, 0, 36), Position = UDim2.fromOffset(15, 44), ZIndex = 82, Parent = card })
+	label({ Name = "Amount", Text = "+" .. Config.formatMoney(amount), Font = Kit.TitleFont, TextSize = 44, TextColor3 = T.Money, Outline = 4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -30, 0, 52), Position = UDim2.fromOffset(15, 84), ZIndex = 82, Parent = card })
+	local hours, minutes = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60)
+	label({ Text = string.format("haben deine Manager verdient (%s)", if hours > 0 then string.format("%d h %d min", hours, minutes) else string.format("%d min", minutes)), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -30, 0, 22), Position = UDim2.fromOffset(15, 140), ZIndex = 82, Parent = card })
+	Kit.button({ Name = "Collect", Text = "Super!", TextSize = 24, Color = T.Green, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(220, 58), ZIndex = 83, Parent = card }, function()
+		ctx.onReward(card)
+		dim:Destroy()
+	end)
+	scale.Scale = Kit.scale * 0.6
+	Kit.tween(scale, 0.4, { Scale = Kit.scale }, Enum.EasingStyle.Back)
+end
 
 -------------------------------------------------------------------------------
 -- Geldanzeige mit Animation
@@ -1052,8 +886,7 @@ local function updateMoney(newMoney: number)
 		floatText("-" .. Config.formatMoney(-diff), Color3.fromRGB(255, 130, 120))
 	end
 	if state then
-		updateGoalCard()
-		StandBoard.refresh()
+		updateNextPill()
 	end
 end
 
@@ -1082,7 +915,6 @@ end
 local function setTutorial(step: number?, target: Vector3?)
 	if step ~= tutorialStep then
 		stepStarted = os.clock()
-		customerWaitingSince = nil
 	end
 	tutorialStep = step
 	tutorialTarget = target
@@ -1125,16 +957,14 @@ local function applyState(newState)
 		pushSettingsLocal()
 	end
 	local s = newState.stats
-	local stage = Config.Stages[s.stage]
-	stageLabel.Text = string.format("🏢 Stufe %d · %s", s.stage, stage and stage.name or "")
-	staffLabel.Text = "👨‍🍳 " .. s.staff
 	incomeLabel.Text = "+" .. Config.formatMoney(s.estimatedIncome) .. "/s"
+	badges.Rebirth(if newState.rebirth and newState.rebirth.gain > 0 then newState.rebirth.gain else 0)
 	updateMoney(newState.money)
 	updateXP()
 	if tutorialStep == nil then
 		setTutorial(newState.tutorialStep, typeof(newState.tutorialTarget) == "Vector3" and newState.tutorialTarget or nil)
-	elseif tutorialStep == 4 then
-		bannerText.Text = tutorialText(4)
+	elseif tutorialStep == 3 or tutorialStep == 4 then
+		bannerText.Text = tutorialText(tutorialStep)
 	end
 	-- Wegweiser-Ziel gekauft -> Pfeil weg
 	if navTarget and navTarget.itemId and owned[navTarget.itemId] then
@@ -1169,9 +999,8 @@ local function applyState(newState)
 			end)
 		end
 	end
-	updateGoalCard()
+	updateNextPill()
 	refreshOpenPanel(true)
-	StandBoard.refresh()
 end
 
 remotes:WaitForChild("State").OnClientEvent:Connect(applyState)
@@ -1179,7 +1008,6 @@ remotes:WaitForChild("Quests").OnClientEvent:Connect(function(snapshot)
 	if type(snapshot) == "table" then
 		quests = snapshot
 		badges.Aufgaben(snapshot.claimable or 0)
-		updateGoalCard()
 		if openName == "Quests" then
 			refreshOpenPanel(true)
 		end
@@ -1199,7 +1027,6 @@ remotes:WaitForChild("Notify").OnClientEvent:Connect(function(payload)
 	toast(payload.text, payload.kind)
 	if payload.kind == "quest" then
 		FX.sound("questDone")
-		FX.pulse(goalCard, 0.08)
 		FX.pulse(menuFaces.Aufgaben, 0.2)
 	elseif payload.kind == "level" then
 		FX.sound("levelUp")
@@ -1220,7 +1047,7 @@ remotes:WaitForChild("Tutorial").OnClientEvent:Connect(function(payload)
 		local bonus = tonumber(payload.bonus) or 0
 		FX.banner({
 			title = "💰 Dein erstes Geld!",
-			subtitle = if bonus > 0 then string.format("Dein erster Verkauf + %s Startbonus. Jetzt verbesserst du deinen Stand!", Config.formatMoney(bonus)) else "Jetzt verbesserst du deinen Stand!",
+			subtitle = if bonus > 0 then string.format("Dein erster Verkauf + %s Startbonus. Jetzt stell dich aufs Feld und verbessere den Stand!", Config.formatMoney(bonus)) else "Jetzt stell dich aufs Feld und verbessere den Stand!",
 			icon = "💰",
 			color = T.Gold,
 			sound = "reward",
@@ -1229,7 +1056,7 @@ remotes:WaitForChild("Tutorial").OnClientEvent:Connect(function(payload)
 	if payload.finished or (previous and previous < 5 and payload.step == 5 and previous >= 2) then
 		FX.banner({
 			title = "🎉 Du bist startklar!",
-			subtitle = "Oben siehst du jederzeit dein nächstes Ziel. Viel Erfolg mit deinem Imperium!",
+			subtitle = "Unten siehst du jederzeit deinen nächsten Kauf. Viel Erfolg mit deinem Imperium!",
 			icon = "🚀",
 			color = T.Green,
 			sound = "stageUp",
@@ -1260,14 +1087,27 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 			FX.comboSound("purchase")
 			FX.banner({
 				title = string.format("%s %s %s!", Panels.ItemIcons[item.id] or "🏗️", item.name, verb),
-				subtitle = item.desc,
+				subtitle = Config.itemRoleText(item),
 				icon = Panels.ItemIcons[item.id] or "🏗️",
 				color = CATEGORY_COLORS[item.category] or T.Gold,
 				duration = if important then nil else 1.8,
 			})
 		end
-	elseif payload.kind == "upgrade" and mine then
+	elseif payload.kind == "earnerLevel" and payload.plotIndex == player:GetAttribute("PlotIndex") then
 		FX.comboSound("purchase")
+	elseif payload.kind == "offline" then
+		showOffline(tonumber(payload.amount) or 0, tonumber(payload.seconds) or 0)
+	elseif payload.kind == "rebirth" and mine then
+		FX.banner({
+			big = true,
+			title = "🔁 REBIRTH!",
+			subtitle = string.format("+%d Investoren – jedes Geschäft verdient jetzt mehr.", tonumber(payload.gain) or 0),
+			icon = "🔁",
+			color = T.Purple,
+			duration = 3.4,
+			sound = "stageUp",
+		})
+		FX.confetti(80)
 	elseif payload.kind == "stage" and mine then
 		local unlocked = type(payload.unlocked) == "table" and payload.unlocked or {}
 		local list = {}
@@ -1284,7 +1124,7 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 			sound = "stageUp",
 		})
 		FX.confetti(70)
-		FX.pulse(stagePill, 0.2)
+		FX.pulse(levelPill, 0.2)
 	elseif payload.kind == "moneyGoal" then
 		local amount = tonumber(payload.amount) or 0
 		FX.banner({
@@ -1298,7 +1138,7 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 	end
 end)
 
--- Selbst bedient: ein paar Muenzen fliegen vom Kunden zur Geldanzeige
+-- Selbst verkauft (Taste E): ein paar Muenzen fliegen von der Station zur Geldanzeige
 local lastSaleCoins = 0
 remotes:WaitForChild("SaleFx").OnClientEvent:Connect(function(payload)
 	if type(payload) ~= "table" or not payload.manual or settings.Popups == false then
@@ -1322,7 +1162,7 @@ player:GetAttributeChangedSignal("Money"):Connect(function()
 end)
 player:GetAttributeChangedSignal("XP"):Connect(updateXP)
 
--- Knoepfe in der Welt: Ei-Stationen, Quiz-Stand, Shop-Terminals
+-- Knoepfe in der Welt: Ei-Stationen, Quiz-Stand
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	local eggId = prompt:GetAttribute("OpenEgg")
 	if type(eggId) == "string" then
@@ -1333,11 +1173,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	end
 	if prompt:GetAttribute("OpenQuiz") then
 		openPanel("Quiz", {})
-		return
-	end
-	local tab = prompt:GetAttribute("OpenShopTab")
-	if type(tab) == "string" then
-		openPanel("Shop", { tab = tab })
+	elseif prompt:GetAttribute("OpenShopTab") then
+		openPanel("Robux", {})
 	end
 end)
 
@@ -1366,7 +1203,6 @@ task.spawn(function()
 	if result.ok and result.quests then
 		quests = result.quests
 		badges.Aufgaben(result.quests.claimable or 0)
-		updateGoalCard()
 	end
 end)
 

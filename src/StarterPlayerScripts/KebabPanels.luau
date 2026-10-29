@@ -6,9 +6,8 @@
 	Kontext-Objekt (ctx) aufgerufen. Jede Aktion geht ueber ctx.request an den
 	Server (RemoteFunction "Request") – der Server prueft alles.
 
-	Panels: Shop (Gebaeude, Maschinen, Mitarbeiter, Fahrzeuge, Deko, Upgrades),
-	        Team (Mitarbeiter + Aufgaben), Quests, Quiz, Pets, Robux,
-	        Uebersicht, Optionen
+	Panels: Aufgaben, Tagesbonus, Quiz, Pets, Shop (Robux), Rebirth, Optionen.
+	Gekauft wird NICHT im Menue, sondern auf den runden Feldern in der Welt.
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -35,10 +34,6 @@ local CATEGORY_STYLE = {
 	["Upgrades"] = { icon = "⬆️", color = T.Green },
 }
 Panels.CategoryStyle = CATEGORY_STYLE
-
-local function fmtSeconds(value: number): string
-	return string.format("%.1fs", value)
-end
 
 local function fmtHours(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
@@ -195,221 +190,8 @@ function Panels.build(ctx)
 		return result
 	end
 
-	local function ownedSet(): { [string]: boolean }
-		return ctx.ownedSet()
-	end
-
 	local function money(): number
 		return ctx.money()
-	end
-
-	---------------------------------------------------------------------------
-	-- SHOP (inkl. Upgrades)
-	---------------------------------------------------------------------------
-	do
-		local panel = createPanel("Shop", "Shop", "🛒", T.Red)
-		local current = "Gebäude"
-		local tabs = {}
-		for _, name in { "Gebäude", "Maschinen", "Mitarbeiter", "Fahrzeuge", "Dekoration", "Upgrades" } do
-			local style = CATEGORY_STYLE[name]
-			table.insert(tabs, { name = name, text = style.icon .. " " .. name, color = style.color })
-		end
-		local list
-		local _, highlight = tabBar(panel.body, tabs, function(name)
-			current = name
-			panel.refresh()
-		end)
-		list = scrollList(panel.body, UDim2.fromOffset(0, 60), UDim2.new(1, 0, 1, -60))
-
-		local function renderUpgrades()
-			local state = ctx.getState()
-			local levels = state and state.upgrades or {}
-			for order, upgrade in Config.Upgrades do
-				local level = levels[upgrade.id] or 0
-				local cost = Config.upgradeCost(upgrade.id, level)
-				local missing = Config.missingRequirements(upgrade.requires, ownedSet())
-				local info, infoColor
-				if #missing > 0 then
-					info, infoColor = "🔒 " .. Config.requirementText(missing), Color3.fromRGB(245, 150, 130)
-				elseif not cost then
-					info, infoColor = "Maximalstufe erreicht", T.Money
-				else
-					info, infoColor = ctx.upgradeEffect(upgrade.id), T.Gold
-				end
-				local frame = card(list, order, 118, upgrade.icon, if #missing > 0 then T.Gray else T.Green, string.format("%s  ·  %d/%d", upgrade.name, level, upgrade.maxLevel), upgrade.desc, info, infoColor)
-				-- gekauft wird auf dem runden Upgrade-Feld neben der Theke
-				if #missing > 0 then
-					cardAction(frame, cost and Config.formatMoney(cost) or "", "🔒 Gesperrt", T.Gray, false)
-				elseif not cost then
-					cardAction(frame, "", "MAX", T.Gray, false)
-				else
-					cardAction(frame, Config.formatMoney(cost), "📍 Zum Feld", if money() >= cost then T.Blue else T.Orange, true, function()
-						ctx.navigate("upgrade", upgrade.id)
-					end)
-				end
-			end
-		end
-
-		function panel.refresh(opts)
-			if opts and opts.tab then
-				current = opts.tab
-			end
-			highlight(current)
-			clear(list)
-			if current == "Upgrades" then
-				renderUpgrades()
-				return
-			end
-			local owned = ownedSet()
-			local items = {}
-			for _, item in Config.Items do
-				if item.category == current then
-					table.insert(items, item)
-				end
-			end
-			-- empfohlener Kauf (Tutorial / Wegweiser) steht ganz oben
-			local recommended = ctx.recommended and ctx.recommended() or nil
-			local rank = { available = 0, locked = 1, owned = 2 }
-			table.sort(items, function(a, b)
-				if (a.id == recommended) ~= (b.id == recommended) then
-					return a.id == recommended
-				end
-				local sa, sb = Config.itemStatus(a, owned), Config.itemStatus(b, owned)
-				if sa ~= sb then
-					return rank[sa] < rank[sb]
-				end
-				return a.order < b.order
-			end)
-			local style = CATEGORY_STYLE[current]
-			for order, item in items do
-				local status, missing = Config.itemStatus(item, owned)
-				local info = item.location == "center" and "📍 Pad im Kaufzentrum am Kreisverkehr" or "📍 Pad auf deinem Grundstück"
-				local infoColor = T.Gold
-				if status == "locked" then
-					info, infoColor = "🔒 " .. Config.requirementText(missing), Color3.fromRGB(245, 150, 130)
-				elseif status == "owned" then
-					info, infoColor = "✓ Bereits gebaut", T.Money
-				end
-				if status == "available" and money() < item.price then
-					info, infoColor = "Fehlt noch " .. Config.formatMoney(item.price - money()) .. "  ·  " .. info, Color3.fromRGB(255, 190, 150)
-				end
-				local frame = card(list, order, 118, Panels.ItemIcons[item.id] or style.icon, if status == "locked" then T.Gray else style.color, item.name, item.desc, info, infoColor)
-				Kit.chip(frame, "Stufe " .. item.stage, Kit.darken(style.color, 0.2), UDim2.new(1, -290, 0, 12))
-				if item.id == recommended and status ~= "owned" then
-					frame.Name = "Recommended"
-					local stroke = frame:FindFirstChildOfClass("UIStroke")
-					if stroke then
-						stroke.Color = T.Gold
-						stroke.Thickness = 3
-						stroke.Transparency = 0
-					end
-					Kit.chip(frame, "⭐ Empfohlen", T.Gold, UDim2.new(1, -400, 0, 12))
-				end
-				-- gekauft wird auf dem runden Feld am Boden; hier gibt es den Wegweiser
-				local price = Config.formatMoney(item.price)
-				if status == "owned" then
-					cardAction(frame, price, "✓ Gekauft", T.Gray, false)
-				elseif status == "locked" then
-					cardAction(frame, price, "🔒 Gesperrt", T.Gray, false)
-				else
-					cardAction(frame, price, "📍 Zum Feld", if money() >= item.price then T.Blue else T.Orange, true, function()
-						ctx.navigate("item", item.id)
-					end)
-				end
-			end
-		end
-	end
-
-	---------------------------------------------------------------------------
-	-- TEAM (Mitarbeiter und Aufgaben)
-	---------------------------------------------------------------------------
-	do
-		local panel = createPanel("Team", "Mitarbeiter", "👨‍🍳", T.Teal)
-		local list = scrollList(panel.body, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
-		local TASKS = { "Küche", "Kühlhaus", "Produktion", "Fabrik", "Verpackung", "Logistik", "Zentrale" }
-
-		function panel.refresh()
-			clear(list)
-			local state = ctx.getState()
-			if not state then
-				return
-			end
-			local s = state.stats
-			-- Zuteilung Theke / Produktion
-			local top = new("Frame", { Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = T.Card, LayoutOrder = 1, Parent = list }, { Kit.corner(16), Kit.gradient(T.CardTop, T.Card) })
-			label({ Text = string.format("👥 Team: %d Mitarbeiter", s.staff), Font = Kit.TitleFont, TextSize = 24, Size = UDim2.new(1, -24, 0, 32), Position = UDim2.fromOffset(16, 10), Parent = top })
-			label({
-				Text = string.format("An der Theke: %d von %d Schaltern  ·  In der Produktion: %d (+%d%% Produktion)", s.servingStaff, s.slots, s.extraStaff, s.extraStaff * 8),
-				TextSize = 15, TextColor3 = T.SubText, TextWrapped = true, Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(16, 44), Parent = top,
-			})
-			label({
-				Text = state.staffCounter < 0 and "Einteilung: automatisch (alle Schalter zuerst)" or ("Einteilung: " .. state.staffCounter .. " an der Theke (manuell)"),
-				Font = Kit.BoldFont, TextSize = 15, TextColor3 = T.Gold, Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(16, 68), Parent = top,
-			})
-			local maxCounter = math.min(s.staff, s.slots)
-			local currentCounter = state.staffCounter < 0 and s.servingStaff or state.staffCounter
-			local buttons = new("Frame", { Position = UDim2.fromOffset(16, 96), Size = UDim2.new(1, -32, 0, 48), BackgroundTransparency = 1, Parent = top }, {
-				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
-			Kit.button({ Text = "− Theke", TextSize = 17, Color = T.Orange, Enabled = s.staff > 0 and currentCounter > 0, Size = UDim2.fromOffset(170, 46), LayoutOrder = 1, Parent = buttons }, function()
-				act("SetStaffCounter", { value = currentCounter - 1 })
-			end)
-			Kit.button({ Text = "+ Theke", TextSize = 17, Color = T.Blue, Enabled = currentCounter < maxCounter, Size = UDim2.fromOffset(170, 46), LayoutOrder = 2, Parent = buttons }, function()
-				act("SetStaffCounter", { value = currentCounter + 1 })
-			end)
-			Kit.button({ Text = "Automatisch", TextSize = 17, Color = T.Green, Enabled = state.staffCounter >= 0, Size = UDim2.fromOffset(170, 46), LayoutOrder = 3, Parent = buttons }, function()
-				act("SetStaffCounter", { value = -1 })
-			end)
-
-			-- einzelne Mitarbeiter mit Aufgabe
-			local owned = ownedSet()
-			local index, extraIndex = 0, 0
-			local order = 2
-			for _, item in Config.Items do
-				if item.category == "Mitarbeiter" then
-					order += 1
-					local status, missing = Config.itemStatus(item, owned)
-					if status == "owned" then
-						index += 1
-						local task
-						if index <= s.servingStaff then
-							task = "🧾 Aufgabe: Schalter " .. index .. " – bedient Kunden automatisch"
-						else
-							extraIndex += 1
-							task = "🏭 Aufgabe: " .. (TASKS[extraIndex] or "Produktion") .. " – +8% Produktion"
-						end
-						local frame = card(list, order, 100, Panels.ItemIcons[item.id] or "👨‍🍳", T.Teal, item.name, item.desc, task, T.Money)
-						Kit.chip(frame, "Angestellt", T.Green, UDim2.new(1, -140, 0.5, -11))
-					else
-						local frame = card(list, order, 118, Panels.ItemIcons[item.id] or "👨‍🍳", T.Gray, item.name, item.desc,
-							status == "locked" and ("🔒 " .. Config.requirementText(missing)) or "📍 Einstellen auf dem Feld im Kaufzentrum", status == "locked" and Color3.fromRGB(245, 150, 130) or T.Gold)
-						if status == "available" then
-							cardAction(frame, Config.formatMoney(item.price), "📍 Zum Feld", if money() >= item.price then T.Blue else T.Orange, true, function()
-								ctx.navigate("item", item.id)
-							end)
-						else
-							cardAction(frame, Config.formatMoney(item.price), "🔒 Gesperrt", T.Gray, false)
-						end
-					end
-				end
-			end
-			-- Schulung
-			local training = Config.UpgradesById.training
-			local level = state.upgrades.training or 0
-			local cost = Config.upgradeCost("training", level)
-			local frame = card(list, 100, 118, "🎓", T.Purple, string.format("%s  ·  %d/%d", training.name, level, training.maxLevel), training.desc,
-				string.format("Bedienzeit der Mitarbeiter: %s", fmtSeconds(s.staffServeTime)), T.Gold)
-			local unlocked = #Config.missingRequirements(training.requires, owned) == 0
-			if not unlocked then
-				cardAction(frame, "", "🔒 Gesperrt", T.Gray, false)
-			elseif not cost then
-				cardAction(frame, "", "MAX", T.Gray, false)
-			else
-				cardAction(frame, Config.formatMoney(cost), "📍 Zum Feld", T.Purple, true, function()
-					ctx.navigate("upgrade", "training")
-				end)
-			end
-		end
 	end
 
 	---------------------------------------------------------------------------
@@ -959,7 +741,7 @@ function Panels.build(ctx)
 	-- ROBUX
 	---------------------------------------------------------------------------
 	do
-		local panel = createPanel("Robux", "Robux-Shop", "💎", T.Blue)
+		local panel = createPanel("Robux", "Shop", "🛒", T.Red)
 		local list = scrollList(panel.body, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
 		local function prompt(kind: string, id: number)
 			if id == 0 then
@@ -1006,61 +788,71 @@ function Panels.build(ctx)
 	end
 
 	---------------------------------------------------------------------------
-	-- UEBERSICHT
+	-- REBIRTH (Investoren) – geprueft und ausgefuehrt wird auf dem Server
 	---------------------------------------------------------------------------
 	do
-		local panel = createPanel("Overview", "Dein Unternehmen", "📊", T.Blue)
-		local list = scrollList(panel.body, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
+		local panel = createPanel("Rebirth", "Rebirth", "🔁", T.Purple)
+		local view = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = panel.body })
+		local confirming = false
+
 		function panel.refresh()
-			clear(list)
+			clear(view)
 			local state = ctx.getState()
-			if not state then
+			local info = state and state.rebirth
+			if not info then
+				label({ Text = "Wird geladen …", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 40), Parent = view })
 				return
 			end
-			local s = state.stats
-			local level, xpInto, xpNeed = Config.levelFromXP(state.xp or 0)
-			local grid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1, Parent = list }, {
-				new("UIGridLayout", { CellSize = UDim2.new(0.333, -8, 0, 78), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+			-- Kopf: aktuelle Investoren
+			local top = new("Frame", { Name = "Investors", Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = T.Purple, Parent = view }, {
+				Kit.corner(16), Kit.outline(3), Kit.gradient(Kit.lighten(T.Purple, 0.1), Kit.darken(T.Purple, 0.3)),
 			})
-			local tiles = {
-				{ "⭐ Stufe", string.format("%d · %s", s.stage, Config.Stages[s.stage].name), T.Orange },
-				{ "🎖 Level", string.format("%d  (%d/%d XP)", level, xpInto, xpNeed), T.Purple },
-				{ "💵 Einnahmen", Config.formatMoney(s.estimatedIncome) .. "/s", T.Green },
-				{ "🥙 Wert pro Verkauf", Config.formatMoney(s.saleValue), T.Red },
-				{ "⏱ Zubereitung", s.tier > 0 and fmtSeconds(s.prepTime) or "–", T.Blue },
-				{ "🧍 Kunde alle", s.spawnInterval > 0 and fmtSeconds(s.spawnInterval) or "–", T.Teal },
-				{ "👨‍🍳 Mitarbeiter", string.format("%d (Theke %d · Prod. %d)", s.staff, s.servingStaff, s.extraStaff), T.Teal },
-				{ "🏭 Produktion", Config.formatMoney(s.passivePerSec) .. "/s", T.Orange },
-				{ "📈 Bonus gesamt", string.format("+%d%% (Level +%d%% · Pets %s)", math.floor(state.bonus.incomePct + 0.5), state.bonus.levelPct, PetConfig.multiplierText(state.bonus.petMultiplier or 1)), T.Gold },
-				{ "🧾 Verkäufe", tostring(state.sales), T.Red },
-				{ "💰 Insgesamt verdient", Config.formatMoney(state.totalEarned), T.Green },
-				{ "💾 Speichern", state.saveEnabled and "aktiv" or "AUS (siehe Optionen)", state.saveEnabled and T.Green or T.Red },
-			}
-			for i, tile in tiles do
-				local frame = new("Frame", { BackgroundColor3 = T.Card, LayoutOrder = i, Parent = grid }, { Kit.corner(14), Kit.gradient(T.CardTop, T.Card), Kit.pad(10) })
-				new("Frame", { Size = UDim2.new(0, 4, 1, 0), Position = UDim2.fromOffset(-6, 0), BackgroundColor3 = tile[3], Parent = frame }, { Kit.corner(2) })
-				label({ Text = tile[1], TextSize = 14, TextColor3 = T.SubText, Size = UDim2.new(1, 0, 0, 20), Parent = frame })
-				label({ Text = tile[2], Font = Kit.TitleFont, TextSize = 19, TextWrapped = true, Size = UDim2.new(1, 0, 1, -22), Position = UDim2.fromOffset(0, 22), Parent = frame })
-			end
-			label({ Text = "Entwicklungsstufen", Font = Kit.TitleFont, TextSize = 24, Size = UDim2.new(1, 0, 0, 34), LayoutOrder = 2, Parent = list })
-			for stage = 1, 9 do
-				local have, total = 0, 0
-				for _, item in Config.Items do
-					if item.stage == stage then
-						total += 1
-						if ownedSet()[item.id] then
-							have += 1
+			Kit.iconCircle(top, "🤝", Color3.fromRGB(235, 238, 248), 80, UDim2.new(0, 14, 0.5, -40))
+			label({ Text = string.format("%s Investoren", Config.formatNumber(info.investors)), Font = Kit.TitleFont, TextSize = 30, Size = UDim2.new(1, -110, 0, 40), Position = UDim2.fromOffset(100, 18), Parent = top })
+			label({ Text = string.format("+%s %% auf alle Geschäfte  ·  %d Rebirths", Config.formatNumber(info.bonusPct), info.rebirths), Font = Kit.BoldFont, TextSize = 20, TextColor3 = Color3.fromRGB(255, 240, 150), Size = UDim2.new(1, -110, 0, 30), Position = UDim2.fromOffset(100, 64), Parent = top })
+			-- Was der Rebirth bringt
+			local gainText = if info.gain > 0
+				then string.format("Rebirth jetzt: +%s Investoren  →  +%s %% auf alles", Config.formatNumber(info.gain), Config.formatNumber(info.bonusAfterPct))
+				else "Noch keine neuen Investoren – verdiene weiter!"
+			label({ Name = "Gain", Text = gainText, Font = Kit.TitleFont, TextSize = 22, TextColor3 = if info.gain > 0 then T.Money else T.Text, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 32), Position = UDim2.fromOffset(0, 154), Parent = view })
+			local _, setProgress = Kit.progressBar(view, UDim2.new(0.5, -260, 0, 200), UDim2.fromOffset(520, 26), T.Purple)
+			local previous = Config.Rebirth.divisor * ((info.investors + info.gain) ^ (1 / Config.Rebirth.power))
+			local span = math.max(1, info.nextInvestorAt - previous)
+			setProgress((info.lifetime - previous) / span, "nächster Investor bei " .. Config.formatMoney(info.nextInvestorAt) .. " Gesamteinkommen")
+			label({
+				Text = "Beim Rebirth startest du neu (Geld, Gebäude und Geschäftsstufen). Du behältst Investoren, Pets, Level, Aufgaben und den Tagesbonus.",
+				TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -40, 0, 44), Position = UDim2.fromOffset(20, 244), Parent = view,
+			})
+			Kit.button({
+				Name = "DoRebirth",
+				Text = if confirming then "Ja, Rebirth jetzt!" else "🔁 Rebirth",
+				TextSize = 24,
+				Color = if confirming then T.Red else T.Purple,
+				Enabled = info.gain > 0,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Size = UDim2.fromOffset(320, 72),
+				Position = UDim2.new(0.5, 0, 0, 312),
+				Parent = view,
+			}, function()
+				if not confirming then
+					confirming = true
+					panel.refresh()
+					task.delay(4, function()
+						if confirming then
+							confirming = false
+							if panel.root.Visible then
+								panel.refresh()
+							end
 						end
-					end
+					end)
+					return
 				end
-				local reached, nextStage = s.stage >= stage, s.stage + 1 == stage
-				local row = new("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = nextStage and T.CardTop or T.Card, LayoutOrder = 2 + stage, Parent = list }, {
-					Kit.corner(12), if nextStage then Kit.stroke(T.Gold, 3) else Kit.outline(2),
-				})
-				label({ Text = (reached and "✅ " or (nextStage and "➡ " or "⬜ ")) .. stage .. ". " .. Config.Stages[stage].name, Font = Kit.BoldFont, TextSize = 17, Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(14, 0), Parent = row })
-				local _, set = Kit.progressBar(row, UDim2.new(0.5, 0, 0.5, -10), UDim2.new(0.5, -16, 0, 20), reached and T.Green or T.Blue)
-				set(total > 0 and have / total or 0, string.format("%d / %d gebaut", have, total))
-			end
+				confirming = false
+				local result = act("Rebirth")
+				if result.ok then
+					ctx.closePanels()
+				end
+			end)
 		end
 	end
 
@@ -1112,14 +904,16 @@ function Panels.build(ctx)
 				end)
 			end
 			order += 1
-			local home = row(order, "🏠 Zu meinem Grundstück teleportieren")
-			Kit.button({ Text = "Los", Color = T.Blue, Size = UDim2.fromOffset(130, 50), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Parent = home }, function()
-				if ctx.teleport then
-					ctx.teleport("TeleportHome")
-				else
-					act("TeleportHome")
-				end
-			end)
+			local travel = row(order, "🧭 Reisen: zu deinem Grundstück oder zum Markt (Eier, Quiz)")
+			for i, entry in { { "🏠 Heim", "TeleportHome", T.Orange }, { "🎪 Markt", "TeleportMarket", T.Teal } } do
+				Kit.button({ Name = entry[2], Text = entry[1], TextSize = 17, Color = entry[3], Size = UDim2.fromOffset(120, 50), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14 - (2 - i) * 130, 0.5, 0), Parent = travel }, function()
+					if ctx.teleport then
+						ctx.teleport(entry[2])
+					else
+						act(entry[2])
+					end
+				end)
+			end
 			local state = ctx.getState()
 			if ctx.tutorialStep() and ctx.tutorialStep() < 5 then
 				order += 1

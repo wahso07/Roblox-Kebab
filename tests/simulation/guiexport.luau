@@ -128,6 +128,23 @@ local function node(inst)
 	return "{" .. table.concat(f, ",") .. "}"
 end
 
+-- Anzeigen ueber Stationen (BillboardGuis) nebeneinander als feste Pixel-Karten
+function Sim.exportBoards(player, fileName, names, width, height)
+	width, height = width or 330, height or 205
+	local kids = {}
+	for i, name in names do
+		local board = player.PlayerGui:FindFirstChild(name)
+		local card = board and board:FindFirstChild("Card")
+		local s = card and node(card)
+		if s then
+			table.insert(kids, string.format('{"c":"Frame","n":"Slot","pos":[0,%d,0,%d],"size":[0,%d,0,%d],"ap":[0,0],"bg":[0,0,0],"bgt":1,"z":1,"lo":0,"rot":0,"auto":"None","clip":false,"k":[%s]}', 20 + (i - 1) * (width + 24), 20, width, height, s))
+		end
+	end
+	local w = 40 + #names * width + (#names - 1) * 24
+	__write(HERE .. "shots/" .. fileName, string.format('{"w":%d,"h":%d,"guis":[{"n":"Boards","order":1,"inset":true,"k":[%s]}]}', w, height + 40, table.concat(kids, ",")))
+	print("boards exported", fileName)
+end
+
 return function(player, fileName)
 	local guis = {}
 	for _, gui in player.PlayerGui:GetChildren() do

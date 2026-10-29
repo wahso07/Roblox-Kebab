@@ -3,7 +3,9 @@
 	Ort: ReplicatedStorage > KebabConfig
 
 	Gemeinsame Spieldaten fuer Server UND Client:
-	  * Entwicklungsstufen, Kaufobjekte (Items), Stufen-Upgrades
+	  * Entwicklungsstufen, Kaufobjekte (Items) und ihre Rolle im Idle-Tycoon
+	    (Geschaeft freischalten, Multiplikator, Manager), Geschaefte (Earners),
+	    Reihenfolge der Kauf-Felder, Rebirth und Offline-Einnahmen
 	  * Robux-Produkte (IDs muessen im Creator Dashboard erstellt und hier eingetragen werden)
 	  * Formeln fuer alle Spielwerte (computeStats) – der Server rechnet damit verbindlich,
 	    der Client nur zur Anzeige.
@@ -16,7 +18,7 @@ local Config = {}
 
 Config.GameName = "Build a Kebab Empire"
 Config.DataVersion = 1
-Config.StartMoney = 150
+Config.StartMoney = 25
 Config.MaxPlayers = 4
 
 -- Zeiten (Sekunden)
@@ -48,7 +50,7 @@ Config.Stages = {
 	[6] = { name = "Dönerfabrik", goal = "Gründe einen Lieferdienst" },
 	[7] = { name = "Lieferunternehmen", goal = "Errichte die Unternehmenszentrale" },
 	[8] = { name = "Unternehmenszentrale", goal = "Werde zum Dönerimperium" },
-	[9] = { name = "Dönerimperium", goal = "Maximiere alle Upgrades" },
+	[9] = { name = "Dönerimperium", goal = "Bring alle Geschäfte hoch oder mach einen Rebirth" },
 }
 
 Config.Categories = { "Gebäude", "Maschinen", "Mitarbeiter", "Fahrzeuge", "Dekoration", "Premium" }
@@ -58,10 +60,8 @@ Config.Categories = { "Gebäude", "Maschinen", "Mitarbeiter", "Fahrzeuge", "Deko
 	  id        eindeutige ID (wird gespeichert – NIE umbenennen!)
 	  stage     Entwicklungsstufe, zu der das Item gehoert
 	  stageKey  true = Kauf hebt den Spieler auf diese Stufe
-	  location  "plot"  -> Kauf-Pad auf dem eigenen Grundstueck
-	            "center"-> Kauf-Pad im zentralen Kaufzentrum
-	            (zusaetzlich immer ueber das Shop-Menue kaufbar)
-	  requires  Liste von Item-IDs, die vorher gekauft sein muessen
+	  location  wird unten auf "plot" gesetzt (alle Kauf-Felder liegen auf dem Grundstueck)
+	  requires  wird unten geleert – die Reihenfolge bestimmt Config.PurchaseOrder
 	  effects   salePct  +% Verkaufspreis
 	            ratePct  +% Kundenandrang
 	            prepPct  -% Zubereitungszeit
@@ -221,7 +221,7 @@ Config.Items = {
 	{
 		id = "employee_5", name = "Produktionsleiter", category = "Mitarbeiter", stage = 5,
 		price = 75000, location = "center", requires = { "cold_storage" }, group = "staff",
-		desc = "Ein Mitarbeiter für die Produktion (+8% Produktion je zusätzlichem Mitarbeiter).",
+		desc = "Ein Mitarbeiter für die Produktion.",
 		effects = { staff = 1 },
 	},
 
@@ -287,7 +287,7 @@ Config.Items = {
 	{
 		id = "hq", name = "Unternehmenszentrale", category = "Gebäude", stage = 8, stageKey = true,
 		price = 12000000, location = "plot", requires = { "truck_2", "delivery_hub" }, group = "hq",
-		desc = "Ein Bürohochhaus für dein Management. +50% Verkaufspreis durch bessere Planung.",
+		desc = "Ein Bürohochhaus für dein Management.",
 		effects = { passive = 800, salePct = 50 },
 	},
 	{
@@ -305,7 +305,7 @@ Config.Items = {
 	{
 		id = "employee_7", name = "Geschäftsführer", category = "Mitarbeiter", stage = 8,
 		price = 4800000, location = "center", requires = { "hq" }, group = "staff",
-		desc = "Leitet die Zentrale (+8% Produktion).",
+		desc = "Leitet die Zentrale.",
 		effects = { staff = 1 },
 	},
 
@@ -325,38 +325,91 @@ Config.Items = {
 	{
 		id = "empire_monument", name = "Goldenes Döner-Monument", category = "Dekoration", stage = 9, stageKey = true,
 		price = 108000000, location = "plot", requires = { "mega_factory", "helipad" }, group = "monument",
-		desc = "Das Wahrzeichen deines Imperiums. +100% Verkaufspreis.",
+		desc = "Das Wahrzeichen deines Imperiums.",
 		effects = { passive = 5000, salePct = 100 },
 	},
 }
 
--- Stufen-Upgrades (Upgrade-Menue), beliebig oft bis zur Maximalstufe
-Config.Upgrades = {
-	{
-		id = "price", name = "Geheimrezept", icon = "💰", maxLevel = 25, baseCost = 250, growth = 1.5,
-		desc = "+10% Verkaufspreis pro Stufe.", requires = { "stand" },
-	},
-	{
-		id = "speed", name = "Schnellere Zubereitung", icon = "⚡", maxLevel = 12, baseCost = 400, growth = 1.7,
-		desc = "-6% Zubereitungszeit pro Stufe.", requires = { "stand" },
-	},
-	{
-		id = "marketing", name = "Werbekampagne", icon = "📣", maxLevel = 20, baseCost = 300, growth = 1.6,
-		desc = "+10% Kundenandrang pro Stufe.", requires = { "stand" },
-	},
-	{
-		id = "queue", name = "Größerer Wartebereich", icon = "🧍", maxLevel = 3, baseCost = 3000, growth = 4,
-		desc = "+1 Kunde gleichzeitig pro Stufe.", requires = { "shop" },
-	},
-	{
-		id = "training", name = "Mitarbeiterschulung", icon = "🎓", maxLevel = 10, baseCost = 1500, growth = 1.75,
-		desc = "Mitarbeiter bedienen 8% schneller pro Stufe.", requires = { "employee_1" },
-	},
-	{
-		id = "production", name = "Produktionseffizienz", icon = "🏭", maxLevel = 25, baseCost = 25000, growth = 1.45,
-		desc = "+12% passives Einkommen pro Stufe.", requires = { "cold_storage" },
-	},
+-------------------------------------------------------------------------------
+-- Geschaefte ("Earner") – Idle-Tycoon-Prinzip
+-------------------------------------------------------------------------------
+--[[
+	Jedes Geschaeft verdient in Durchlaeufen (interval Sekunden) Geld:
+	  Wert pro Durchlauf = value x Stufe x 2^(Stufe // 25) x Multiplikatoren x Boni
+	Jede 25. Stufe verdoppelt den Wert. Eine Stufe kostet costBase x growth^(Stufe-1).
+	Ohne Manager startet der Spieler jeden Durchlauf selbst (Taste E an der
+	Station), mit Manager laeuft das Geschaeft automatisch.
+	Die Zahlen sind mit einer Bot-Simulation abgestimmt (siehe README).
+]]
+Config.Earners = {
+	{ id = "stand", name = "Dönerstand", icon = "🥙", interval = 1, value = 1, costBase = 3, growth = 1.12, color = Color3.fromRGB(255, 120, 60) },
+	{ id = "terrace", name = "Sitzterrasse", icon = "☀️", interval = 2, value = 24, costBase = 90, growth = 1.12, color = Color3.fromRGB(255, 200, 40) },
+	{ id = "kitchen", name = "Profiküche", icon = "🍳", interval = 3, value = 450, costBase = 2800, growth = 1.12, color = Color3.fromRGB(255, 90, 90) },
+	{ id = "drive", name = "Drive-In", icon = "🚗", interval = 4, value = 8000, costBase = 93600, growth = 1.12, color = Color3.fromRGB(80, 170, 255) },
+	{ id = "production", name = "Fleischproduktion", icon = "🥩", interval = 6, value = 156000, costBase = 3042000, growth = 1.12, color = Color3.fromRGB(240, 80, 140) },
+	{ id = "factory", name = "Dönerfabrik", icon = "🏭", interval = 8, value = 2720000, costBase = 99960000, growth = 1.12, color = Color3.fromRGB(150, 90, 255) },
+	{ id = "delivery", name = "Lieferdienst", icon = "🚚", interval = 12, value = 54000000, costBase = 3294000000, growth = 1.12, color = Color3.fromRGB(40, 200, 120) },
+	{ id = "empire", name = "Döner-Konzern", icon = "🏢", interval = 16, value = 960000000, costBase = 109800000000, growth = 1.12, color = Color3.fromRGB(255, 215, 40) },
 }
+Config.EarnerMaxLevel = 500
+
+-- Rolle jedes Kaufobjekts im Idle-System und sein Preis
+--   unlock     schaltet ein Geschaeft frei (Stufe 1)
+--   manager    das Geschaeft laeuft danach automatisch
+--   multiplier Wert des Geschaefts x factor
+--   global     alle Geschaefte x factor
+Config.ItemRoles = {
+	stand = { role = "unlock", earner = "stand", price = 10 },
+	sign_pylon = { role = "multiplier", earner = "stand", factor = 2, price = 84 },
+	second_spit = { role = "multiplier", earner = "stand", factor = 2, price = 340 },
+	employee_1 = { role = "manager", earner = "stand", price = 2300 },
+	sauce_bar = { role = "multiplier", earner = "stand", factor = 3, price = 5500 },
+	seating = { role = "unlock", earner = "terrace", price = 44000 },
+	shop = { role = "multiplier", earner = "stand", factor = 3, price = 58000 },
+	drinks_fridge = { role = "multiplier", earner = "stand", factor = 2, price = 400000 },
+	employee_2 = { role = "manager", earner = "terrace", price = 940000 },
+	flower_beds = { role = "multiplier", earner = "terrace", factor = 2, price = 1.1e6 },
+	flags = { role = "multiplier", earner = "terrace", factor = 2, price = 2.2e6 },
+	kitchen = { role = "unlock", earner = "kitchen", price = 2.8e6 },
+	fryer = { role = "multiplier", earner = "kitchen", factor = 2, price = 3e6 },
+	employee_3 = { role = "manager", earner = "kitchen", price = 3.6e6 },
+	veggie_station = { role = "multiplier", earner = "kitchen", factor = 3, price = 4.6e6 },
+	string_lights = { role = "multiplier", earner = "terrace", factor = 2, price = 7.2e6 },
+	restaurant = { role = "multiplier", earner = "stand", factor = 3, price = 8.8e6 },
+	drive_thru = { role = "unlock", earner = "drive", price = 1.5e7 },
+	parking = { role = "multiplier", earner = "drive", factor = 2, price = 2.8e7 },
+	employee_4 = { role = "manager", earner = "drive", price = 3.8e7 },
+	cold_storage = { role = "unlock", earner = "production", price = 5.2e7 },
+	meat_line = { role = "multiplier", earner = "production", factor = 2, price = 6e7 },
+	employee_5 = { role = "manager", earner = "production", price = 7e7 },
+	bread_oven = { role = "multiplier", earner = "production", factor = 3, price = 1e8 },
+	factory = { role = "unlock", earner = "factory", price = 2.7e8 },
+	conveyor = { role = "multiplier", earner = "factory", factor = 3, price = 3.4e8 },
+	employee_6 = { role = "manager", earner = "factory", price = 4e8 },
+	packaging = { role = "multiplier", earner = "factory", factor = 2, price = 6.5e8 },
+	warehouse = { role = "multiplier", earner = "factory", factor = 2, price = 9.4e8 },
+	loading_dock = { role = "unlock", earner = "delivery", price = 1.9e9 },
+	truck_1 = { role = "manager", earner = "delivery", price = 3.3e9 },
+	truck_2 = { role = "multiplier", earner = "delivery", factor = 2, price = 6.6e9 },
+	delivery_hub = { role = "multiplier", earner = "delivery", factor = 3, price = 9.2e9 },
+	hq = { role = "unlock", earner = "empire", price = 1.4e10 },
+	employee_7 = { role = "manager", earner = "empire", price = 2e10 },
+	helipad = { role = "multiplier", earner = "empire", factor = 2, price = 2.9e10 },
+	branch_1 = { role = "multiplier", earner = "empire", factor = 3, price = 4.1e10 },
+	branch_2 = { role = "multiplier", earner = "empire", factor = 3, price = 6.3e10 },
+	mega_factory = { role = "multiplier", earner = "empire", factor = 5, price = 1.1e11 },
+	empire_monument = { role = "global", factor = 2, price = 2.3e11 },
+}
+
+-- Reihenfolge der Kauf-Felder (sichtbar sind immer die naechsten Config.VisiblePads)
+Config.PurchaseOrder = { "stand", "sign_pylon", "second_spit", "employee_1", "sauce_bar", "seating", "shop", "drinks_fridge", "employee_2", "flower_beds", "flags", "kitchen", "fryer", "employee_3", "veggie_station", "string_lights", "restaurant", "drive_thru", "parking", "employee_4", "cold_storage", "meat_line", "employee_5", "bread_oven", "factory", "conveyor", "employee_6", "packaging", "warehouse", "loading_dock", "truck_1", "truck_2", "delivery_hub", "hq", "employee_7", "helipad", "branch_1", "branch_2", "mega_factory", "empire_monument" }
+Config.VisiblePads = 4
+
+-- Rebirth: Investoren aus dem gesamten Geschaeftseinkommen, jeder bringt +2 %
+Config.Rebirth = { divisor = 1e8, power = 0.5, bonusPerInvestor = 0.02 }
+-- Offline-Einnahmen: Anteil des automatischen Einkommens, hoechstens 4 Stunden
+Config.Offline = { rate = 0.5, maxSeconds = 4 * 3600, minSeconds = 60 }
+
 
 -- Leuchtfarbe je Kategorie (Pad-Rand, Menues)
 Config.CategoryColors = {
@@ -426,20 +479,50 @@ Config.DevProducts = {
 -- Nachschlagetabellen
 -------------------------------------------------------------------------------
 Config.ItemsById = {}
-for index, item in Config.Items do
+for _, item in Config.Items do
 	assert(Config.ItemsById[item.id] == nil, "Doppelte Item-ID: " .. item.id)
-	item.order = index
 	Config.ItemsById[item.id] = item
 end
+-- Idle-System: Rolle, Preis und Reihenfolge kommen aus ItemRoles/PurchaseOrder.
+-- Alle Kauf-Felder liegen auf dem eigenen Grundstueck.
+local position = {}
+for index, id in Config.PurchaseOrder do
+	assert(Config.ItemsById[id], "Unbekanntes Item in PurchaseOrder: " .. id)
+	position[id] = index
+end
 for _, item in Config.Items do
-	for _, req in item.requires do
-		assert(Config.ItemsById[req], "Unbekannte Voraussetzung " .. req .. " bei " .. item.id)
+	local role = Config.ItemRoles[item.id]
+	assert(role and position[item.id], "Item ohne Rolle/Reihenfolge: " .. item.id)
+	item.role = role.role
+	item.earner = role.earner
+	item.factor = role.factor or 1
+	item.price = role.price
+	item.location = "plot"
+	item.requires = {}
+	item.order = position[item.id]
+end
+table.sort(Config.Items, function(a, b)
+	return a.order < b.order
+end)
+
+Config.EarnersById = {}
+for index, earner in Config.Earners do
+	earner.order = index
+	Config.EarnersById[earner.id] = earner
+end
+for _, item in Config.Items do
+	if item.earner then
+		local earner = Config.EarnersById[item.earner]
+		assert(earner, "Unbekanntes Geschaeft " .. item.earner .. " bei " .. item.id)
+		if item.role == "unlock" then
+			earner.unlockItem = item.id
+		elseif item.role == "manager" then
+			earner.managerItem = item.id
+		end
 	end
 end
-
-Config.UpgradesById = {}
-for _, upgrade in Config.Upgrades do
-	Config.UpgradesById[upgrade.id] = upgrade
+for _, earner in Config.Earners do
+	assert(earner.unlockItem and earner.managerItem, "Geschaeft ohne Freischaltung/Manager: " .. earner.id)
 end
 
 Config.GamePassesByKey = {}
@@ -455,32 +538,124 @@ end
 -------------------------------------------------------------------------------
 -- Hilfsfunktionen
 -------------------------------------------------------------------------------
-function Config.formatMoney(amount: number): string
-	amount = math.floor(amount + 0.5)
+-- Kurzformen fuer grosse Zahlen (wie in Idle-Spielen ueblich)
+local SUFFIXES = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud", "Dd", "Td" }
+
+function Config.formatNumber(amount: number): string
+	if amount ~= amount then
+		return "0"
+	end
 	local absolute = math.abs(amount)
 	local sign = amount < 0 and "-" or ""
-	if absolute >= 1e9 then
-		return string.format("%s$%.2fB", sign, absolute / 1e9)
-	elseif absolute >= 1e6 then
-		return string.format("%s$%.2fM", sign, absolute / 1e6)
-	elseif absolute >= 1e4 then
-		return string.format("%s$%.1fK", sign, absolute / 1e3)
+	if absolute == math.huge then
+		return sign .. "∞"
 	end
+	if absolute >= 1e4 then
+		local tier = math.floor(math.log10(absolute) / 3)
+		tier = math.min(tier, #SUFFIXES)
+		local scaled = absolute / 10 ^ (tier * 3)
+		local text = if scaled >= 100 then string.format("%.0f", scaled) elseif scaled >= 10 then string.format("%.1f", scaled) else string.format("%.2f", scaled)
+		return sign .. text .. SUFFIXES[tier]
+	end
+	absolute = math.floor(absolute + 0.5)
 	-- Tausenderpunkte: 1.234
 	local text = tostring(absolute)
 	local formatted = text:reverse():gsub("(%d%d%d)", "%1."):reverse()
 	if formatted:sub(1, 1) == "." then
 		formatted = formatted:sub(2)
 	end
-	return sign .. "$" .. formatted
+	return sign .. formatted
 end
 
-function Config.upgradeCost(upgradeId: string, level: number): number?
-	local upgrade = Config.UpgradesById[upgradeId]
-	if not upgrade or level >= upgrade.maxLevel then
+function Config.formatMoney(amount: number): string
+	local text = Config.formatNumber(amount)
+	if string.sub(text, 1, 1) == "-" then
+		return "-$" .. string.sub(text, 2)
+	end
+	return "$" .. text
+end
+
+-------------------------------------------------------------------------------
+-- Geschaefte: Werte und Preise
+-------------------------------------------------------------------------------
+-- Faktor der Stufe: Stufe x 2^(Stufe // 25)
+function Config.levelFactor(level: number): number
+	if level <= 0 then
+		return 0
+	end
+	return level * 2 ^ (level // 25)
+end
+
+-- Preis der naechsten Stufe (von level auf level + 1); nil = Maximalstufe
+function Config.earnerLevelCost(earnerId: string, level: number): number?
+	local earner = Config.EarnersById[earnerId]
+	if not earner or level < 1 or level >= Config.EarnerMaxLevel then
 		return nil
 	end
-	return math.floor(upgrade.baseCost * upgrade.growth ^ level)
+	return earner.costBase * earner.growth ^ (level - 1)
+end
+
+-- Gesamtpreis fuer count Stufen ab level
+function Config.earnerLevelsCost(earnerId: string, level: number, count: number): number?
+	local total = 0
+	for i = 0, count - 1 do
+		local cost = Config.earnerLevelCost(earnerId, level + i)
+		if not cost then
+			return nil
+		end
+		total += cost
+	end
+	return total
+end
+
+-- Multiplikator eines Geschaefts aus den gekauften Objekten (ohne Boni)
+function Config.earnerItemMultiplier(earnerId: string, owned: { [string]: boolean }): number
+	local multiplier = 1
+	for id in owned do
+		local item = Config.ItemsById[id]
+		if item and ((item.role == "multiplier" and item.earner == earnerId) or item.role == "global") then
+			multiplier *= item.factor
+		end
+	end
+	return multiplier
+end
+
+-- Kurzer Wirkungstext eines Kaufobjekts (Schild ueber dem Feld, Hinweise)
+function Config.itemRoleText(item): string
+	local earner = item.earner and Config.EarnersById[item.earner]
+	if item.role == "unlock" and earner then
+		return "Neues Geschäft: " .. earner.icon .. " " .. earner.name
+	elseif item.role == "manager" and earner then
+		return "🤵 Manager: " .. earner.name .. " läuft automatisch"
+	elseif item.role == "multiplier" and earner then
+		return string.format("×%d Verdienst %s", item.factor, earner.name)
+	elseif item.role == "global" then
+		return string.format("×%d alle Geschäfte", item.factor)
+	end
+	return item.desc or ""
+end
+
+-- Kurzform fuer knappe Anzeigen (z. B. "Naechster Kauf" im HUD)
+function Config.itemRoleShort(item): string
+	local earner = item.earner and Config.EarnersById[item.earner]
+	if item.role == "unlock" and earner then
+		return "🆕 Geschäft"
+	elseif item.role == "manager" and earner then
+		return "🤵 Automatik " .. earner.icon
+	elseif item.role == "multiplier" and earner then
+		return string.format("×%d %s", item.factor, earner.icon)
+	elseif item.role == "global" then
+		return string.format("×%d alles", item.factor)
+	end
+	return ""
+end
+
+-- Investoren, die man insgesamt mit diesem Geschaeftseinkommen haette
+function Config.investorsFor(lifetimeEarned: number): number
+	if type(lifetimeEarned) ~= "number" or lifetimeEarned ~= lifetimeEarned or lifetimeEarned <= 0 then
+		return 0
+	end
+	return math.floor((lifetimeEarned / Config.Rebirth.divisor) ^ Config.Rebirth.power)
 end
 
 -- Liefert die IDs der fehlenden Voraussetzungen (leere Liste = alles erfuellt)
@@ -504,13 +679,25 @@ function Config.requirementText(missing: { string }): string
 end
 
 -- Status eines Items fuer die Anzeige: "owned" | "locked" | "available"
+-- Status eines Kaufobjekts: Kaufbar sind die naechsten Config.VisiblePads
+-- noch nicht gekauften Objekte der Kaufreihenfolge (wie die Knoepfe in einem Tycoon).
 function Config.itemStatus(item, owned: { [string]: boolean }): (string, { string })
 	if owned[item.id] then
 		return "owned", {}
 	end
-	local missing = Config.missingRequirements(item.requires, owned)
-	if #missing > 0 then
-		return "locked", missing
+	local before = {}
+	local open = 0
+	for _, other in Config.Items do
+		if other == item then
+			break
+		end
+		if not owned[other.id] then
+			open += 1
+			table.insert(before, other.id)
+		end
+	end
+	if open >= Config.VisiblePads then
+		return "locked", { before[1] }
 	end
 	return "available", {}
 end
@@ -663,7 +850,7 @@ end
 function Config.nextGoal(owned: { [string]: boolean })
 	local best = nil
 	for _, item in Config.Items do
-		if not owned[item.id] and #Config.missingRequirements(item.requires, owned) == 0 then
+		if Config.itemStatus(item, owned) == "available" then
 			if best == nil or item.price < best.price then
 				best = item
 			end

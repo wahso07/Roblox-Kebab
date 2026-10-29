@@ -1,0 +1,89 @@
+-- Stationen und Kauf-Felder duerfen nicht in Gebaeuden stecken.
+-- Erwartet: Alice hat alles gekauft (Sim.alice, Plot 1).
+local Sim = ...
+local check = Sim.check
+local SSS = Sim.getService("ServerScriptService")
+local req = Sim.makeEnv(nil).require
+local Plots = req(SSS.KebabPlots)
+local Data = req(SSS.KebabData)
+local Earners = req(SSS.KebabEarners)
+local Economy = req(SSS.KebabEconomy)
+local data = Data.get(Sim.alice)
+local Config = Sim.Config
+local plot = Sim.Workspace.KebabPlots.Plot1
+local RADIUS = 5.2 -- Feld 9,6 Studs Durchmesser + etwas Luft
+
+-- Achsenparalleler Grundriss eines (evtl. gedrehten) Teils
+local function footprint(part)
+	local cf, s = part.CFrame, part.Size
+	local hx = math.abs(cf.RightVector.X) * s.X / 2 + math.abs(cf.UpVector.X) * s.Y / 2 + math.abs(cf.LookVector.X) * s.Z / 2
+	local hz = math.abs(cf.RightVector.Z) * s.X / 2 + math.abs(cf.UpVector.Z) * s.Y / 2 + math.abs(cf.LookVector.Z) * s.Z / 2
+	local hy = math.abs(cf.RightVector.Y) * s.X / 2 + math.abs(cf.UpVector.Y) * s.Y / 2 + math.abs(cf.LookVector.Y) * s.Z / 2
+	local p = cf.Position
+	return p.X - hx, p.X + hx, p.Z - hz, p.Z + hz, p.Y - hy, p.Y + hy
+end
+local function blockers(position, groups)
+	local hits = {}
+	for _, model in plot.Buildings:GetChildren() do
+		if groups == nil or groups[model.Name] then
+			for _, d in model:GetDescendants() do
+				if Sim.isA(d.ClassName, "BasePart") and d.CanCollide and d.Transparency < 0.9 then
+					local x0, x1, z0, z1, y0, y1 = footprint(d)
+					local cx = math.clamp(position.X, x0, x1)
+					local cz = math.clamp(position.Z, z0, z1)
+					local dx, dz = position.X - cx, position.Z - cz
+					if dx * dx + dz * dz < RADIUS * RADIUS and y1 > position.Y + 0.8 and y0 < position.Y + 6 then
+						table.insert(hits, model.Name .. "/" .. d.Name)
+					end
+				end
+			end
+		end
+	end
+	return hits
+end
+for _, earner in Config.Earners do
+	local position = Plots.stationWorldPosition(1, earner.id)
+	local hits = blockers(position, nil)
+	check(#hits == 0, "station " .. earner.id .. " is free: " .. table.concat(hits, ", ", 1, math.min(#hits, 4)))
+end
+-- Felder: frei von allem, was zu ihrer Zeit schon gebaut ist -> jede Ausbaustufe
+-- nachstellen (die ersten i-1 Kaeufe besitzen) und das i-te Feld pruefen
+local ownedBefore = table.clone(data.Owned)
+for i, id in Config.PurchaseOrder do
+	table.clear(data.Owned)
+	for j = 1, i - 1 do
+		data.Owned[Config.PurchaseOrder[j]] = true
+	end
+	Economy.recompute(Sim.alice) -- Werte wie nach einem echten Kauf
+	Plots.clear(1)
+	Plots.restore(Sim.alice)
+	local position = Plots.padWorldPosition(1, id)
+	check(position ~= nil, "pad position for " .. id)
+	if position then
+		local hits = blockers(position, nil)
+		check(#hits == 0, "pad " .. id .. " is free: " .. table.concat(hits, ", ", 1, math.min(#hits, 4)))
+		-- nicht auf einer Station
+		for _, earner in Config.Earners do
+			local s = Plots.stationWorldPosition(1, earner.id)
+			local d = Sim.Vector3.new(s.X - position.X, 0, s.Z - position.Z).Magnitude
+			check(d > 10, "pad " .. id .. " keeps distance to station " .. earner.id .. " (" .. math.floor(d) .. ")")
+		end
+	end
+end
+table.clear(data.Owned)
+for id in ownedBefore do
+	data.Owned[id] = true
+end
+Economy.recompute(Sim.alice)
+Plots.clear(1)
+Plots.restore(Sim.alice)
+Earners.recompute(Sim.alice)
+Sim.advance(1)
+-- Felder untereinander
+for i, a in Config.PurchaseOrder do
+	for j = i + 1, math.min(i + Config.VisiblePads, #Config.PurchaseOrder) do
+		local b = Config.PurchaseOrder[j]
+		local pa, pb = Plots.padWorldPosition(1, a), Plots.padWorldPosition(1, b)
+		check((pa - pb).Magnitude > 10, "pads " .. a .. " and " .. b .. " do not touch")
+	end
+end

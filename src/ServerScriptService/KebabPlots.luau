@@ -138,7 +138,7 @@ function Plots.clear(index: number)
 	if not folder then
 		return
 	end
-	for _, name in { "Buildings", "Pads", "NPCs", "Service" } do
+	for _, name in { "Buildings", "Pads", "NPCs", "Service", "Stations" } do
 		local child = folder:FindFirstChild(name)
 		if child then
 			child:ClearAllChildren()
@@ -383,7 +383,7 @@ function Plots.makePad(parent: Instance, position: Vector3, item, ownerUserId: n
 	end
 	local rim = Config.CategoryColors[item.category] or Color3.fromRGB(255, 205, 60)
 	local base, button = padBody(model, position, rim, Config.ItemIcons[item.id] or "🛒", 1)
-	Plots.makePadBillboard(base, item.name, Config.formatMoney(item.price), item.desc or "", item.category)
+	Plots.makePadBillboard(base, item.name, Config.formatMoney(item.price), Config.itemRoleText(item), item.category)
 	local prompt = buyPrompt(base, actionText, item.name .. " – " .. Config.formatMoney(item.price), ownerUserId)
 	prompt:SetAttribute("ItemId", item.id)
 	model.PrimaryPart = base
@@ -391,37 +391,41 @@ function Plots.makePad(parent: Instance, position: Vector3, item, ownerUserId: n
 	return model, prompt, button
 end
 
--- Texte eines Upgrade-Pads (Name, Preis, Stufe + Wirkung)
-local function upgradeTexts(upgrade, level: number, cost: number): (string, string, string)
-	return upgrade.icon .. " " .. upgrade.name,
-		Config.formatMoney(cost),
-		string.format("Stufe %d → %d  ·  %s", level, level + 1, upgrade.desc)
-end
-
--- Erzeugt ein Upgrade-Pad (jedes Betreten kauft die naechste Stufe)
-function Plots.makeUpgradePad(parent: Instance, position: Vector3, upgrade, level: number, cost: number, ownerUserId: number, backRow: boolean)
-	local model = Instance.new("Model")
-	model.Name = "UpPad_" .. upgrade.id
-	model:SetAttribute("UpgradeId", upgrade.id)
-	model:SetAttribute("OwnerUserId", ownerUserId)
-	model:SetAttribute("Level", level)
-	model:SetAttribute("Cost", cost)
-	local base, button = padBody(model, position, Config.CategoryColors.Upgrades, upgrade.icon, 0.8)
-	local title, price, desc = upgradeTexts(upgrade, level, cost)
-	Plots.makePadBillboard(base, title, price, desc, "Upgrade", { small = true, height = if backRow then 8 else 5 })
-	local prompt = buyPrompt(base, "Verbessern", upgrade.name .. " – " .. price, ownerUserId)
-	prompt:SetAttribute("UpgradeId", upgrade.id)
-	model.PrimaryPart = base
-	model.Parent = parent
-	return model, prompt, button
-end
-
-function Plots.upgradePadWorldPosition(index: number, upgradeId: string): Vector3?
-	local p = Layout.UpgradePadPositions[upgradeId]
+-- Station eines Geschaefts: rundes Feld (draufstehen = Stufen kaufen) und
+-- ProximityPrompt "Verkaufen" (startet einen Durchlauf, solange kein Manager da ist).
+-- Die Anzeige darueber baut der Client (KebabEarnerBoards) aus den Attributen.
+function Plots.stationWorldPosition(index: number, earnerId: string): Vector3?
+	local p = Layout.StationPositions[earnerId]
 	if not p then
 		return nil
 	end
 	return Plots.getFrame(index):PointToWorldSpace(Vector3.new(p.X, surfaceAt(p.X, p.Y), p.Y))
+end
+
+function Plots.makeStation(parent: Instance, index: number, earner, ownerUserId: number): (Model?, ProximityPrompt?, BasePart?)
+	local position = Plots.stationWorldPosition(index, earner.id)
+	if not position then
+		return nil, nil, nil
+	end
+	local model = Instance.new("Model")
+	model.Name = "Station_" .. earner.id
+	model:SetAttribute("EarnerId", earner.id)
+	model:SetAttribute("OwnerUserId", ownerUserId)
+	local base, button = padBody(model, position, earner.color, "⬆", 0.95)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "SellPrompt"
+	prompt.ActionText = "Verkaufen"
+	prompt.ObjectText = earner.icon .. " " .. earner.name
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("OwnerUserId", ownerUserId)
+	prompt.Parent = base
+	model.PrimaryPart = base
+	model:AddTag("KebabStation")
+	model.Parent = parent
+	return model, prompt, button
 end
 
 --[[
@@ -445,7 +449,7 @@ function Plots.addBlueprint(player: Player, item, padModel: Model)
 	local mods = (state and state.bonus and state.bonus.mods) or {}
 	local ctx = {
 		owned = owned,
-		stats = Config.computeStats(owned, data.Upgrades, passes, mods),
+		stats = Config.computeStats(owned, {}, passes, mods),
 		passes = passes,
 		ownerName = player.DisplayName,
 		plotIndex = index,
@@ -514,94 +518,6 @@ function Plots.addBlueprint(player: Player, item, padModel: Model)
 	end
 end
 
--- Upgrade-Pads: sichtbar, sobald das Upgrade freigeschaltet und nicht ausgereizt ist.
--- Draufsteigen kauft EINE Stufe; fuer die naechste muss man kurz heruntergehen
--- (kein versehentliches Mehrfachkaufen). Der Server prueft Geld und Stufe.
-local REARM_DISTANCE = 6.5
-
-local function refreshUpgradePads(player: Player, index: number, padsFolder: Folder, data)
-	for _, upgrade in Config.Upgrades do
-		local existing = padsFolder:FindFirstChild("UpPad_" .. upgrade.id)
-		local level = data.Upgrades[upgrade.id] or 0
-		local cost = Config.upgradeCost(upgrade.id, level)
-		local unlocked = #Config.missingRequirements(upgrade.requires, data.Owned) == 0
-		local wanted = unlocked and cost ~= nil and Layout.UpgradePadPositions[upgrade.id] ~= nil
-		if not wanted then
-			if existing then
-				existing:Destroy()
-			end
-		elseif existing then
-			-- neue Stufe: Schild und Prompt aktualisieren
-			if existing:GetAttribute("Level") ~= level then
-				existing:SetAttribute("Level", level)
-				existing:SetAttribute("Cost", cost)
-				local title, price, desc = upgradeTexts(upgrade, level, cost :: number)
-				local info = existing:FindFirstChild("PadInfo", true)
-				local card = info and info:FindFirstChild("Card")
-				if card then
-					(card:FindFirstChild("Title") :: TextLabel).Text = title;
-					(card:FindFirstChild("Price") :: TextLabel).Text = price;
-					(card:FindFirstChild("Desc") :: TextLabel).Text = desc
-				end
-				local prompt = existing:FindFirstChild("BuyPrompt", true)
-				if prompt and prompt:IsA("ProximityPrompt") then
-					prompt.ObjectText = upgrade.name .. " – " .. price
-				end
-			end
-		else
-			local position = Plots.upgradePadWorldPosition(index, upgrade.id) :: Vector3
-			local backRow = (Layout.UpgradePadPositions[upgrade.id] :: Vector2).Y > 134
-			local padModel, prompt, button = Plots.makeUpgradePad(padsFolder, position, upgrade, level, cost :: number, player.UserId, backRow)
-			local upgradeId = upgrade.id
-			local lastUse, lastDenied = 0, 0
-			local armed = true
-			local function rearmWhenLeft()
-				task.spawn(function()
-					while padModel.Parent do
-						task.wait(0.25)
-						local character = player.Character
-						local root = character and character:FindFirstChild("HumanoidRootPart")
-						if not root or not root:IsA("BasePart") then
-							break
-						end
-						local offset = root.Position - button.Position
-						if Vector3.new(offset.X, 0, offset.Z).Magnitude > REARM_DISTANCE then
-							break
-						end
-					end
-					armed = true
-				end)
-			end
-			local function tryBuy(who: Player, viaPrompt: boolean)
-				if who ~= player or os.clock() - lastUse < PAD_COOLDOWN or (not viaPrompt and not armed) then
-					return
-				end
-				lastUse = os.clock()
-				local ok, message = deps.Economy.purchaseUpgrade(player, upgradeId)
-				if ok then
-					if not viaPrompt then
-						armed = false
-						rearmWhenLeft()
-					end
-				elseif viaPrompt or os.clock() - lastDenied > 3 then
-					lastDenied = os.clock()
-					deps.Remotes.Effect:FireClient(player, { kind = "padDenied", upgradeId = upgradeId, plotIndex = index, message = message })
-				end
-			end
-			prompt.Triggered:Connect(function(who)
-				tryBuy(who, true)
-			end)
-			button.Touched:Connect(function(hit)
-				local character = hit.Parent
-				local who = character and Players:GetPlayerFromCharacter(character)
-				if who then
-					tryBuy(who, false)
-				end
-			end)
-		end
-	end
-end
-
 -- Zeigt fuer den Besitzer genau die Pads, die jetzt kaufbar sind
 function Plots.refreshPads(player: Player)
 	local index = playerPlot[player]
@@ -631,7 +547,11 @@ function Plots.refreshPads(player: Player)
 			local position = Plots.padWorldPosition(index, item.id) :: Vector3
 			local action = if item.id == "stand" then "Bauen" else "Kaufen"
 			local padModel, prompt, button = Plots.makePad(padsFolder, position, item, player.UserId, action)
-			Plots.addBlueprint(player, item, padModel)
+			-- Bauplan-Hologramm nur beim allerersten Kauf (Tutorial) – sonst wuerden
+			-- vier grosse Hologramme gleichzeitig das Grundstueck zustellen
+			if item.id == "stand" then
+				Plots.addBlueprint(player, item, padModel)
+			end
 			local itemId = item.id
 			local lastUse, lastDenied = 0, 0
 			local function tryBuy(who: Player, viaPrompt: boolean)
@@ -659,7 +579,6 @@ function Plots.refreshPads(player: Player)
 			end)
 		end
 	end
-	refreshUpgradePads(player, index, padsFolder, data)
 end
 
 -- Weltposition des Tutorial-Pads (fuer den Pfeil)

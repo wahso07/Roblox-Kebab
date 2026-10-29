@@ -62,16 +62,33 @@ local function milestoneProgress(quest, data, stats): number
 			count += 1
 		end
 		return count
+	elseif kind == "managers" then
+		local count = 0
+		for _, earner in Config.Earners do
+			if data.Owned[earner.managerItem] then
+				count += 1
+			end
+		end
+		return count
+	elseif kind == "rebirths" then
+		return data.Rebirths or 0
 	elseif kind == "hatched" then
 		return data.Pets.Hatched
 	elseif kind == "upgrades" then
+		-- gekaufte Geschaeftsstufen (ueber Stufe 1 hinaus)
 		local total = 0
-		for _, level in data.Upgrades do
-			total += level
+		for _, level in data.Earners do
+			total += math.max(0, level - 1)
 		end
 		return total
 	end
 	return 0
+end
+
+-- Geld-Belohnung eines Meilensteins: festgelegt, aber mindestens 1 Minute Einkommen
+local function milestoneMoney(quest, stats): number
+	local income = stats and stats.estimatedIncome or 0
+	return math.max(quest.money, math.floor(income * 60))
 end
 
 -------------------------------------------------------------------------------
@@ -169,7 +186,7 @@ function Quests.claim(player: Player, questId: any): (boolean, string)
 			return false, "Diese Aufgabe ist noch nicht erledigt."
 		end
 		data.Quests.Claimed[questId] = true -- zuerst markieren, dann belohnen (kein Doppel-Abholen)
-		deps.Economy.reward(player, math.floor(milestone.money * multiplier), milestone.xp, milestone.name)
+		deps.Economy.reward(player, math.floor(milestoneMoney(milestone, stats) * multiplier), milestone.xp, milestone.name)
 		dirty[player] = true
 		deps.Data.requestSave(player)
 		return true, "Belohnung erhalten!"
@@ -232,7 +249,7 @@ function Quests.snapshot(player: Player)
 			desc = quest.desc,
 			progress = math.min(progress, quest.target),
 			target = quest.target,
-			money = math.floor(quest.money * multiplier),
+			money = math.floor(milestoneMoney(quest, stats) * multiplier),
 			xp = quest.xp,
 			claimed = claimed,
 			done = done,

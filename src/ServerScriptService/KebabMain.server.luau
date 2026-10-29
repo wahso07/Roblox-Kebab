@@ -3,7 +3,7 @@
 	Ort: ServerScriptService > KebabMain
 
 	Startpunkt des Spiels. Verbindet alle Module:
-	  Welt bauen -> Shop-Pads -> Systeme starten -> Spieler verwalten.
+	  Welt bauen -> Systeme starten -> Spieler verwalten.
 
 	Erzeugt selbst alle RemoteEvents in ReplicatedStorage > KebabRemotes,
 	man muss sie also NICHT von Hand anlegen.
@@ -25,13 +25,14 @@ local Economy = require(modules:WaitForChild("KebabEconomy"))
 local Plots = require(modules:WaitForChild("KebabPlots"))
 local Customers = require(modules:WaitForChild("KebabCustomers"))
 local Tutorial = require(modules:WaitForChild("KebabTutorial"))
-local Shop = require(modules:WaitForChild("KebabShop"))
 local Monetization = require(modules:WaitForChild("KebabMonetization"))
 local Quests = require(modules:WaitForChild("KebabQuests"))
 local Quiz = require(modules:WaitForChild("KebabQuiz"))
 local Pets = require(modules:WaitForChild("KebabPets"))
 local Ambient = require(modules:WaitForChild("KebabAmbient"))
 local Daily = require(modules:WaitForChild("KebabDaily"))
+local Earners = require(modules:WaitForChild("KebabEarners"))
+local Rebirth = require(modules:WaitForChild("KebabRebirth"))
 local Materials = require(modules:WaitForChild("KebabMaterials"))
 
 -------------------------------------------------------------------------------
@@ -72,16 +73,17 @@ local dependencies = {
 	Plots = Plots,
 	Customers = Customers,
 	Tutorial = Tutorial,
-	Shop = Shop,
 	Monetization = Monetization,
 	Quests = Quests,
 	Quiz = Quiz,
 	Pets = Pets,
 	Ambient = Ambient,
 	Daily = Daily,
+	Earners = Earners,
+	Rebirth = Rebirth,
 	Remotes = Remotes,
 }
-for _, module in { Economy, Plots, Customers, Tutorial, Shop, Monetization, Quests, Quiz, Pets, Ambient, Daily } do
+for _, module in { Economy, Plots, Customers, Tutorial, Monetization, Quests, Quiz, Pets, Ambient, Daily, Earners, Rebirth } do
 	module.init(dependencies)
 end
 
@@ -90,10 +92,10 @@ StarterPlayer.CameraMaxZoomDistance = 260
 
 World.build()
 Materials.apply() -- optionale PBR-Texturen (nur wenn in MaterialService vorhanden)
-Shop.build()
 Data.start()
 Economy.start()
 Customers.start()
+Earners.start()
 Ambient.start() -- Besucher am Brunnen (braucht die NPC-Vorlagen der Kunden)
 Tutorial.startWatcher()
 Monetization.start()
@@ -155,6 +157,8 @@ local function onPlayerAdded(player: Player)
 	Customers.setupPlot(player, index)
 	Tutorial.start(player)
 	Pets.setup(player)
+	Earners.setup(player) -- Stationen, Offline-Einnahmen
+	Economy.recompute(player)
 	Quests.setup(player)
 	player:SetAttribute("XP", Data.get(player).XP)
 	player:SetAttribute("Ready", true)
@@ -178,6 +182,7 @@ local function onPlayerRemoving(player: Player)
 	if index then
 		Customers.clearPlot(index)
 	end
+	Earners.cleanup(player) -- merkt sich den Zeitpunkt fuer Offline-Einnahmen
 	Data.release(player) -- speichert und gibt die Sitzungssperre frei
 	Plots.release(player)
 	Economy.cleanup(player)
@@ -230,8 +235,11 @@ handlers.BuyItem = function(player: Player, payload)
 	return { ok = ok, message = message }
 end
 
-handlers.BuyUpgrade = function(player: Player, payload)
-	local ok, message = Economy.purchaseUpgrade(player, payload and payload.id)
+handlers.Rebirth = function(player: Player)
+	local ok, message = Rebirth.rebirth(player)
+	if ok then
+		teleportHome(player)
+	end
 	return { ok = ok, message = message }
 end
 

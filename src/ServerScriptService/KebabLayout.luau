@@ -181,7 +181,7 @@ Layout.PadPositions = {
 	drive_thru = Vector2.new(228, 75),
 	cold_storage = Vector2.new(-230, 185),
 	meat_line = Vector2.new(-235, 295),
-	bread_oven = Vector2.new(-115, 295),
+	bread_oven = Vector2.new(-180, 245),
 	factory = Vector2.new(110, 225),
 	packaging = Vector2.new(248, 185),
 	warehouse = Vector2.new(248, 278),
@@ -195,15 +195,50 @@ Layout.PadPositions = {
 	empire_monument = Vector2.new(0, 468),
 }
 
--- Upgrade-Pads: hinterer Teil des Kundenplatzes direkt neben der Theke
--- (hinter allen Warte-/Schalterwegen z <= 115, links der Laternen x = -21)
-Layout.UpgradePadPositions = {
-	price = Vector2.new(-50, 127),
-	speed = Vector2.new(-37, 127),
-	marketing = Vector2.new(-24, 127),
-	queue = Vector2.new(-50, 141),
-	training = Vector2.new(-37, 141),
-	production = Vector2.new(-24, 141),
+-- Kauf-Felder ohne eigenes Gebaeude (Maschinen, Mitarbeiter, Deko, Fahrzeuge):
+-- in den freien Streifen zwischen den Gebaeudezonen, nahe ihrem Geschaeft
+for id, p in {
+	-- Dönerstand: hinterer Kundenplatz (hinter allen Kundenwegen z <= 115)
+	sign_pylon = Vector2.new(-50, 127),
+	second_spit = Vector2.new(-37, 127),
+	employee_1 = Vector2.new(-24, 127),
+	sauce_bar = Vector2.new(-50, 141),
+	drinks_fridge = Vector2.new(-24, 141),
+	-- Sitzterrasse: Streifen zwischen Terrasse und Laden (x -170 .. -150)
+	employee_2 = Vector2.new(-160, 30),
+	flower_beds = Vector2.new(-160, 50),
+	flags = Vector2.new(-160, 90),
+	string_lights = Vector2.new(-160, 110),
+	-- Profikueche: Streifen z 150 .. 165
+	fryer = Vector2.new(-135, 157.5),
+	employee_3 = Vector2.new(-80, 157.5),
+	veggie_station = Vector2.new(-65, 157.5),
+	-- Drive-In: Streifen x 150 .. 165
+	employee_4 = Vector2.new(157.5, 100),
+	-- Fleischproduktion: Streifen z 235 .. 255
+	employee_5 = Vector2.new(-205, 245),
+	-- Doenerfabrik: Streifen z 130 .. 150
+	conveyor = Vector2.new(85, 140),
+	employee_6 = Vector2.new(135, 140),
+	-- Lieferdienst: Streifen x 130 .. 145
+	truck_1 = Vector2.new(137.5, 350),
+	truck_2 = Vector2.new(137.5, 392),
+	-- Doener-Konzern: Streifen x -170 .. -155
+	employee_7 = Vector2.new(-162.5, 448),
+} do
+	Layout.PadPositions[id] = p
+end
+
+-- Stationen der Geschaefte (rundes Upgrade-Feld + Anzeige), jeweils neben dem Gebaeude
+Layout.StationPositions = {
+	stand = Vector2.new(-37, 141),
+	terrace = Vector2.new(-160, 70),
+	kitchen = Vector2.new(-105, 157.5),
+	drive = Vector2.new(157.5, 75),
+	production = Vector2.new(-230, 245),
+	factory = Vector2.new(110, 140),
+	delivery = Vector2.new(137.5, 371),
+	empire = Vector2.new(-162.5, 425),
 }
 
 -------------------------------------------------------------------------------

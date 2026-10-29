@@ -453,12 +453,11 @@ local function leave(customer, happy: boolean)
 	customer.leaveSignal = true
 end
 
-local function completeSale(runtime, customer, manual: boolean?)
+-- Kunden sind Atmosphaere: das Geld verdienen die Geschaefte (KebabEarners)
+local function completeSale(_runtime, customer)
 	if customer.state ~= "ordering" or not customer.alive then
 		return false
 	end
-	local position = customer.root.Position + Vector3.new(0, 4, 0)
-	deps.Economy.creditSale(runtime.player, position, manual)
 	leave(customer, true)
 	return true
 end
@@ -666,43 +665,9 @@ local function buildServicePoints(runtime)
 	if not slots then
 		return
 	end
-	local stats = deps.Economy.getStats(runtime.player)
 	for i, z in slots do
 		local part = Parts.block(folder, "ServicePoint" .. i, runtime.frame * CFrame.new(Layout.COUNTER_FRONT_X + 0.6, Layout.LAWN_TOP + 5.6, z), Vector3.new(1.5, 1.5, 5), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false, CanQuery = false })
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "ServePrompt"
-		prompt.ActionText = "Döner verkaufen"
-		prompt.ObjectText = "Schalter " .. i
-		prompt.KeyboardKeyCode = Enum.KeyCode.F
-		prompt.HoldDuration = stats and stats.prepTime or Config.BasePrepTime
-		prompt.MaxActivationDistance = 13
-		prompt.RequiresLineOfSight = false
-		prompt.Style = Enum.ProximityPromptStyle.Default
-		prompt:SetAttribute("OwnerUserId", runtime.player.UserId)
-		prompt:SetAttribute("HasCustomer", false)
-		prompt:SetAttribute("ServePrompt", true)
-		prompt.Parent = part
-		runtime.prompts[i] = prompt
-		prompt.Triggered:Connect(function(who)
-			if who ~= runtime.player or not runtime.active then
-				return
-			end
-			local customer = runtime.slots[i]
-			if not customer or customer.state ~= "ordering" then
-				return
-			end
-			-- Exploit-Schutz: Entfernung und Cooldown pruefen
-			local character = who.Character
-			local hrp = character and character:FindFirstChild("HumanoidRootPart")
-			if not hrp or ((hrp :: BasePart).Position - part.Position).Magnitude > 22 then
-				return
-			end
-			if not deps.Economy.canManualSell(who) then
-				return
-			end
-			deps.Economy.markManualSale(who)
-			completeSale(runtime, customer, true)
-		end)
+		part:SetAttribute("Slot", i)
 	end
 end
 
@@ -890,13 +855,7 @@ local function truckLoop(runtime, truck: Model)
 		if truck.Parent then
 			root.CFrame = parked
 		end
-		if truck.Parent and runtime.active then
-			local stats = deps.Economy.getStats(runtime.player)
-			local bonus = math.max(50, math.floor((stats and stats.passivePerSec or 0) * 20))
-			if deps.Economy.addMoney(runtime.player, bonus, "delivery") then
-				deps.Economy.notify(runtime.player, "🚚 Lieferauftrag erledigt: +" .. Config.formatMoney(bonus), "money")
-			end
-		end
+
 	end
 end
 
@@ -959,16 +918,14 @@ local function step(runtime)
 				customer.orderedAt = now
 				local multiplier = stats.orderMultiplier
 				setBubble(customer, multiplier >= 1.5 and string.format("🥙 x%d", math.floor(multiplier + 0.5)) or "🥙 Döner, bitte!")
-				if i <= stats.servingStaff then
-					customer.serveAt = now + stats.staffServeTime
-				end
+				customer.serveAt = now + math.max(1.5, stats.staffServeTime)
 				Customers.updatePrompt(runtime, i)
 				-- Kunde schaut zur Theke
 				local look = runtime.frame:VectorToWorldSpace(Vector3.new(-1, 0, 0))
 				customer.root.CFrame = CFrame.lookAt(customer.root.Position, customer.root.Position + look)
 			elseif customer.state == "ordering" then
-				if i <= stats.servingStaff and not customer.serveAt then
-					customer.serveAt = now + stats.staffServeTime
+				if not customer.serveAt then
+					customer.serveAt = now + math.max(1.5, stats.staffServeTime)
 				end
 				if customer.serveAt and now >= customer.serveAt then
 					completeSale(runtime, customer)

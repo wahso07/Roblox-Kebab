@@ -10,6 +10,10 @@ local QuizData = req(SSS.KebabQuizData)
 local Quiz = req(SSS.KebabQuiz)
 local errorsBefore = #Sim.errors
 local data = Data.get(alice)
+-- Geld ohne Einnahmen (automatische Geschaefte erhoehen Money und TotalEarned gleich)
+local function spendable()
+	return data.Money - data.TotalEarned
+end
 
 -------------------------------------------------------------------------------
 -- Quests
@@ -60,7 +64,10 @@ Sim.advance(310, 1)
 Quests.refresh(alice, true)
 local newRound = data.Quests.Rounds.r_sell
 check(newRound.Cycle == cycle + 1 and not newRound.Claimed and newRound.Progress < newRound.Target, "round restarts after cooldown")
--- Stufe-5-Aufgabe noch gesperrt
+-- Stufe-5-Aufgabe gesperrt, solange die aktuelle Stufe zu niedrig ist
+-- (eine einmal gestartete Runde bleibt auch nach einem Rebirth bestehen -> fuer den Test entfernen)
+data.Quests.Rounds.r_produce = nil
+Quests.refresh(alice, true)
 local produce = findQuest(invoke("GetQuests").quests.rounds, "r_produce")
 check(produce and not produce.available, "late repeatable locked by stage")
 check(not invoke("ClaimQuest", { id = "r_produce" }).ok, "locked repeatable cannot be claimed")
@@ -108,9 +115,9 @@ check(question.ok, "new question after cooldown")
 Sim.advance(2)
 idx = correctIndex(question)
 local wrong = idx == 1 and 2 or 1
-money0 = data.Money
+money0 = spendable()
 r = invoke("QuizAnswer", { choice = wrong })
-check(r.ok and not r.correct and r.correctIndex == idx and r.rewardMoney == 0 and data.Money == money0, "wrong answer: feedback, no reward")
+check(r.ok and not r.correct and r.correctIndex == idx and r.rewardMoney == 0 and spendable() == money0, "wrong answer: feedback, no reward")
 -- Jede Frage nur einmal belohnt -> Uebungsmodus
 local savedRewarded = table.clone(data.Quiz.Rewarded)
 for _, qd in QuizData do
@@ -120,9 +127,9 @@ Sim.advance(21, 1)
 question = invoke("QuizStart", {})
 check(question.ok and question.practice and question.rewardMoney == 0, "all rewarded -> practice mode")
 Sim.advance(2)
-money0 = data.Money
+money0 = spendable()
 r = invoke("QuizAnswer", { choice = correctIndex(question) })
-check(r.ok and r.correct and r.rewardMoney == 0 and data.Money == money0, "practice pays no money")
+check(r.ok and r.correct and r.rewardMoney == 0 and spendable() == money0, "practice pays no money")
 data.Quiz.Rewarded = savedRewarded
 check(state().quiz.rewarded >= 1, "quiz snapshot counts rewarded")
 -- Zeitlimit
@@ -137,10 +144,10 @@ check(not r.ok and r.nextIn, "timed out answer rejected")
 -------------------------------------------------------------------------------
 local stage = state().stats.stage
 check(stage < 3, "test runs before stage 3 (stage " .. stage .. ")")
-local moneyBefore = data.Money
+local moneyBefore = spendable()
 r = invoke("EggHatch", { egg = "basic", requestId = "early-1" })
 check(not r.ok and string.find(r.message, "stufe") ~= nil, "locked egg rejected: " .. tostring(r.message))
-check(data.Money == moneyBefore and data.Pets.Hatched == 0, "locked egg costs nothing")
+check(spendable() == moneyBefore and data.Pets.Hatched == 0, "locked egg costs nothing")
 for _, bad in { "nope", 5, nil, {}, "legendary\0" } do
 	check(not invoke("EggHatch", { egg = bad }).ok, "invalid egg rejected: " .. tostring(bad))
 end
@@ -149,11 +156,12 @@ check(not invoke("PetEquip", { uid = "p999" }).ok and not invoke("PetEquip", { u
 -- Testaufbau: zwei Pets direkt ins Inventar legen (wie nach einer Ziehung)
 data.Pets.Inventory.p901 = { Id = "dog", Egg = "basic", Rarity = "Common", Multiplier = 1.05, At = 0 }
 data.Pets.Inventory.p902 = { Id = "cat", Egg = "basic", Rarity = "Uncommon", Multiplier = 1.1, At = 0 }
-local before = state().stats.salePrice
+local Earners = Sim.makeEnv(nil).require(Sim.getService("ServerScriptService").KebabEarners)
+local before = Earners.valueOf(alice, "stand")
 r = invoke("PetEquip", { uid = "p901" })
 check(r.ok and alice:GetAttribute("EquippedPets") == "dog", "equip by uid")
 check(math.abs(state().bonus.petMultiplier - 1.05) < 1e-9, "single pet multiplier x1.05")
-check(math.abs(state().stats.salePrice / before - 1.05) < 1e-6, "multiplier affects sale price")
+check(math.abs(Earners.valueOf(alice, "stand") / before - 1.05) < 1e-6, "multiplier affects the business value")
 check(not invoke("PetEquip", { uid = "p901" }).ok, "already equipped")
 check(invoke("PetEquip", { uid = "p902" }).ok, "equip second pet")
 check(math.abs(state().bonus.petMultiplier - 1.15) < 1e-9, "pets add up (1 + 0.05 + 0.10), not multiply: " .. state().bonus.petMultiplier)
