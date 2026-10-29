@@ -38,6 +38,14 @@ Earners.buyLevels(alice, "terrace", 12)
 data.Money = 2.3e4
 data.Rebirths = 2
 data.RunEarned = 7.5e12 -- Rebirth bereit (Voraussetzung nach 2 Rebirths: $7,2 Bio.)
+-- ein paar eigene Pets fuer das Menue "Meine Pets"
+local PetConfig = req(Sim.getService("ReplicatedStorage").KebabPetConfig)
+for i, petId in { "dog", "dog", "cat", "bunny", "fries", "fox" } do
+	local pet = PetConfig.PetsById[petId]
+	data.Pets.Inventory["shot" .. i] = { Id = petId, Egg = pet.egg, Rarity = pet.rarity, Multiplier = pet.multiplier, At = 0 }
+	data.Pets.Discovered[petId] = true
+end
+data.Pets.Equipped = { "shot6", "shot4", "shot5" }
 Economy.pushState(alice)
 -- Banner der Kaeufe ablaufen lassen (sie kommen nacheinander)
 Sim.advance(25)

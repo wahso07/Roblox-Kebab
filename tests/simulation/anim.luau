@@ -267,33 +267,77 @@ if unlockA and unlockB then
 end
 
 -------------------------------------------------------------------------------
--- 8) Kaufkraft-Erinnerung: naechster Kauf 12 s bezahlbar -> ein Hinweis
+-- 8) Kleine Meldung, sobald ein NEUES GEBAEUDE freigeschaltet werden kann
+--    (fuer Multiplikatoren/Manager/Stufen gibt es nach dem Tutorial keine Hinweise)
 -------------------------------------------------------------------------------
--- (je Kauf wird nur einmal erinnert; das gerade freigeschaltete Objekt war noch nie
--- Ziel -> billigere Ziele vorher kaufen, bis es das naechste Ziel ist)
-local goalItem = Config.nextGoal(data.Owned)
-for _ = 1, 20 do
-	if not goalItem or not unlockB or goalItem.id == unlockB.id then
-		break
-	end
-	Economy.addMoney(alice, goalItem.price, "reward")
-	Sim.advance(0.4)
-	invoke("BuyItem", { id = goalItem.id })
-	Sim.advance(0.4)
-	goalItem = Config.nextGoal(data.Owned)
-end
-check(goalItem ~= nil and unlockB ~= nil and goalItem.id == unlockB.id, "newly unlocked item is now the next goal")
-if goalItem then
-	Sim.advance(1)
-	Economy.addMoney(alice, goalItem.price * 2, "reward")
-	Sim.advance(13.5)
-	local found = false
-	for _, x in ui:GetDescendants() do
-		if x.ClassName == "TextLabel" and string.find(x.Text, "leisten", 1, true) and string.find(x.Text, goalItem.name, 1, true) then
-			found = true
+local function toastTexts()
+	local list = {}
+	for _, x in ui.Toasts:GetDescendants() do
+		if x.ClassName == "TextLabel" then
+			table.insert(list, x.Text)
 		end
 	end
-	check(found, "affordability reminder for " .. goalItem.name)
+	return table.concat(list, " | ")
+end
+local building
+for _, id in Config.PurchaseOrder do
+	local item = Config.ItemsById[id]
+	if not data.Owned[id] and item.role == "unlock" then
+		building = item
+		break
+	end
+end
+-- Sind (durch vorherige Tests) schon alle Gebaeude gekauft, das letzte Gebaeude
+-- und alles danach wieder abgeben (betroffene Gebaeude und Stationen neu aufbauen)
+if building == nil then
+	local lastUnlock
+	for i, id in Config.PurchaseOrder do
+		if Config.ItemsById[id].role == "unlock" then
+			lastUnlock = i
+		end
+	end
+	for i = lastUnlock, #Config.PurchaseOrder do
+		local item = Config.ItemsById[Config.PurchaseOrder[i]]
+		data.Owned[item.id] = nil
+		if item.role == "unlock" and item.earner then
+			data.Earners[item.earner] = nil
+		end
+	end
+	building = Config.ItemsById[Config.PurchaseOrder[lastUnlock]]
+	data.Money = 0
+	Economy.recompute(alice)
+	Plots.restore(alice)
+	req(SSS.KebabEarners).recompute(alice)
+	Economy.pushState(alice)
+	Sim.advance(2)
+end
+check(building ~= nil and not data.Owned[building.id], "a building is left to unlock")
+-- die Felder davor kaufen, bis das Gebaeude-Feld sichtbar ist
+for _ = 1, 30 do
+	if not building or Config.itemStatus(building, data.Owned) == "available" then
+		break
+	end
+	local nextItem
+	for _, id in Config.PurchaseOrder do
+		if not data.Owned[id] then
+			nextItem = Config.ItemsById[id]
+			break
+		end
+	end
+	Economy.addMoney(alice, nextItem.price, "reward")
+	Sim.advance(0.3)
+	invoke("BuyItem", { id = nextItem.id })
+	Sim.advance(0.3)
+end
+check(building and Config.itemStatus(building, data.Owned) == "available", "building field is visible")
+Sim.advance(4.5)
+check(string.find(toastTexts(), "Neues Gebäude", 1, true) == nil, "no building message before it is affordable")
+if building then
+	Economy.addMoney(alice, building.price * 2, "reward")
+	Sim.advance(2.5)
+	local texts = toastTexts()
+	check(string.find(texts, "Neues Gebäude freischaltbar", 1, true) ~= nil and string.find(texts, building.name, 1, true) ~= nil, "small message for the new building: " .. texts)
+	check(string.find(texts, "leisten", 1, true) == nil, "no generic purchase reminder")
 	local marked = false
 	for _, x in ui.NextPurchase:GetDescendants() do
 		if x.ClassName == "TextLabel" and string.find(x.Text, "✅", 1, true) then
@@ -328,7 +372,9 @@ if board and station then
 	data.Money = 0
 	Economy.addMoney(alice, 1, "reward") -- Anzeige aktualisiert sich bei jeder Geldaenderung
 	Sim.advance(0.5)
-	check(string.find(cost.Text, "Stufe " .. (level0 + 1), 1, true) ~= nil, "board shows the next level price: " .. cost.Text)
+	check(cost.Text == "", "after the tutorial the big board shows no upgrade hint: " .. cost.Text)
+	local fieldPrice = alice.PlayerGui:FindFirstChild("FieldPrice_stand")
+	check(fieldPrice ~= nil and fieldPrice.MaxDistance <= 30 and fieldPrice.Price.Text == "⬆ " .. Config.formatMoney(price), "small level price directly at the field: " .. tostring(fieldPrice and fieldPrice.Price.Text))
 	-- zu wenig Geld: nichts passiert, das Feld meldet die Ablehnung einmal
 	local logBefore = #Sim.remoteLog
 	alice.Character:PivotTo(Sim.CFrame.new(button.Position + Sim.Vector3.new(0, 3, 0)))
@@ -350,7 +396,7 @@ if board and station then
 	Sim.advance(0.6)
 	Economy.addMoney(alice, math.ceil(Config.earnerLevelCost("stand", level0 + 1)) + 1, "reward")
 	Sim.advance(0.3)
-	check(string.find(cost.Text, "Aufs Feld", 1, true) ~= nil, "board invites to step on the field when affordable: " .. cost.Text)
+	check(fieldPrice.Price.TextColor3 == Sim.Color3.fromRGB(150, 255, 120), "field price turns green when affordable")
 	-- fremde Spieler koennen das Feld nicht benutzen
 	local bob = Sim.bob
 	if bob and bob.Character then

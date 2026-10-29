@@ -140,14 +140,14 @@ r = invoke("QuizAnswer", { choice = 1 })
 check(not r.ok and r.nextIn, "timed out answer rejected")
 
 -------------------------------------------------------------------------------
--- Eier & Pets (fruehe Phase: Eier noch gesperrt)
+-- Eier & Pets (fruehe Phase): keine Stufen-Sperre mehr, aber nur am Ei-Stand
 -------------------------------------------------------------------------------
 local stage = state().stats.stage
-check(stage < 3, "test runs before stage 3 (stage " .. stage .. ")")
+check(stage < 3, "test runs early (stage " .. stage .. ")")
 local moneyBefore = spendable()
 r = invoke("EggHatch", { egg = "basic", requestId = "early-1" })
-check(not r.ok and string.find(r.message, "stufe") ~= nil, "locked egg rejected: " .. tostring(r.message))
-check(spendable() == moneyBefore and data.Pets.Hatched == 0, "locked egg costs nothing")
+check(not r.ok and string.find(r.message, "Ei-Stand", 1, true) ~= nil, "egg away from the stand rejected: " .. tostring(r.message))
+check(spendable() == moneyBefore and data.Pets.Hatched == 0, "rejected egg costs nothing")
 for _, bad in { "nope", 5, nil, {}, "legendary\0" } do
 	check(not invoke("EggHatch", { egg = bad }).ok, "invalid egg rejected: " .. tostring(bad))
 end
@@ -207,15 +207,15 @@ alice:SetAttribute("KS_ShowPets", true)
 r = invoke("SaveSettings", { ShowPets = false })
 check(r.ok and data.Settings.ShowPets == false, "ShowPets setting saved")
 invoke("SaveSettings", { ShowPets = true })
--- Ei-Station zeigt "gesperrt" fuer diesen Spieler
+-- Ei-Station: kein "gesperrt" mehr, nur Name und Preis auf dem Schild
 local station = Sim.Workspace.KebabWorld.PetPlaza.EggStation_basic
-local foundLocked = false
+local lockedText = false
 for _, x in station:GetDescendants() do
-	if x.Name == "Status" and string.find(x.Text, "ab Unternehmensstufe 3") then
-		foundLocked = true
+	if (x.ClassName == "TextLabel") and string.find(x.Text, "Stufe", 1, true) then
+		lockedText = true
 	end
 end
-check(foundLocked, "egg station shows locked status")
+check(not lockedText, "egg station shows no stage lock")
 
 -------------------------------------------------------------------------------
 -- Team-Einteilung (Theke / Kueche)

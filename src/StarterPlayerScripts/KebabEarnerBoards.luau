@@ -7,8 +7,9 @@
 	  * Name und Stufe, Verdienst pro Durchlauf (gross)
 	  * Fortschrittsbalken des laufenden Durchlaufs (laeuft fluessig im Client,
 	    Start/Ende kommen als Attribute vom Server)
-	  * eigene Stationen: "▶ E: Verkaufen" bzw. "⚙ Automatisch" und der Preis
-	    der naechsten Stufe ("⬆ Feld: $X" / "Fehlt $X")
+	  * eigene Stationen: "▶ E: Verkaufen" bzw. "⚙ Automatisch"; der Preis der
+	    naechsten Stufe steht nur im Tutorial auf der grossen Anzeige, sonst
+	    klein direkt ueber dem Feld (nur aus der Naehe sichtbar)
 	  * bei jeder Auszahlung huepft der Betrag, "+$X" steigt auf
 	Gezeigt wird nur, was der Server in die Attribute schreibt – gekauft und
 	bezahlt wird ausschliesslich auf dem Server.
@@ -73,7 +74,7 @@ local function build(model: Model)
 	local title = text({ Name = "Title", Text = earner.icon .. " " .. earner.name, Size = UDim2.fromScale(0.62, 0.2), Position = UDim2.fromScale(0.04, 0.04), TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
 	local level = text({ Name = "Level", Text = "Lv 1", TextColor3 = Color3.fromRGB(255, 240, 150), Size = UDim2.fromScale(0.26, 0.2), Position = UDim2.fromScale(0.7, 0.04), TextXAlignment = Enum.TextXAlignment.Right, Parent = card })
 	local value = text({ Name = "Value", Text = "$0", TextColor3 = T.Money, Size = UDim2.fromScale(0.92, 0.3), Position = UDim2.fromScale(0.04, 0.24), Outline = 3.5, Parent = card })
-	local pop = new("UIScale", { Parent = value })
+	local pop = new("UIScale", { Scale = 1, Parent = value })
 	local barBack = new("Frame", { Name = "Bar", Size = UDim2.fromScale(0.92, 0.13), Position = UDim2.fromScale(0.04, 0.56), BackgroundColor3 = T.Inset, Parent = card }, {
 		new("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Kit.outline(2),
 	})
@@ -83,7 +84,28 @@ local function build(model: Model)
 	local status = text({ Name = "Status", Text = "", Size = UDim2.fromScale(0.92, 0.13), Position = UDim2.fromScale(0.04, 0.71), Outline = 2.5, Parent = card })
 	local cost = text({ Name = "Cost", Text = "", TextColor3 = Color3.fromRGB(255, 225, 70), Size = UDim2.fromScale(0.92, 0.13), Position = UDim2.fromScale(0.04, 0.85), Outline = 2.5, Parent = card })
 	local floats = new("Frame", { Name = "Floats", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = card })
-	local entry = { model = model, gui = gui, earner = earner, mine = mine, title = title, level = level, value = value, pop = pop, fill = barFill, status = status, cost = cost, floats = floats }
+	-- Preis der naechsten Stufe klein direkt ueber dem Feld (nur eigene Stationen, nur aus der Naehe)
+	local fieldPrice = nil
+	local button = model:FindFirstChild("Button")
+	if mine and button then
+		local fieldGui = new("BillboardGui", {
+			Name = "FieldPrice_" .. earner.id,
+			Adornee = button,
+			Size = UDim2.fromScale(5, 1.1),
+			StudsOffset = Vector3.new(0, 1.6, 0),
+			MaxDistance = 24,
+			LightInfluence = 0,
+			ResetOnSpawn = false,
+			Parent = player:WaitForChild("PlayerGui"),
+		})
+		fieldPrice = text({ Name = "Price", Text = "", Size = UDim2.fromScale(1, 1), Outline = 2.5, Parent = fieldGui })
+		model.AncestryChanged:Connect(function()
+			if not model:IsDescendantOf(Workspace) then
+				fieldGui:Destroy()
+			end
+		end)
+	end
+	local entry = { model = model, gui = gui, earner = earner, mine = mine, title = title, level = level, value = value, pop = pop, fill = barFill, status = status, cost = cost, floats = floats, fieldPrice = fieldPrice }
 	boards[model] = entry
 	EarnerBoards.refresh(entry)
 	for _, name in { "Level", "Value", "Auto", "NextCost", "Running" } do
@@ -121,17 +143,24 @@ function EarnerBoards.refresh(entry)
 		entry.status.TextColor3 = T.Text
 	end
 	local nextCost = model:GetAttribute("NextCost") or -1
-	if nextCost < 0 then
+	local money = ctx and ctx.money() or 0
+	-- Stufen-Hinweis auf der grossen Anzeige nur im Tutorial
+	local tutorial = ctx ~= nil and ctx.tutorialStep() ~= nil and ctx.tutorialStep() < 5
+	if not tutorial then
+		entry.cost.Text = ""
+	elseif nextCost < 0 then
 		entry.cost.Text = "⭐ Höchststufe"
+	elseif money >= nextCost then
+		entry.cost.Text = "⬆ Aufs Feld: " .. Config.formatMoney(nextCost)
+		entry.cost.TextColor3 = Color3.fromRGB(150, 255, 120)
 	else
-		local money = ctx and ctx.money() or 0
-		if money >= nextCost then
-			entry.cost.Text = "⬆ Aufs Feld: " .. Config.formatMoney(nextCost)
-			entry.cost.TextColor3 = Color3.fromRGB(150, 255, 120)
-		else
-			entry.cost.Text = "⬆ Stufe " .. (level + 1) .. ": " .. Config.formatMoney(nextCost)
-			entry.cost.TextColor3 = Color3.fromRGB(255, 225, 70)
-		end
+		entry.cost.Text = "⬆ Stufe " .. (level + 1) .. ": " .. Config.formatMoney(nextCost)
+		entry.cost.TextColor3 = Color3.fromRGB(255, 225, 70)
+	end
+	-- dezenter Preis direkt am Feld (nur aus der Naehe sichtbar)
+	if entry.fieldPrice then
+		entry.fieldPrice.Text = if nextCost < 0 then "⭐ MAX" else "⬆ " .. Config.formatMoney(nextCost)
+		entry.fieldPrice.TextColor3 = if nextCost >= 0 and money >= nextCost then Color3.fromRGB(150, 255, 120) else Color3.fromRGB(255, 255, 255)
 	end
 end
 

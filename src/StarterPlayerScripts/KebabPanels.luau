@@ -521,24 +521,15 @@ function Panels.build(ctx)
 	end
 
 	---------------------------------------------------------------------------
-	-- PETS: Eier (mit Drop-Chancen) und Sammlung
+	-- PETS: nur eigene Pets (Eier oeffnet man am Ei-Stand am Brunnen)
 	---------------------------------------------------------------------------
 	do
-		local panel = createPanel("Pets", "Pets & Eier", "🐾", T.Pink)
-		local current = "eggs"
-		local selectedEgg = nil
+		local panel = createPanel("Pets", "Meine Pets", "🐾", T.Pink)
 		local confirmRelease = nil -- uid, die nach erstem Klick bestaetigt werden muss
-		local _, highlight = tabBar(panel.body, {
-			{ name = "eggs", text = "🥚 Eier öffnen", color = T.Purple },
-			{ name = "mine", text = "🎒 Meine Pets", color = T.Pink },
-		}, function(name)
-			current = name
-			panel.refresh()
-		end)
-		local summary = label({ Name = "Summary", Text = "", Font = Kit.BoldFont, TextSize = 15, TextColor3 = T.Gold, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(4, 58), Parent = panel.body })
-		local list = scrollList(panel.body, UDim2.fromOffset(0, 86), UDim2.new(1, 0, 1, -86))
+		local summary = label({ Name = "Summary", Text = "", Font = Kit.BoldFont, TextSize = 15, TextColor3 = T.Gold, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(4, 0), Parent = panel.body })
+		local list = scrollList(panel.body, UDim2.fromOffset(0, 28), UDim2.new(1, 0, 1, -28))
 
-		local function viewport(parent: Instance, model: Model?, size: number, position: UDim2, bg: Color3, distanceFactor: number?)
+		local function viewport(parent: Instance, model: Model?, size: number, position: UDim2, bg: Color3)
 			local vp = new("ViewportFrame", {
 				Size = UDim2.fromOffset(size, size),
 				Position = position,
@@ -550,7 +541,7 @@ function Panels.build(ctx)
 			if model then
 				model.Parent = vp
 				local height = model:GetAttribute("Height") or 3
-				local d = height * (distanceFactor or 1.6) + 2.5
+				local d = height * 1.6 + 2.5
 				local camera = new("Camera", { FieldOfView = 40, Parent = vp })
 				camera.CFrame = CFrame.lookAt(Vector3.new(d * 0.45, height * 0.8, -d), Vector3.new(0, height * 0.45, 0))
 				vp.CurrentCamera = camera
@@ -558,55 +549,10 @@ function Panels.build(ctx)
 			return vp
 		end
 
-		-- Karte eines Eis: Vorschau, Preis, Freischaltung, alle 5 Pets mit Chance + Multiplikator
-		local function eggCard(order: number, egg, state)
-			local stage = state.stats.stage
-			local locked = stage < egg.requiresStage
-			local isSelected = egg.id == selectedEgg
-			local discovered = {}
-			for _, id in state.pets.discovered do
-				discovered[id] = true
-			end
-			local frame = new("Frame", { Name = "Egg_" .. egg.id, Size = UDim2.new(1, 0, 0, 236), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
-				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), if isSelected then Kit.stroke(T.Gold, 4) else Kit.outline(3),
-			})
-			viewport(frame, PetModels.buildEgg(egg.id, 1), 150, UDim2.fromOffset(12, 12), Kit.darken(egg.color, 0.55), 1.3)
-			label({ Text = "🥚 " .. egg.name, Font = Kit.TitleFont, TextSize = 24, TextColor3 = Kit.lighten(egg.accent, 0.2), TextStrokeTransparency = 0.5, Size = UDim2.new(1, -380, 0, 30), Position = UDim2.fromOffset(176, 8), Parent = frame })
-			label({ Text = egg.subtitle .. (locked and ("  ·  🔒 ab Unternehmensstufe " .. egg.requiresStage) or "  ·  ✔ freigeschaltet") .. "  ·  geöffnet: " .. tostring((state.pets.opened and state.pets.opened[egg.id]) or 0), TextSize = 14, TextColor3 = locked and Color3.fromRGB(255, 160, 150) or T.SubText, Size = UDim2.new(1, -380, 0, 20), Position = UDim2.fromOffset(176, 38), Parent = frame })
-			local row = new("Frame", { Position = UDim2.fromOffset(176, 64), Size = UDim2.new(1, -188, 0, 164), BackgroundTransparency = 1, Parent = frame }, {
-				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
-			for i, petId in egg.pets do
-				local pet = PetConfig.PetsById[petId]
-				local rarity = PetConfig.Rarities[pet.rarity]
-				local cell = new("Frame", { Name = "Pet_" .. petId, Size = UDim2.new(0.2, -5, 1, 0), BackgroundColor3 = Kit.darken(rarity.color, 0.62), LayoutOrder = i, Parent = row }, { Kit.corner(12), Kit.stroke(rarity.color, 3) })
-				viewport(cell, PetModels.build(petId, { effects = false }), 70, UDim2.new(0.5, -35, 0, 4), Kit.darken(rarity.color, 0.4))
-				label({ Text = pet.name, Font = Kit.BoldFont, TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -6, 0, 30), Position = UDim2.fromOffset(3, 76), Parent = cell })
-				label({ Name = "Chance", Text = PetConfig.chanceText(petId), Font = Kit.TitleFont, TextSize = 20, TextColor3 = rarity.color, TextStrokeTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 106), Parent = cell })
-				label({ Text = PetConfig.multiplierText(pet.multiplier) .. (discovered[petId] and "  ✓" or ""), Font = Kit.BoldFont, TextSize = 13, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 128), Parent = cell })
-				label({ Text = rarity.name, TextSize = 11, TextColor3 = rarity.color, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 146), Parent = cell })
-			end
-			label({ Text = Config.formatMoney(egg.price), Font = Kit.TitleFont, TextSize = 20, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromOffset(150, 24), Position = UDim2.fromOffset(12, 166), Parent = frame })
-			local affordable = money() >= egg.price
-			Kit.button({
-				Name = "Open",
-				Text = locked and ("🔒 Stufe " .. egg.requiresStage) or (affordable and "Öffnen" or "Zu teuer"),
-				TextSize = 18,
-				Color = locked and T.Gray or (affordable and T.Green or T.Orange),
-				Enabled = not locked,
-				Size = UDim2.fromOffset(150, 44),
-				Position = UDim2.fromOffset(12, 190),
-				Parent = frame,
-			}, function()
-				ctx.hatchConfirm(egg.id)
-			end)
-		end
-
-		-- Karte einer Pet-Art in der Sammlung (Duplikate zusammengefasst)
+		-- Karte einer Pet-Art (Duplikate zusammengefasst)
 		local function collectionCard(order: number, group, state)
 			local pet = PetConfig.PetsById[group.id]
 			local rarity = PetConfig.Rarities[pet.rarity]
-			local egg = PetConfig.EggsById[pet.egg]
 			local frame = new("Frame", { Name = "Owned_" .. pet.id, Size = UDim2.new(1, 0, 0, 132), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
 				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(if group.equipped > 0 then T.Green else rarity.color, 3.5),
 			})
@@ -614,7 +560,7 @@ function Panels.build(ctx)
 			label({ Text = pet.name, Font = Kit.TitleFont, TextSize = 21, TextColor3 = Kit.lighten(rarity.color, 0.35), TextStrokeTransparency = 0.5, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -360, 0, 26), Position = UDim2.fromOffset(130, 8), Parent = frame })
 			Kit.chip(frame, rarity.name, rarity.color, UDim2.fromOffset(130, 38))
 			Kit.chip(frame, PetConfig.multiplierText(pet.multiplier) .. " Einnahmen", T.Green, UDim2.fromOffset(255, 38))
-			label({ Text = string.format("Anzahl: %d  ·  ausgerüstet: %d  ·  aus dem %s", #group.uids, group.equipped, egg.name), Font = Kit.BoldFont, TextSize = 14, TextColor3 = T.Gold, Size = UDim2.new(1, -360, 0, 20), Position = UDim2.fromOffset(130, 70), Parent = frame })
+			label({ Text = string.format("Anzahl: %d  ·  ausgerüstet: %d", #group.uids, group.equipped), Font = Kit.BoldFont, TextSize = 14, TextColor3 = T.Gold, Size = UDim2.new(1, -360, 0, 20), Position = UDim2.fromOffset(130, 70), Parent = frame })
 			label({ Text = pet.desc, TextSize = 13, TextColor3 = T.SubText, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -360, 0, 32), Position = UDim2.fromOffset(130, 92), Parent = frame })
 			-- Knoepfe rechts: Ausruesten / Ablegen / Freilassen
 			local buttons = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(210, 120), BackgroundTransparency = 1, Parent = frame }, {
@@ -622,7 +568,7 @@ function Panels.build(ctx)
 			})
 			local free = group.free[1]
 			local full = #state.pets.equipped >= state.pets.slots
-			Kit.button({ Name = "Equip", Text = full and "Plätze voll" or "Ausrüsten", TextSize = 16, Color = T.Blue, Enabled = free ~= nil and not full, Size = UDim2.fromOffset(210, 36), LayoutOrder = 1, Parent = buttons }, function()
+			Kit.button({ Name = "Equip", Text = free == nil and "Alle ausgerüstet" or full and "Plätze voll" or "Ausrüsten", TextSize = 16, Color = T.Blue, Enabled = free ~= nil and not full, Size = UDim2.fromOffset(210, 36), LayoutOrder = 1, Parent = buttons }, function()
 				act("PetEquip", { uid = free })
 			end)
 			Kit.button({ Name = "Unequip", Text = "Ablegen", TextSize = 16, Color = T.Orange, Enabled = group.equipped > 0, Size = UDim2.fromOffset(210, 36), LayoutOrder = 2, Parent = buttons }, function()
@@ -640,14 +586,7 @@ function Panels.build(ctx)
 			end)
 		end
 
-		function panel.refresh(opts)
-			if opts and opts.egg then
-				selectedEgg = opts.egg
-				current = "eggs"
-			elseif opts and opts.tab then
-				current = opts.tab
-			end
-			highlight(current)
+		function panel.refresh()
 			clear(list)
 			local state = ctx.getState()
 			if not state or not state.pets then
@@ -655,26 +594,9 @@ function Panels.build(ctx)
 			end
 			local pets = state.pets
 			local nextSlot = PetConfig.SlotUpgrades[(pets.slotUpgrades or 0) + 1]
-			summary.Text = string.format("Pet-Multiplikator: %s  ·  Plätze: %d/%d  ·  Inventar: %d/%d  ·  Eier stehen am Brunnen",
+			summary.Text = string.format("Pet-Multiplikator: %s  ·  Plätze: %d/%d  ·  Inventar: %d/%d",
 				PetConfig.multiplierText(pets.multiplier or 1), #pets.equipped, pets.slots, pets.count or 0, pets.max or PetConfig.MaxInventory)
-			if current == "eggs" then
-				local eggs = table.clone(PetConfig.Eggs)
-				table.sort(eggs, function(a, b)
-					if a.id == selectedEgg then
-						return true
-					elseif b.id == selectedEgg then
-						return false
-					end
-					return a.order < b.order
-				end)
-				for i, egg in eggs do
-					eggCard(i, egg, state)
-				end
-				local note = new("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = T.Inset, LayoutOrder = 99, Parent = list }, { Kit.corner(12), Kit.pad(10) })
-				label({ Text = "ℹ️ Jedes Ei enthält 5 Pets: Gewöhnlich 70 % · Ungewöhnlich 20 % · Selten 7 % · Episch 2,9 % · Legendär 0,1 %. Gezogen wird auf dem Server; die Chancen sind fest. Mehrere Pets werden addiert: 1 + Summe(Multiplikator − 1), höchstens " .. PetConfig.multiplierText(PetConfig.MaxMultiplier) .. ".", TextSize = 13, TextWrapped = true, Size = UDim2.fromScale(1, 1), Parent = note })
-				return
-			end
-			-- Sammlung: Kopfzeile mit "Beste ausruesten" und Platz kaufen
+			-- Kopfzeile: "Beste ausruesten" und Platz kaufen
 			local top = new("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, LayoutOrder = 0, Parent = list }, {
 				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
@@ -682,11 +604,10 @@ function Panels.build(ctx)
 				act("PetEquipBest")
 			end)
 			if nextSlot then
-				local stageOk = state.stats.stage >= nextSlot.requiresStage
 				Kit.button({
 					Name = "BuySlot",
-					Text = stageOk and string.format("➕ %d. Platz  %s", nextSlot.slots, Config.formatMoney(nextSlot.price)) or string.format("➕ %d. Platz ab Stufe %d", nextSlot.slots, nextSlot.requiresStage),
-					TextSize = 16, Color = T.Blue, Enabled = stageOk and money() >= nextSlot.price, Size = UDim2.fromOffset(300, 50), LayoutOrder = 2, Parent = top,
+					Text = string.format("➕ %d. Platz  %s", nextSlot.slots, Config.formatMoney(nextSlot.price)),
+					TextSize = 16, Color = T.Blue, Enabled = money() >= nextSlot.price, Size = UDim2.fromOffset(300, 50), LayoutOrder = 2, Parent = top,
 				}, function()
 					act("PetBuySlot")
 				end)
@@ -727,12 +648,11 @@ function Panels.build(ctx)
 				collectionCard(i, group, state)
 			end
 			if #groups == 0 then
-				local empty = new("Frame", { Size = UDim2.new(1, 0, 0, 90), BackgroundColor3 = T.Inset, LayoutOrder = 1, Parent = list }, { Kit.corner(14), Kit.pad(12) })
-				label({ Text = "Du hast noch kein Pet. Öffne ein Ei am Brunnen in der Stadtmitte (Basic Egg ab Unternehmensstufe 3)!", TextWrapped = true, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = empty })
+				local empty = new("Frame", { Name = "Empty", Size = UDim2.new(1, 0, 0, 110), BackgroundColor3 = T.Inset, LayoutOrder = 1, Parent = list }, { Kit.corner(14), Kit.pad(12) })
+				label({ Text = "Du hast noch kein Pet.\nEier öffnest du an den Ei-Ständen am Brunnen in der Stadtmitte (Optionen → 🎪 Markt).", TextWrapped = true, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = empty })
 			end
 		end
 		panel.onClose = function()
-			selectedEgg = nil
 			confirmRelease = nil
 		end
 	end

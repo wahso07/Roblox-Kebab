@@ -283,7 +283,12 @@ end
 
 -- Egg-System: Ziehung, Abbuchung und Pruefung komplett in KebabPets
 handlers.EggHatch = function(player: Player, payload)
-	return Pets.hatch(player, payload and payload.egg, payload and payload.requestId)
+	return Pets.hatch(player, payload and payload.egg, payload and payload.requestId, payload and payload.count)
+end
+
+handlers.PetAutoDelete = function(player: Player, payload)
+	local ok, message = Pets.setAutoDelete(player, payload and payload.rarity, payload and payload.enabled)
+	return { ok = ok, message = message }
 end
 
 handlers.PetEquip = function(player: Player, payload)

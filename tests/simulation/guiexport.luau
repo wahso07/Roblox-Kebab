@@ -92,7 +92,11 @@ local function node(inst)
 			return nil
 		end
 		local kps = {}
-		for _, k in inst.Color.Keypoints do
+		local sequence = inst.Color
+		if Sim.typeof(sequence) == "Color3" then
+			sequence = { Keypoints = { sequence, sequence } } -- (Mock-Standardwert)
+		end
+		for _, k in sequence.Keypoints do
 			local col = if Sim.typeof(k) == "Color3" then k else k.Value
 			table.insert(kps, color(col))
 		end

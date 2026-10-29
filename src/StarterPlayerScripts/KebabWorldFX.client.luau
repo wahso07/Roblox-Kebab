@@ -28,7 +28,6 @@ local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
-local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
 local FX = require(script.Parent:WaitForChild("KebabFX"))
 
@@ -308,38 +307,6 @@ local function updateCenterPads()
 	end
 end
 
--- Ei-Stationen: Statuszeile pro Spieler (gesperrt / Preis, bezahlbar oder nicht)
-local lastState = nil
-local function updatePetStalls(state)
-	lastState = state
-	local world = Workspace:FindFirstChild("KebabWorld")
-	local plaza = world and world:FindFirstChild("PetPlaza")
-	if not plaza then
-		return
-	end
-	local stage = state.stats and state.stats.stage or 0
-	local money = player:GetAttribute("Money")
-	money = type(money) == "number" and money or (state.money or 0)
-	for _, prompt in plaza:GetDescendants() do
-		local eggId = prompt:IsA("ProximityPrompt") and prompt:GetAttribute("OpenEgg")
-		local egg = eggId and PetConfig.EggsById[eggId]
-		local info = egg and prompt.Parent and prompt.Parent:FindFirstChild("EggInfo")
-		local label = info and info:FindFirstChild("Status")
-		if label and label:IsA("TextLabel") then
-			if PetConfig.eggStatus(egg, stage) == "locked" then
-				label.Text = string.format("🔒 ab Unternehmensstufe %d", egg.requiresStage)
-				label.TextColor3 = Color3.fromRGB(255, 150, 150)
-				prompt.ActionText = "Ei ansehen"
-			else
-				local affordable = money >= egg.price
-				label.Text = Config.formatMoney(egg.price) .. (affordable and "  ✔" or "")
-				label.TextColor3 = affordable and Color3.fromRGB(120, 235, 120) or Color3.fromRGB(255, 225, 90)
-				prompt.ActionText = "Ei öffnen"
-			end
-		end
-	end
-end
-
 remotes:WaitForChild("State").OnClientEvent:Connect(function(state)
 	if type(state) == "table" and state.ready then
 		ownedSet = {}
@@ -347,7 +314,6 @@ remotes:WaitForChild("State").OnClientEvent:Connect(function(state)
 			ownedSet[id] = true
 		end
 		updateCenterPads()
-		updatePetStalls(state)
 	end
 end)
 local lastPadUpdate = 0
@@ -355,9 +321,6 @@ local padUpdateQueued = false
 local function refreshPadsNow()
 	lastPadUpdate = os.clock()
 	updateCenterPads()
-	if lastState then
-		updatePetStalls(lastState)
-	end
 end
 -- hoechstens einmal pro Sekunde, aber die letzte Aenderung wird immer nachgezogen
 player:GetAttributeChangedSignal("Money"):Connect(function()
@@ -375,9 +338,6 @@ task.spawn(function()
 	while true do
 		task.wait(5)
 		updateCenterPads() -- auch nachgeladene (gestreamte) Pads erfassen
-		if lastState then
-			updatePetStalls(lastState)
-		end
 	end
 end)
 

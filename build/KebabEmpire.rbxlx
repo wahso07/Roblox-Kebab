@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX36"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">KebabAssets</string><ProtectedString name="Source"><![CDATA[--[[
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX37"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">KebabAssets</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabAssets  (ModuleScript)
 	Ort: ReplicatedStorage > KebabAssets
 
@@ -161,7 +161,7 @@ function Assets.prepare(source: Model, options: { [string]: any }): Model?
 end
 
 return Assets
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">KebabConfig</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX31"><Properties><string name="Name">KebabConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabConfig
 
@@ -1066,7 +1066,7 @@ function Config.dailyReward(day: number, incomePerSec: number): (number, number)
 end
 
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX31"><Properties><string name="Name">KebabPetConfig</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX32"><Properties><string name="Name">KebabPetConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPetConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabPetConfig
 
@@ -1110,35 +1110,40 @@ PetConfig.Rarities = {
 -- Pet-Plaetze: 3 frei, weitere fuer Spielgeld (serverseitig geprueft)
 PetConfig.BaseSlots = 3
 PetConfig.SlotUpgrades = {
-	{ slots = 4, price = 2e10, requiresStage = 6 },
-	{ slots = 5, price = 1e12, requiresStage = 8 },
+	{ slots = 4, price = 2e10 },
+	{ slots = 5, price = 1e12 },
 }
 PetConfig.MaxMultiplier = 12 -- Obergrenze des Pet-Multiplikators
 PetConfig.MaxInventory = 150 -- Exemplare pro Spieler (DataStore-Groesse)
 
+-- Am Ei-Stand: E = 1 Ei, R = 3 Eier (dreifacher Preis), T = automatisch weiter
+PetConfig.OpenCounts = { 1, 3 }
+PetConfig.StandRange = 16 -- so nah muss man am Ei-Stand stehen (Studs, serverseitig geprueft)
+-- Seltenheiten, die man automatisch loeschen lassen kann (Episch/Legendaer nie)
+PetConfig.AutoDeletable = { "Common", "Uncommon", "Rare" }
+
 --[[
-	Eier. angle = Platz am Brunnen (Grad), stage = noetige Unternehmensstufe.
-	Preise sind auf die Wirtschaft abgestimmt (ein Ei kostet beim Freischalten
-	etwa 5–20 Minuten Einnahmen; siehe README "Balancing").
+	Eier. angle = Platz am Brunnen (Grad). Keine Stufen-Sperre: geoeffnet werden
+	kann jedes Ei, sobald man den Preis bezahlen kann (siehe README "Balancing").
 ]]
 PetConfig.Eggs = {
 	{
-		id = "basic", name = "Basic Egg", subtitle = "Wiesen-Ei", price = 50000000, requiresStage = 3, angle = 45,
+		id = "basic", name = "Basic Egg", subtitle = "Wiesen-Ei", price = 50000000, angle = 45,
 		color = Color3.fromRGB(245, 245, 235), accent = Color3.fromRGB(110, 200, 90),
 		pets = { "dog", "cat", "bunny", "fox", "luckycat" },
 	},
 	{
-		id = "premium", name = "Premium Egg", subtitle = "Imbiss-Ei", price = 10000000000, requiresStage = 6, angle = 135,
+		id = "premium", name = "Premium Egg", subtitle = "Imbiss-Ei", price = 10000000000, angle = 135,
 		color = Color3.fromRGB(60, 120, 230), accent = Color3.fromRGB(255, 200, 60),
 		pets = { "fries", "ayran", "kebab", "panda", "octopus" },
 	},
 	{
-		id = "elite", name = "Elite Egg", subtitle = "Kristall-Ei", price = 500000000000, requiresStage = 8, angle = 225,
+		id = "elite", name = "Elite Egg", subtitle = "Kristall-Ei", price = 500000000000, angle = 225,
 		color = Color3.fromRGB(150, 80, 230), accent = Color3.fromRGB(120, 240, 255),
 		pets = { "hedgehog", "penguin", "owl", "unicorn", "whale" },
 	},
 	{
-		id = "legendary", name = "Legendary Egg", subtitle = "Kosmos-Ei", price = 20000000000000, requiresStage = 9, angle = 315,
+		id = "legendary", name = "Legendary Egg", subtitle = "Kosmos-Ei", price = 20000000000000, angle = 315,
 		color = Color3.fromRGB(30, 26, 40), accent = Color3.fromRGB(255, 200, 50),
 		pets = { "turtle", "robodog", "phoenix", "dragon", "lion" },
 	},
@@ -1244,13 +1249,13 @@ function PetConfig.slotsFor(boughtUpgrades: number): number
 	return slots
 end
 
--- "locked" | "available"
-function PetConfig.eggStatus(egg, stage: number): string
-	return stage >= egg.requiresStage and "available" or "locked"
+-- Darf diese Seltenheit automatisch geloescht werden?
+function PetConfig.canAutoDelete(rarity: string): boolean
+	return table.find(PetConfig.AutoDeletable, rarity) ~= nil
 end
 
 return PetConfig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX32"><Properties><string name="Name">KebabPetModels</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX33"><Properties><string name="Name">KebabPetModels</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPetModels  (ModuleScript)
 	Ort: ReplicatedStorage > KebabPetModels
 
@@ -2028,7 +2033,7 @@ function PetModels.eggIds(): { string }
 end
 
 return PetModels
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX33"><Properties><string name="Name">KebabQuestConfig</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX34"><Properties><string name="Name">KebabQuestConfig</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabQuestConfig  (ModuleScript)
 	Ort: ReplicatedStorage > KebabQuestConfig
 
@@ -2144,7 +2149,7 @@ function QuestConfig.roundFor(quest, stage: number, income: number, saleValue: n
 end
 
 return QuestConfig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX34"><Properties><string name="Name">KebabSounds</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX35"><Properties><string name="Name">KebabSounds</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabSounds  (ModuleScript)
 	Ort: ReplicatedStorage > KebabSounds
 
@@ -2252,7 +2257,7 @@ function Sounds.configured(): number
 end
 
 return Sounds
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX35"><Properties><string name="Name">KebabVehicleModels</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX36"><Properties><string name="Name">KebabVehicleModels</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabVehicleModels  (ModuleScript)
 	Ort: ReplicatedStorage > KebabVehicleModels
 
@@ -2415,7 +2420,7 @@ function VehicleModels.place(model: Model, cf: CFrame)
 end
 
 return VehicleModels
-]]></ProtectedString></Properties></Item></Item><Item class="ServerScriptService" referent="RBX37"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">KebabAmbient</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item></Item><Item class="ServerScriptService" referent="RBX38"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">KebabAmbient</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabAmbient  (ModuleScript)
 	Ort: ServerScriptService > KebabAmbient
 
@@ -3787,7 +3792,8 @@ function Data.defaultData()
 		Quiz = { Rewarded = {}, NextAt = 0 },
 		-- Pets: Inventory = Exemplare { [uid] = { Id, Egg, Rarity, Multiplier, At } },
 		-- Equipped = Liste ausgeruesteter uids (siehe KebabPets)
-		Pets = { Inventory = {}, Equipped = {}, NextId = 0, SlotUpgrades = 0, Hatched = 0, Opened = {}, Unlocked = {}, Discovered = {} },
+		-- AutoDelete = { [Seltenheit] = true } (am Ei-Stand einstellbar)
+		Pets = { Inventory = {}, Equipped = {}, NextId = 0, SlotUpgrades = 0, Hatched = 0, Opened = {}, Unlocked = {}, Discovered = {}, AutoDelete = {} },
 		-- Tagesbonus: LastDay = UTC-Tag (os.time() // 86400) des letzten Abholens, Streak = Tag 1..7
 		Daily = { LastDay = -1, Streak = 0 },
 	}
@@ -3981,6 +3987,13 @@ function Data.sanitize(raw: any)
 			for eggId, value in src.Unlocked do
 				if value == true and PetConfig.EggsById[eggId] then
 					pets.Unlocked[eggId] = true
+				end
+			end
+		end
+		if type(src.AutoDelete) == "table" then
+			for rarity, value in src.AutoDelete do
+				if value == true and type(rarity) == "string" and PetConfig.canAutoDelete(rarity) then
+					pets.AutoDelete[rarity] = true
 				end
 			end
 		end
@@ -4633,10 +4646,8 @@ function Earners.buyLevels(player: Player, earnerId: any, count: number?): (bool
 	deps.Economy.addXP(player, n, "level")
 	Earners.recompute(player)
 	deps.Remotes.Effect:FireClient(player, { kind = "earnerLevel", earnerId = earnerId, level = level + n, plotIndex = deps.Plots.getIndex(player) })
-	-- Meilenstein: jede 25. Stufe verdoppelt den Wert
-	if (level + n) // 25 > level // 25 then
-		deps.Economy.notify(player, string.format("⚡ %s Stufe %d: Verdienst verdoppelt!", earner.name, ((level + n) // 25) * 25), "level")
-	end
+	-- (jede 25. Stufe verdoppelt den Wert – ohne eigene Meldung: Hinweise zu
+	-- Stufen gibt es nur im Tutorial, die Anzeige ueber der Station zeigt den neuen Wert)
 	deps.Tutorial.onPurchase(player, "level:" .. earnerId)
 	deps.Quests.refresh(player)
 	deps.Economy.pushState(player)
@@ -5772,7 +5783,12 @@ end
 
 -- Egg-System: Ziehung, Abbuchung und Pruefung komplett in KebabPets
 handlers.EggHatch = function(player: Player, payload)
-	return Pets.hatch(player, payload and payload.egg, payload and payload.requestId)
+	return Pets.hatch(player, payload and payload.egg, payload and payload.requestId, payload and payload.count)
+end
+
+handlers.PetAutoDelete = function(player: Player, payload)
+	local ok, message = Pets.setAutoDelete(player, payload and payload.rarity, payload and payload.enabled)
+	return { ok = ok, message = message }
 end
 
 handlers.PetEquip = function(player: Player, payload)
@@ -6486,11 +6502,12 @@ return Parts
 	Ort: ServerScriptService > KebabPets
 
 	Egg-/Pet-System – ALLES serverseitig:
-	  * Ei kaufen & oeffnen (hatch): Ei gueltig? freigeschaltet (Stufe)? Platz im
-	    Inventar? genug Geld? -> Preis abbuchen -> gewichtete Zufallsziehung mit
-	    den Gewichten aus KebabPetConfig (Summe 10000 = 100 %) -> neues
-	    Pet-Exemplar mit eigener ID ins Inventar -> Ergebnis an den Client.
-	    Der Client spielt danach nur noch die Animation fuer DIESES Ergebnis ab.
+	  * Ei kaufen & oeffnen (hatch) – nur direkt am Ei-Stand, 1 oder 3 Eier:
+	    Ei gueltig? nah genug am Stand? Platz im Inventar? genug Geld? ->
+	    Preis abbuchen -> je Ei gewichtete Zufallsziehung mit den Gewichten aus
+	    KebabPetConfig (Summe 10000 = 100 %) -> neue Pet-Exemplare ins Inventar
+	    (ausser Seltenheiten, die der Spieler automatisch loeschen laesst)
+	    -> Ergebnis an den Client, der nur noch die Animation dafuer zeigt.
 	  * Schutz: pro Spieler immer nur eine Ziehung gleichzeitig, Anfrage-ID
 	    (requestId) wird gemerkt -> ein wiederholt gesendeter Kauf wird nicht
 	    doppelt abgebucht/ausgezahlt, sondern liefert dasselbe Ergebnis.
@@ -6507,12 +6524,13 @@ return Parts
 	     die aktuelle Konfiguration, damit Balancing-Aenderungen alle Pets
 	     gleich betreffen)
 	  Equipped = { uid, ... }, NextId, SlotUpgrades, Hatched,
-	  Opened = { [eggId] = Anzahl }, Unlocked = { [eggId] = true },
-	  Discovered = { [petId] = true }
+	  Opened = { [eggId] = Anzahl }, Unlocked = { [eggId] = true } (schon geoeffnet),
+	  Discovered = { [petId] = true }, AutoDelete = { [Seltenheit] = true }
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
@@ -6592,23 +6610,26 @@ function Pets.multiplierFor(player: Player): number
 	return PetConfig.totalMultiplier(equippedIds(data))
 end
 
-local function stageOf(player: Player): number
-	local stats = deps.Economy.getStats(player)
-	return stats and stats.stage or 0
+-- Mitte des Ei-Stands (Sockel) in der Welt
+local function standPosition(eggId: string): Vector3?
+	local world = Workspace:FindFirstChild("KebabWorld")
+	local plaza = world and world:FindFirstChild("PetPlaza")
+	local station = plaza and plaza:FindFirstChild("EggStation_" .. eggId)
+	local pedestal = station and station:FindFirstChild("Pedestal")
+	return if pedestal and pedestal:IsA("BasePart") then pedestal.Position else nil
 end
 
--- Eier, deren Stufe erreicht ist, dauerhaft als freigeschaltet merken
-local function updateUnlocks(player: Player, data, announce: boolean)
-	local stage = stageOf(player)
-	for _, egg in PetConfig.Eggs do
-		if stage >= egg.requiresStage and not data.Pets.Unlocked[egg.id] then
-			data.Pets.Unlocked[egg.id] = true
-			if announce then
-				deps.Economy.notify(player, "🥚 Neues Ei freigeschaltet: " .. egg.name .. " – am Brunnen in der Stadtmitte!", "success")
-			end
-		end
+local function nearStand(player: Player, eggId: string): boolean
+	local position = standPosition(eggId)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not position or not root or not root:IsA("BasePart") then
+		return false
 	end
+	local offset = root.Position - position
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude <= PetConfig.StandRange and math.abs(offset.Y) < 20
 end
+Pets.nearStand = nearStand
 
 -- Attribut fuer die Darstellung setzen und Boni neu berechnen
 function Pets.apply(player: Player)
@@ -6642,12 +6663,15 @@ function Pets.snapshot(player: Player)
 			})
 		end
 	end
-	local unlocked, discovered = {}, {}
+	local unlocked, discovered, autoDelete = {}, {}, {}
 	for id in data.Pets.Unlocked do
 		table.insert(unlocked, id)
 	end
 	for id in data.Pets.Discovered do
 		table.insert(discovered, id)
+	end
+	for rarity in data.Pets.AutoDelete do
+		table.insert(autoDelete, rarity)
 	end
 	return {
 		inventory = inventory,
@@ -6657,6 +6681,7 @@ function Pets.snapshot(player: Player)
 		multiplier = PetConfig.totalMultiplier(equippedIds(data)),
 		unlocked = unlocked,
 		discovered = discovered,
+		autoDelete = autoDelete,
 		hatched = data.Pets.Hatched,
 		opened = table.clone(data.Pets.Opened),
 		count = #inventory,
@@ -6684,7 +6709,8 @@ local function remember(player: Player, requestId: string?, result)
 	return result
 end
 
-function Pets.hatch(player: Player, eggId: any, requestId: any)
+-- count = 1 oder 3 (PetConfig.OpenCounts). Ergebnis: { ok, egg, count, pets = { ... }, money }
+function Pets.hatch(player: Player, eggId: any, requestId: any, count: any)
 	if type(requestId) ~= "string" or #requestId == 0 or #requestId > 40 then
 		requestId = nil
 	end
@@ -6697,70 +6723,105 @@ function Pets.hatch(player: Player, eggId: any, requestId: any)
 	if not egg then
 		return { ok = false, message = "Unbekanntes Ei." }
 	end
+	local n = if count == nil then 1 else count
+	if type(n) ~= "number" or not table.find(PetConfig.OpenCounts, n) then
+		return { ok = false, message = "Ungültige Anzahl." }
+	end
 	local data = deps.Data.get(player)
-	local stats = deps.Economy.getStats(player)
-	if not data or not stats then
+	if not data then
 		return { ok = false, message = "Dein Spielstand wird noch geladen." }
 	end
 	if busy[player] then
 		return { ok = false, message = "Ein Ei wird gerade geöffnet." }
 	end
-	if stats.stage < egg.requiresStage then
-		return { ok = false, message = string.format("%s wird ab Unternehmensstufe %d freigeschaltet.", egg.name, egg.requiresStage) }
+	if not nearStand(player, egg.id) then
+		return { ok = false, message = "Geh zum Ei-Stand am Brunnen, um das " .. egg.name .. " zu öffnen." }
 	end
-	if countInventory(data) >= PetConfig.MaxInventory then
-		return { ok = false, message = string.format("Dein Pet-Inventar ist voll (%d). Lass Pets frei, um Platz zu schaffen.", PetConfig.MaxInventory) }
+	if countInventory(data) + n > PetConfig.MaxInventory then
+		return { ok = false, message = string.format("Dein Pet-Inventar ist voll (%d). Lass Pets frei oder stelle Auto-Delete ein.", PetConfig.MaxInventory) }
 	end
+	local price = egg.price * n
 	busy[player] = true
 	-- Abbuchen und Ziehen ohne Unterbrechung (kein yield dazwischen)
-	if not deps.Economy.spend(player, egg.price) then
+	if not deps.Economy.spend(player, price) then
 		busy[player] = nil
-		return { ok = false, message = string.format("Nicht genug Geld: %s kostet %s.", egg.name, Config.formatMoney(egg.price)) }
+		return { ok = false, message = string.format("Nicht genug Geld: %d× %s kostet %s.", n, egg.name, Config.formatMoney(price)) }
 	end
-	local petId = Pets.roll(egg.id) :: string
-	local pet = PetConfig.PetsById[petId]
-	data.Pets.NextId += 1
-	local uid = "p" .. data.Pets.NextId
-	data.Pets.Inventory[uid] = { Id = petId, Egg = egg.id, Rarity = pet.rarity, Multiplier = pet.multiplier, At = os.time() }
-	local isNew = not data.Pets.Discovered[petId]
-	data.Pets.Discovered[petId] = true
-	data.Pets.Hatched += 1
-	data.Pets.Opened[egg.id] = (data.Pets.Opened[egg.id] or 0) + 1
-	-- automatisch ausruesten, wenn ein Platz frei ist
-	local autoEquipped = false
-	if #data.Pets.Equipped < Pets.slots(data) then
-		table.insert(data.Pets.Equipped, uid)
-		autoEquipped = true
+	local results = {}
+	local equippedAny = false
+	for _ = 1, n do
+		local petId = Pets.roll(egg.id) :: string
+		local pet = PetConfig.PetsById[petId]
+		local isNew = not data.Pets.Discovered[petId]
+		data.Pets.Discovered[petId] = true
+		data.Pets.Hatched += 1
+		data.Pets.Opened[egg.id] = (data.Pets.Opened[egg.id] or 0) + 1
+		local entry = { id = petId, rarity = pet.rarity, multiplier = pet.multiplier, isNew = isNew, deleted = false, equipped = false }
+		-- Auto-Delete: nur bereits bekannte Pets (ein neues Pet wird immer behalten)
+		if data.Pets.AutoDelete[pet.rarity] and PetConfig.canAutoDelete(pet.rarity) and not isNew then
+			entry.deleted = true
+		else
+			data.Pets.NextId += 1
+			local uid = "p" .. data.Pets.NextId
+			data.Pets.Inventory[uid] = { Id = petId, Egg = egg.id, Rarity = pet.rarity, Multiplier = pet.multiplier, At = os.time() }
+			entry.uid = uid
+			-- automatisch ausruesten, wenn ein Platz frei ist
+			if #data.Pets.Equipped < Pets.slots(data) then
+				table.insert(data.Pets.Equipped, uid)
+				entry.equipped = true
+				equippedAny = true
+			end
+		end
+		table.insert(results, entry)
 	end
+	data.Pets.Unlocked[egg.id] = true
 	busy[player] = nil
 
-	if autoEquipped then
+	if equippedAny then
 		Pets.apply(player) -- Boni + Darstellung neu
 	else
 		deps.Economy.pushState(player)
 	end
 	deps.Quests.refresh(player)
 	deps.Data.requestSave(player)
-	-- Servermeldung nur fuer Legendary (Epic nur an den Spieler selbst)
-	if pet.rarity == "Legendary" then
-		for _, other in Players:GetPlayers() do
-			if other ~= player then
-				deps.Remotes.Notify:FireClient(other, {
-					text = string.format("🌟 %s hat %s (%s, 0,1 %%) aus dem %s gezogen!", player.DisplayName, pet.name, PetConfig.multiplierText(pet.multiplier), egg.name),
-					kind = "legendary",
-					announce = true,
-				})
+	-- Servermeldung nur fuer Legendary
+	for _, entry in results do
+		local pet = PetConfig.PetsById[entry.id]
+		if pet.rarity == "Legendary" then
+			for _, other in Players:GetPlayers() do
+				if other ~= player then
+					deps.Remotes.Notify:FireClient(other, {
+						text = string.format("🌟 %s hat %s (%s, 0,1 %%) aus dem %s gezogen!", player.DisplayName, pet.name, PetConfig.multiplierText(pet.multiplier), egg.name),
+						kind = "legendary",
+						announce = true,
+					})
+				end
 			end
 		end
 	end
 	return remember(player, requestId, {
 		ok = true,
 		egg = egg.id,
-		pet = { uid = uid, id = petId, rarity = pet.rarity, multiplier = pet.multiplier },
-		isNew = isNew,
-		equipped = autoEquipped,
+		count = n,
+		pets = results,
 		money = data.Money,
 	})
+end
+
+-- Auto-Delete einer Seltenheit ein- oder ausschalten
+function Pets.setAutoDelete(player: Player, rarity: any, enabled: any): (boolean, string)
+	local data = deps.Data.get(player)
+	if not data then
+		return false, "Dein Spielstand wird noch geladen."
+	end
+	if type(rarity) ~= "string" or not PetConfig.canAutoDelete(rarity) or type(enabled) ~= "boolean" then
+		return false, "Ungültige Einstellung."
+	end
+	data.Pets.AutoDelete[rarity] = if enabled then true else nil
+	deps.Economy.pushState(player)
+	deps.Data.requestSave(player)
+	local name = PetConfig.Rarities[rarity].name
+	return true, if enabled then string.format("Bekannte Pets (%s) werden automatisch gelöscht.", name) else string.format("Pets (%s) werden wieder behalten.", name)
 end
 
 -------------------------------------------------------------------------------
@@ -6858,9 +6919,6 @@ function Pets.buySlot(player: Player): (boolean, string)
 	if not nextUpgrade then
 		return false, "Du hast schon die maximale Anzahl an Pet-Plätzen."
 	end
-	if stageOf(player) < nextUpgrade.requiresStage then
-		return false, string.format("Weitere Pet-Plätze gibt es ab Unternehmensstufe %d.", nextUpgrade.requiresStage)
-	end
 	if not deps.Economy.spend(player, nextUpgrade.price) then
 		return false, "Nicht genug Geld: " .. Config.formatMoney(nextUpgrade.price)
 	end
@@ -6876,18 +6934,12 @@ end
 function Pets.setup(player: Player)
 	local data = deps.Data.get(player)
 	if data then
-		updateUnlocks(player, data, false)
 		player:SetAttribute("EquippedPets", table.concat(equippedIds(data), ","))
 	end
 end
 
--- Nach Kaeufen (Stufenwechsel) aufrufen
-function Pets.onProgress(player: Player)
-	local data = deps.Data.get(player)
-	if data then
-		updateUnlocks(player, data, true)
-	end
-end
+-- Nach Kaeufen aufrufen (Eier haben keine Stufen-Sperre mehr – nichts zu tun)
+function Pets.onProgress(_player: Player) end
 
 function Pets.cleanup(player: Player)
 	busy[player] = nil
@@ -8665,7 +8717,10 @@ function Builder:hall(x1: number, x2: number, z1: number, z2: number, height: nu
 		local outward = if alongX then Vector3.new(0, 0, dir) else Vector3.new(dir, 0, 0)
 		local point = if alongX then Vector3.new(mid, y0, face) else Vector3.new(face, y0, mid)
 		self:entrance(point, outward, 2 * DOOR_HALF)
+		self:keepClearAround(point, outward, 2 * DOOR_HALF)
 	end
+	-- fuer Einrichtung/Deko (Builder:furnish, Builder:decorateEntrance)
+	self.lastHall = { x1 = x1, x2 = x2, z1 = z1, z2 = z2, y0 = y0, t = t, height = height, front = front, sill = opts.sill or 3, doorSide = doorSide, doorMid = doorMid }
 	-- Dach mit roter Attika
 	local top = y0 + height
 	-- Dach in der Akzentfarbe des Gebaeudes (von oben bunt statt grau)
@@ -8685,6 +8740,335 @@ function Builder:hall(x1: number, x2: number, z1: number, z2: number, height: nu
 	local lamp = self:glow("CeilingLight", (x1 + x2) / 2 - 3, (x1 + x2) / 2 + 3, top - 0.5, top - 0.2, (z1 + z2) / 2 - 3, (z1 + z2) / 2 + 3, Color3.fromRGB(255, 244, 220))
 	Parts.light(lamp, Color3.fromRGB(255, 240, 215), math.max(x2 - x1, z2 - z1) * 0.7, 1, "spot")
 	return top
+end
+
+-------------------------------------------------------------------------------
+-- Einrichtung & Deko: fuellt Hallen innen (an den Waenden entlang) und stellt
+-- draussen neben den Eingang Pflanzkuebel, Bank und Muelleimer.
+-- Jedes Teil wird nur gesetzt, wenn an der Stelle noch nichts steht und es
+-- nicht im Laufweg des Eingangs liegt (siehe Test geometry_idle.luau).
+-------------------------------------------------------------------------------
+local PLANT_COLORS = { Color3.fromRGB(80, 170, 70), Color3.fromRGB(60, 150, 90), Color3.fromRGB(110, 185, 60) }
+local CRATE_COLORS = { Color3.fromRGB(196, 150, 96), Color3.fromRGB(176, 128, 80), Color3.fromRGB(214, 170, 110) }
+
+-- Achsenparalleler Umriss eines Teils im Rahmen des Grundstuecks
+local function localBounds(frame: CFrame, part: BasePart)
+	local cf = frame:ToObjectSpace(part.CFrame)
+	local s = part.Size
+	local function half(axis: string): number
+		return math.abs(cf.RightVector[axis]) * s.X / 2 + math.abs(cf.UpVector[axis]) * s.Y / 2 + math.abs(cf.LookVector[axis]) * s.Z / 2
+	end
+	local p = cf.Position
+	local hx, hy, hz = half("X"), half("Y"), half("Z")
+	return p.X - hx, p.X + hx, p.Y - hy, p.Y + hy, p.Z - hz, p.Z + hz
+end
+
+-- Umrisse aller Teile, die schon im Modell stehen (einmal erfasst; neue Deko-Stuecke
+-- werden mit Builder:occupy eingetragen – das spart viel Rechenzeit)
+function Builder:scanBounds()
+	local list = {}
+	for _, d in self.model:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(list, { localBounds(self.frame, d) })
+		end
+	end
+	self.bounds = list
+end
+
+function Builder:occupy(x1: number, x2: number, y1: number, y2: number, z1: number, z2: number)
+	if self.bounds then
+		table.insert(self.bounds, { x1, x2, y1, y2, z1, z2 })
+	end
+end
+
+-- Ist der Quader frei (keine Ueberschneidung mit Teilen dieses Modells, nicht im Eingang)?
+function Builder:isFree(x1: number, x2: number, y1: number, y2: number, z1: number, z2: number): boolean
+	local eps = 0.05
+	for _, zone in self.keepClear or {} do
+		if x1 < zone[2] and x2 > zone[1] and z1 < zone[4] and z2 > zone[3] then
+			return false
+		end
+	end
+	if not self.bounds then
+		self:scanBounds()
+	end
+	for _, bounds in self.bounds do
+		if x1 < bounds[2] - eps and x2 > bounds[1] + eps and y1 < bounds[4] - eps and y2 > bounds[3] + eps and z1 < bounds[6] - eps and z2 > bounds[5] + eps then
+			return false
+		end
+	end
+	return true
+end
+
+-- Laufweg vor/hinter einem Eingang freihalten (fuer alle folgenden Deko-Teile)
+function Builder:keepClearAround(point: Vector3, outward: Vector3, width: number)
+	self.keepClear = self.keepClear or {}
+	local side = Vector3.new(-outward.Z, 0, outward.X)
+	local a = point + outward * 5 + side * (width / 2 + 1.5)
+	local c = point - outward * 10 - side * (width / 2 + 1.5)
+	table.insert(self.keepClear, { math.min(a.X, c.X), math.max(a.X, c.X), math.min(a.Z, c.Z), math.max(a.Z, c.Z) })
+end
+
+-- Einzelne Deko-Stuecke (Grundflaeche x1..x2 / z1..z2, stehen auf y)
+local function crateStack(b, x: number, z: number, y: number, seed: number)
+	local n = 1 + seed % 3
+	for i = 1, n do
+		local s = 2.6 - i * 0.25
+		local ox = if i == 2 then 0.3 else 0
+		b:box("Crate", x - s / 2 + ox, x + s / 2 + ox, y + (i - 1) * 2.45, y + (i - 1) * 2.45 + 2.4, z - s / 2, z + s / 2, CRATE_COLORS[(seed + i) % #CRATE_COLORS + 1], Enum.Material.WoodPlanks)
+	end
+end
+
+local function barrels(b, x: number, z: number, y: number, color: Color3)
+	for i, o in { Vector2.new(-0.9, -0.9), Vector2.new(0.9, -0.9), Vector2.new(0, 0.8) } do
+		b:cyl("Barrel", x + o.X, z + o.Y, y, y + 2.8, 1.7, if i == 3 then C.Metal else color, Enum.Material.Metal)
+	end
+end
+
+local function plantPot(b, x: number, z: number, y: number, seed: number)
+	b:cyl("PlantPot", x, z, y, y + 1.6, 2, Color3.fromRGB(176, 88, 62), Enum.Material.Brick)
+	b:ball("Plant", x, y + 2.7, z, 2.6, PLANT_COLORS[seed % #PLANT_COLORS + 1], Enum.Material.Grass, { CanCollide = false })
+end
+
+local function desk(b, x: number, z: number, y: number, alongX: boolean)
+	local w, d = if alongX then 5 else 2.6, if alongX then 2.6 else 5
+	b:box("Desk", x - w / 2, x + w / 2, y + 2.4, y + 2.7, z - d / 2, z + d / 2, C.Wood, Enum.Material.WoodPlanks)
+	b:box("DeskLeg", x - w / 2, x - w / 2 + 0.3, y, y + 2.4, z - d / 2, z - d / 2 + 0.3, C.DarkMetal, Enum.Material.Metal)
+	b:box("DeskLeg", x + w / 2 - 0.3, x + w / 2, y, y + 2.4, z + d / 2 - 0.3, z + d / 2, C.DarkMetal, Enum.Material.Metal)
+	b:box("Monitor", x - 0.8, x + 0.8, y + 2.7, y + 3.9, z - 0.15, z + 0.15, Color3.fromRGB(30, 34, 44), Enum.Material.SmoothPlastic)
+	b:glow("Screen", x - 0.7, x + 0.7, y + 2.8, y + 3.8, z - 0.2, z - 0.16, Color3.fromRGB(110, 190, 255))
+end
+
+-- Regal mit Kisten (laeuft entlang u; alongX = Regal liegt in X-Richtung)
+local function rack(b, x1: number, x2: number, z1: number, z2: number, y: number, seed: number)
+	local color = Color3.fromRGB(230, 120, 40)
+	for _, cx in { x1, x2 - 0.3 } do
+		for _, cz in { z1, z2 - 0.3 } do
+			b:box("RackPost", cx, cx + 0.3, y, y + 7.6, cz, cz + 0.3, color, Enum.Material.Metal)
+		end
+	end
+	for level = 0, 2 do
+		local ly = y + 0.4 + level * 3.4
+		b:box("RackShelf", x1 + 0.02, x2 - 0.02, ly, ly + 0.25, z1 + 0.02, z2 - 0.02, Color3.fromRGB(70, 110, 170), Enum.Material.Metal)
+		if level < 2 then
+			local long = math.max(x2 - x1, z2 - z1)
+			local boxes = math.max(1, math.floor(long / 2.6))
+			for i = 1, boxes do
+				if (i + level + seed) % 4 ~= 0 then
+					local f = (i - 0.5) / boxes
+					local bx = if x2 - x1 >= z2 - z1 then x1 + (x2 - x1) * f else (x1 + x2) / 2
+					local bz = if x2 - x1 >= z2 - z1 then (z1 + z2) / 2 else z1 + (z2 - z1) * f
+					b:box("RackBox", bx - 1, bx + 1, ly + 0.25, ly + 2.2, bz - 0.9, bz + 0.9, CRATE_COLORS[(i + level + seed) % #CRATE_COLORS + 1], Enum.Material.Cardboard)
+				end
+			end
+		end
+	end
+end
+
+-- Offenes Kuechenregal: Pfosten, drei Boeden, darauf bunte Glaeser/Dosen
+local function shelfUnit(b, x1: number, x2: number, z1: number, z2: number, y: number, seed: number)
+	local white = Color3.fromRGB(240, 238, 230)
+	for _, cx in { x1, x2 - 0.25 } do
+		for _, cz in { z1, z2 - 0.25 } do
+			b:box("ShelfPost", cx, cx + 0.25, y, y + 6, cz, cz + 0.25, white)
+		end
+	end
+	local colors = { Color3.fromRGB(220, 60, 50), Color3.fromRGB(250, 200, 60), Color3.fromRGB(110, 180, 80), C.White }
+	local alongX = x2 - x1 >= z2 - z1
+	local long = math.max(x2 - x1, z2 - z1)
+	local count = math.max(1, math.floor((long - 0.6) / 1.2))
+	for level = 0, 2 do
+		local ly = y + 0.5 + level * 2
+		b:box("ShelfBoard", x1 + 0.02, x2 - 0.02, ly, ly + 0.2, z1 + 0.02, z2 - 0.02, white)
+		for i = 1, count do
+			if (i + level + seed) % 5 ~= 0 then
+				local f = (i - 0.5) / count
+				local px = if alongX then x1 + 0.3 + (x2 - x1 - 0.6) * f else (x1 + x2) / 2
+				local pz = if alongX then (z1 + z2) / 2 else z1 + 0.3 + (z2 - z1 - 0.6) * f
+				b:cyl("Jar", px, pz, ly + 0.2, ly + 1.3, 0.8, colors[(i + level + seed) % #colors + 1], Enum.Material.SmoothPlastic, { CanCollide = false })
+			end
+		end
+	end
+end
+
+-- Ein Stueck Deko an eine Wand-Stelle stellen (u = entlang der Wand, d = Abstand zur Innenseite)
+local PROP_SETS = {
+	industrial = { "rack", "crates", "barrels", "rack", "crates" },
+	food = { "shelf", "plant", "crates", "shelf", "barrels" },
+	office = { "desk", "plant", "desk", "cabinet", "plant" },
+	shop = { "plant", "shelf", "plant", "crates" },
+}
+
+function Builder:furnish(kind: string)
+	local hall = self.lastHall
+	if not hall then
+		return
+	end
+	local set = PROP_SETS[kind] or PROP_SETS.industrial
+	self:scanBounds()
+	local y = hall.y0
+	local t = hall.t
+	local ix1, ix2, iz1, iz2 = hall.x1 + t + 0.3, hall.x2 - t - 0.3, hall.z1 + t + 0.3, hall.z2 - t - 0.3
+	local placed = 0
+	local seed = math.floor(math.abs(hall.x1 + hall.z1)) % 7
+	for _, side in { "-x", "+x", "-z", "+z" } do
+		if side ~= hall.front or hall.sill and hall.sill >= 8 then
+			local alongX = side == "-z" or side == "+z"
+			local u1, u2 = if alongX then ix1 else iz1, if alongX then ix2 else iz2
+			local depth = 3.2
+			local u = u1 + 4
+			local i = seed
+			while u < u2 - 4 do
+				i += 1
+				local prop = set[i % #set + 1]
+				local length = if prop == "rack" then 9 elseif prop == "shelf" then 6 elseif prop == "desk" then 6 else 3.4
+				local a1, a2 = u, u + length
+				local d1, d2
+				if side == "-x" then
+					d1, d2 = ix1, ix1 + depth
+				elseif side == "+x" then
+					d1, d2 = ix2 - depth, ix2
+				elseif side == "-z" then
+					d1, d2 = iz1, iz1 + depth
+				else
+					d1, d2 = iz2 - depth, iz2
+				end
+				local bx1, bx2, bz1, bz2
+				if alongX then
+					bx1, bx2, bz1, bz2 = a1, a2, d1, d2
+				else
+					bx1, bx2, bz1, bz2 = d1, d2, a1, a2
+				end
+				local height = if prop == "rack" then 8 elseif prop == "shelf" or prop == "cabinet" then 6.2 else 4.5
+				if a2 < u2 and self:isFree(bx1, bx2, y, y + height, bz1, bz2) then
+					local cx, cz = (bx1 + bx2) / 2, (bz1 + bz2) / 2
+					if prop == "rack" then
+						rack(self, bx1, bx2, bz1, bz2, y, i)
+					elseif prop == "shelf" then
+						shelfUnit(self, bx1 + (if alongX then 0 else 0.8), bx2 - (if alongX then 0 else 0.8), bz1 + (if alongX then 0.8 else 0), bz2 - (if alongX then 0.8 else 0), y, i)
+					elseif prop == "crates" then
+						crateStack(self, cx, cz, y, i)
+					elseif prop == "barrels" then
+						barrels(self, cx, cz, y, if i % 2 == 0 then C.Red else C.Blue)
+					elseif prop == "plant" then
+						plantPot(self, cx, cz, y, i)
+					elseif prop == "desk" then
+						desk(self, cx, cz, y, alongX)
+					elseif prop == "cabinet" then
+						self:box("Cabinet", bx1 + 0.4, bx2 - 0.4, y, y + 6, bz1 + 0.4, bz2 - 0.4, Color3.fromRGB(150, 156, 170), Enum.Material.Metal)
+					end
+					self:occupy(bx1, bx2, y, y + height, bz1, bz2)
+					placed += 1
+				end
+				u = a2 + 2.5
+			end
+		end
+	end
+	-- Haengelampen und Bodenmarkierungen in grossen Hallen
+	local w, d = ix2 - ix1, iz2 - iz1
+	-- Mitte grosser Industriehallen: Paletten mit Kisten und ein Gabelstapler
+	if kind == "industrial" and w > 30 and d > 30 then
+		local forklift = false
+		for _, fx in { 0.3, 0.5, 0.7 } do
+			for _, fz in { 0.35, 0.65 } do
+				local px, pz = ix1 + w * fx, iz1 + d * fz
+				if not forklift and self:isFree(px - 3, px + 3, y, y + 5, pz - 2, pz + 2) then
+					forklift = true
+					self:occupy(px - 3, px + 3, y, y + 5, pz - 2, pz + 2)
+					self:box("ForkliftBody", px - 1.6, px + 1.6, y + 0.8, y + 2.6, pz - 1.3, pz + 1.3, C.Yellow, Enum.Material.SmoothPlastic)
+					self:box("ForkliftSeat", px - 0.4, px + 1, y + 2.6, y + 3.4, pz - 0.7, pz + 0.7, C.Black)
+					self:box("ForkliftCage", px - 0.6, px + 1.5, y + 4.6, y + 4.8, pz - 1.2, pz + 1.2, C.DarkMetal, Enum.Material.Metal)
+					for _, cz in { -1.1, 1.1 } do
+						self:box("ForkliftPost", px + 1.3, px + 1.5, y + 2.6, y + 4.6, pz + cz - 0.1, pz + cz + 0.1, C.DarkMetal, Enum.Material.Metal)
+						self:box("Fork", px - 3, px - 1.6, y + 0.3, y + 0.5, pz + cz * 0.6 - 0.2, pz + cz * 0.6 + 0.2, C.DarkMetal, Enum.Material.Metal)
+					end
+					self:box("ForkliftMast", px - 1.9, px - 1.6, y + 0.3, y + 4.8, pz - 1, pz + 1, C.DarkMetal, Enum.Material.Metal)
+					for _, wx in { -1, 1 } do
+						for _, wz in { -1.35, 1.35 } do
+							self:cyl("ForkliftWheel", px + wx, pz + wz, y, y + 1.3, 1.3, C.Black, Enum.Material.SmoothPlastic)
+						end
+					end
+				elseif self:isFree(px - 2.4, px + 2.4, y, y + 5, pz - 2.4, pz + 2.4) then
+					self:occupy(px - 2.4, px + 2.4, y, y + 5, pz - 2.4, pz + 2.4)
+					self:box("Pallet", px - 2.2, px + 2.2, y, y + 0.6, pz - 2.2, pz + 2.2, C.Wood, Enum.Material.WoodPlanks)
+					for i, o in { Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1), Vector2.new(1, 1) } do
+						self:box("PalletBox", px + o.X - 0.95, px + o.X + 0.95, y + 0.6, y + 2.5, pz + o.Y - 0.95, pz + o.Y + 0.95, CRATE_COLORS[i % #CRATE_COLORS + 1], Enum.Material.Cardboard)
+					end
+					self:box("PalletBox", px - 0.95, px + 0.95, y + 2.5, y + 4.4, pz - 0.95, pz + 0.95, CRATE_COLORS[2], Enum.Material.Cardboard)
+				end
+			end
+		end
+	end
+	if w > 30 and d > 30 and hall.height >= 12 then
+		for _, fx in { 0.3, 0.7 } do
+			for _, fz in { 0.3, 0.7 } do
+				local lx, lz = ix1 + w * fx, iz1 + d * fz
+				local top = y + hall.height
+				if self:isFree(lx - 1.4, lx + 1.4, top - 4, top - 0.01, lz - 1.4, lz + 1.4) then
+					self:occupy(lx - 1.4, lx + 1.4, top - 4, top - 0.01, lz - 1.4, lz + 1.4)
+					self:box("LampCable", lx - 0.08, lx + 0.08, top - 3, top - 0.01, lz - 0.08, lz + 0.08, C.DarkMetal, Enum.Material.Metal, { CanCollide = false })
+					local shade = self:cyl("LampShade", lx, lz, top - 3.6, top - 3, 2.6, Color3.fromRGB(60, 64, 74), Enum.Material.Metal, { CanCollide = false })
+					local bulb = self:glow("LampBulb", lx - 0.6, lx + 0.6, top - 3.75, top - 3.6, lz - 0.6, lz + 0.6, Color3.fromRGB(255, 244, 214))
+					bulb:AddTag("KebabLampBulb")
+					shade.CastShadow = false
+				end
+			end
+		end
+		if kind == "industrial" then
+			-- gelbe Laufweg-Markierung (flach, ohne Kollision)
+			local my = y + 0.02
+			for _, line in { { ix1 + 4.5, ix2 - 4.5, iz1 + 4.5, iz1 + 4.8 }, { ix1 + 4.5, ix2 - 4.5, iz2 - 4.8, iz2 - 4.5 } } do
+				if self:isFree(line[1], line[2], my, my + 0.04, line[3], line[4]) then
+					self:box("FloorLine", line[1], line[2], my, my + 0.04, line[3], line[4], C.Yellow, Enum.Material.SmoothPlastic, { CanCollide = false, CastShadow = false })
+				end
+			end
+		end
+	end
+	return placed
+end
+
+-- Draussen neben dem Eingang: Pflanzkuebel links/rechts, Bank, Muelleimer
+function Builder:decorateEntrance(seed: number?)
+	local hall = self.lastHall
+	if not hall or not hall.doorSide then
+		return
+	end
+	local side = hall.doorSide
+	local alongX = side == "-z" or side == "+z"
+	local face = (side == "-x" and hall.x1) or (side == "+x" and hall.x2) or (side == "-z" and hall.z1) or hall.z2
+	local dir = (side == "-x" or side == "-z") and -1 or 1
+	local y = FLOOR
+	local function at(u: number, dist: number): (number, number)
+		local f = face + dir * dist
+		if alongX then
+			return u, f
+		end
+		return f, u
+	end
+	local mid = hall.doorMid
+	self:scanBounds()
+	for i, offset in { -6.5, 6.5 } do
+		local x, z = at(mid + offset, 1.8)
+		if self:isFree(x - 1.2, x + 1.2, y, y + 4, z - 1.2, z + 1.2) then
+			self:occupy(x - 1.2, x + 1.2, y, y + 4, z - 1.2, z + 1.2)
+			plantPot(self, x, z, y, (seed or 0) + i)
+		end
+	end
+	local bx, bz = at(mid + 11, 1.6)
+	local w = 2.2
+	local bx1, bx2 = if alongX then bx - w else bx - 0.7, if alongX then bx + w else bx + 0.7
+	local bz1, bz2 = if alongX then bz - 0.7 else bz - w, if alongX then bz + 0.7 else bz + w
+	if self:isFree(bx1, bx2, y, y + 3, bz1, bz2) then
+		self:occupy(bx1, bx2, y, y + 3, bz1, bz2)
+		self:box("BenchSeat", bx1, bx2, y + 1.6, y + 1.9, bz1, bz2, C.Wood, Enum.Material.WoodPlanks)
+		self:box("BenchLeg", bx1, bx1 + 0.4, y, y + 1.6, bz1, bz2, C.DarkMetal, Enum.Material.Metal)
+		self:box("BenchLeg", bx2 - 0.4, bx2, y, y + 1.6, bz1, bz2, C.DarkMetal, Enum.Material.Metal)
+	end
+	local tx, tz = at(mid - 10.5, 1.4)
+	if self:isFree(tx - 0.8, tx + 0.8, y, y + 2.6, tz - 0.8, tz + 0.8) then
+		self:cyl("TrashBin", tx, tz, y, y + 2.4, 1.5, Color3.fromRGB(50, 120, 70), Enum.Material.Metal)
+		self:cyl("TrashLid", tx, tz, y + 2.4, y + 2.6, 1.7, C.DarkMetal, Enum.Material.Metal)
+	end
 end
 
 -- Rolltor in einer Wand
@@ -9117,6 +9501,9 @@ local function buildKitchen(b, ctx)
 		b:box("SneezeGuard", -127.2, -126.8, y + 4.2, y + 6.5, 214.5, 229.5, C.Glass, Enum.Material.Glass, { Transparency = 0.5 })
 	end
 	b:chimney(-140, 230, top + 1, 7, 2.6)
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("food")
+	b:decorateEntrance()
 	return true
 end
 
@@ -9167,6 +9554,9 @@ local function buildDriveThru(b, ctx)
 	b:sign("DriveMenu", z.x1 + 16.6, FLOOR + 8, 104.5, 8, 4, "MENÜ", "-x", { background = C.Black, textColor = C.Yellow, pixelsPerStud = 25 })
 	-- Ein Auto wartet am Schalter
 	b:car(b:cf(z.x1 + 7, Layout.ROAD_TOP, 70), Color3.fromRGB(40, 110, 200))
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("food")
+	b:decorateEntrance()
 	return true
 end
 
@@ -9194,6 +9584,9 @@ local function buildColdStorage(b, ctx)
 		b:box("Pallet", px - 4, px + 4, FLOOR, FLOOR + 0.8, pz + 1, pz + 5, C.Wood, Enum.Material.WoodPlanks)
 		b:box("Crates", px - 3.6, px + 3.6, FLOOR + 0.8, FLOOR + 4, pz + 1.4, pz + 4.6, color, Enum.Material.Cardboard)
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -9212,6 +9605,8 @@ local function buildProduction(b, ctx)
 		b:cyl("GrinderHopper", x1 + 8, 281, y + 7, y + 10, 5, C.Metal, Enum.Material.Metal)
 		b:box("Seasoner", x2 - 14, x2 - 6, y, y + 6, 298, 316, C.Red, Enum.Material.Metal)
 		b:chimney(x1 + 12, z.z2 - 8, top + 1, 9, 3)
+		b:furnish("food")
+		b:decorateEntrance(1)
 	end
 	if ctx.owned.bread_oven then
 		built = true
@@ -9227,6 +9622,8 @@ local function buildProduction(b, ctx)
 		b:box("DoughMixer", -100, -90, y, y + 6, 266, 276, C.Metal, Enum.Material.Metal)
 		b:cyl("MixerBowl", -95, 271, y + 6, y + 8, 7, C.Metal, Enum.Material.Metal)
 		b:chimney(-160, z.z2 - 8, top + 1, 10, 3)
+		b:furnish("food")
+		b:decorateEntrance(2)
 	end
 	return built
 end
@@ -9256,6 +9653,9 @@ local function buildFactory(b, ctx)
 		b:conveyor(z.x1 + 56, z.x2 - 45, 230, 234, y + 4, C.Cream, Vector3.new(3, 2.4, 3))
 		b:conveyor(z.x1 + 56, z.x2 - 45, 270, 274, y + 4, C.Cream, Vector3.new(3, 2.4, 3))
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -9271,6 +9671,9 @@ local function buildPackaging(b, ctx)
 			b:box("BoxStack", z.x1 + 10 + i * 8, z.x1 + 16 + i * 8, y, y + 4, 160 + j * 8, 166 + j * 8, Color3.fromRGB(190, 150, 100), Enum.Material.Cardboard)
 		end
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -9301,6 +9704,9 @@ local function buildWarehouse(b, ctx)
 	-- Gabelstapler
 	b:box("ForkliftBody", z.x1 + 20, z.x1 + 26, y, y + 4, 274, 282, C.Yellow)
 	b:box("ForkliftMast", z.x1 + 18.5, z.x1 + 19.5, y, y + 9, 275, 281, C.DarkMetal, Enum.Material.Metal)
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -9338,6 +9744,9 @@ local function buildDock(b, ctx)
 			truck:SetAttribute("TruckId", id)
 		end
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -9358,6 +9767,9 @@ local function buildHub(b, ctx)
 			Parts.cylinderH(b.model, "ScooterWheel", b:cf(x, FLOOR + 0.9, wz), 0.6, 1.6, C.Black)
 		end
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -9478,6 +9890,9 @@ local function buildBranch(b, ctx, zoneName: string, title: string, front: strin
 		local px = frontX + dir * 6
 		b:figure(b:cf(px, FLOOR, pz) * (dir > 0 and FACING["-x"] or FACING["+x"]), shirt, nil)
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("shop")
+	b:decorateEntrance(3)
 	return true
 end
 
@@ -9494,6 +9909,9 @@ local function buildMegaFactory(b, ctx)
 	for i = 0, 4 do
 		b:box("Press", z.x1 + 30 + i * 45, z.x1 + 42 + i * 45, y, y + 16, 478, 490, Color3.fromRGB(70, 120, 180), Enum.Material.DiamondPlate)
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -10271,46 +10689,16 @@ local function stallFrame(angleDeg: number, radius: number): CFrame
 	return CFrame.lookAt(position, Vector3.new(0, Layout.ISLAND_TOP, 0))
 end
 
--- Infotafel einer Ei-Station: Name, Preis, Freischaltung, 5 Pets mit Chance und Multiplikator
+-- Schild einer Ei-Station: nur Name und Preis. Welche Pets im Ei sind, zeigt
+-- die Karte ueber dem Ei (KebabEggStand, pro Spieler: unbekannte Pets schwarz).
 local function eggBoard(parent: Instance, cf: CFrame, egg, theme)
-	local board = Parts.block(parent, "InfoBoard", cf, Vector3.new(13, 6.5, 0.5), theme.board, theme.boardMaterial)
-	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
-		local gui = Instance.new("SurfaceGui")
-		gui.Name = face == Enum.NormalId.Front and "BoardGui" or "BoardGuiBack"
-		gui.Face = face
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 30
-		gui.LightInfluence = 0
-		gui.MaxDistance = 160
-		gui.Parent = board
-		local layout = Instance.new("UIListLayout")
-		layout.SortOrder = Enum.SortOrder.LayoutOrder
-		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		layout.Parent = gui
-		local function line(order: number, text: string, height: number, color: Color3, font: Enum.Font?)
-			local label = Instance.new("TextLabel")
-			label.Name = "Line" .. order
-			label.LayoutOrder = order
-			label.Size = UDim2.new(0.94, 0, height, 0)
-			label.BackgroundTransparency = 1
-			label.Text = text
-			label.TextScaled = true
-			label.Font = font or Enum.Font.GothamBold
-			label.TextColor3 = color
-			label.TextStrokeTransparency = 0.5
-			label.Parent = gui
-			return label
-		end
-		line(1, "🥚 " .. string.upper(egg.name) .. "  ·  " .. egg.subtitle, 0.17, theme.title, Enum.Font.FredokaOne)
-		line(2, string.format("%s  ·  ab Stufe %d", Config.formatMoney(egg.price), egg.requiresStage), 0.11, Color3.fromRGB(255, 235, 140))
-		for i, petId in egg.pets do
-			local pet = PetConfig.PetsById[petId]
-			local rarity = PetConfig.Rarities[pet.rarity]
-			line(2 + i, string.format("%s  %s  ·  %s  ·  %s", rarity.name, pet.name, PetConfig.chanceText(petId), PetConfig.multiplierText(pet.multiplier)), 0.12, rarity.color)
-		end
-		line(9, "Drop-Chancen sind fest und werden vom Server gezogen.", 0.08, Color3.fromRGB(220, 220, 230), Enum.Font.Gotham)
-	end
-	return board
+	return Parts.sign(parent, "EggSign", cf, Vector3.new(13, 4, 0.5), string.format("🥚 %s\n%s", string.upper(egg.name), Config.formatMoney(egg.price)), {
+		background = theme.board,
+		textColor = theme.title,
+		pixelsPerStud = 24,
+		padding = 0.08,
+		doubleSided = true,
+	})
 end
 
 -- Stil je Ei: Plattform, Saeulen, Dekoration
@@ -10348,7 +10736,7 @@ local function buildEggStations(root: Instance)
 		Parts.cylinderV(m, "Platform", f * CFrame.new(0, 0.3, 0), 0.6, 14, theme.floor, theme.floorMaterial)
 		Parts.cylinderV(m, "PlatformTrim", f * CFrame.new(0, 0.35, 0), 0.5, 14.6, theme.trim, Enum.Material.Neon, { CanCollide = false })
 		-- Sockel mit Ei (schwebt und dreht sich per KebabWorldFX)
-		local pedestal = Parts.cylinderV(m, "Pedestal", f * CFrame.new(0, 1.8, 0), 2.4, 5, theme.pillar, theme.pillarMaterial)
+		Parts.cylinderV(m, "Pedestal", f * CFrame.new(0, 1.8, 0), 2.4, 5, theme.pillar, theme.pillarMaterial)
 		Parts.cylinderV(m, "PedestalTop", f * CFrame.new(0, 3.1, 0), 0.25, 5.6, theme.trim, Enum.Material.Neon, { CanCollide = false })
 		local eggModel = PetModels.buildEgg(egg.id, 1.5)
 		if eggModel then
@@ -10378,48 +10766,11 @@ local function buildEggStations(root: Instance)
 		sparkle.LightEmission = 0.8
 		sparkle.Parent = glow
 
-		-- Anzeige ueber dem Ei (wird pro Spieler vom Client gefuellt: Preis / gesperrt)
-		local info = Instance.new("BillboardGui")
-		info.Name = "EggInfo"
-		info.Size = UDim2.fromScale(9, 2.6)
-		info.StudsOffset = Vector3.new(0, 13.5, 0)
-		info.MaxDistance = 90
-		info.LightInfluence = 0
-		info.Parent = pedestal
-		local title = Instance.new("TextLabel")
-		title.Name = "Title"
-		title.Size = UDim2.fromScale(1, 0.55)
-		title.BackgroundTransparency = 1
-		title.Font = Enum.Font.FredokaOne
-		title.TextScaled = true
-		title.TextColor3 = theme.title
-		title.TextStrokeTransparency = 0.2
-		title.Text = egg.name
-		title.Parent = info
-		local status = Instance.new("TextLabel")
-		status.Name = "Status"
-		status.Position = UDim2.fromScale(0, 0.55)
-		status.Size = UDim2.fromScale(1, 0.45)
-		status.BackgroundTransparency = 1
-		status.Font = Enum.Font.GothamBold
-		status.TextScaled = true
-		status.TextColor3 = Color3.fromRGB(255, 225, 90)
-		status.TextStrokeTransparency = 0.3
-		status.Text = string.format("%s · ab Stufe %d", Config.formatMoney(egg.price), egg.requiresStage)
-		status.Parent = info
+		-- Bedienung (E = 1 Ei, R = 3 Eier, T = Auto) und die Pets-Karte ueber dem Ei
+		-- baut der Client (KebabEggStand), sobald man in der Naehe ist.
 
-		-- Interaktion: oeffnet das Hatching-Menue fuer dieses Ei
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "EggPrompt"
-		prompt.ActionText = "Ei ansehen & öffnen"
-		prompt.ObjectText = egg.name
-		prompt.KeyboardKeyCode = Enum.KeyCode.E
-		prompt.MaxActivationDistance = 12
-		prompt.RequiresLineOfSight = false
-		prompt:SetAttribute("OpenEgg", egg.id)
-		prompt.Parent = pedestal
-
-		-- Vorschau der 5 Pets im Halbkreis vor dem Ei, mit Chance darueber
+		-- Vorschau der 5 Pets im Halbkreis vor dem Ei, mit Seltenheit und Chance darueber
+		-- (der Client faerbt Pets, die man noch nicht hat, schwarz)
 		for i, petId in egg.pets do
 			local angle = math.rad(-64 + (i - 1) * 32)
 			local local_ = CFrame.new(math.sin(angle) * 5.4, 0, -math.cos(angle) * 5.4)
@@ -10435,6 +10786,7 @@ local function buildEggStations(root: Instance)
 				preview.Name = "Preview_" .. petId
 				preview:PivotTo(baseCf)
 				preview:SetAttribute("BaseCFrame", baseCf)
+				preview:SetAttribute("PetId", petId)
 				preview:AddTag("KebabPetDisplay")
 				preview.Parent = m
 			end
@@ -10452,7 +10804,7 @@ local function buildEggStations(root: Instance)
 			text.TextScaled = true
 			text.TextColor3 = rarity.color
 			text.TextStrokeTransparency = 0.2
-			text.Text = PetConfig.chanceText(petId) .. "  " .. PetConfig.multiplierText(PetConfig.PetsById[petId].multiplier)
+			text.Text = rarity.name .. "  " .. PetConfig.chanceText(petId)
 			text.Parent = chance
 		end
 
@@ -10460,7 +10812,7 @@ local function buildEggStations(root: Instance)
 		for _, x in { -6, 6 } do
 			Parts.block(m, "BoardPost", f * CFrame.new(x, 7.2, 4.6), Vector3.new(0.6, 13.2, 0.6), theme.pillar, theme.pillarMaterial)
 		end
-		eggBoard(m, f * CFrame.new(0, 10.8, 4.6), egg, theme)
+		eggBoard(m, f * CFrame.new(0, 11.8, 4.6), egg, theme)
 
 		-- Dekoration passend zum Preisniveau
 		if egg.id == "basic" then
@@ -11113,7 +11465,7 @@ function World.build()
 end
 
 return World
-]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX39"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX38"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX21"><Properties><string name="Name">KebabClient</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX40"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX39"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX21"><Properties><string name="Name">KebabClient</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabClient  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabClient
 	Benoetigt im selben Ordner: KebabUIKit, KebabPanels, KebabHatch, KebabFX, KebabEarnerBoards (ModuleScripts)
@@ -11144,6 +11496,7 @@ local Panels = require(script.Parent:WaitForChild("KebabPanels"))
 local Hatch = require(script.Parent:WaitForChild("KebabHatch"))
 local FX = require(script.Parent:WaitForChild("KebabFX"))
 local EarnerBoards = require(script.Parent:WaitForChild("KebabEarnerBoards"))
+local EggStand = require(script.Parent:WaitForChild("KebabEggStand"))
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
 local Request = remotes:WaitForChild("Request") :: RemoteFunction
@@ -11425,21 +11778,11 @@ local ctx = {
 		FX.confetti(24)
 		FX.sound("reward")
 	end,
-	-- Ei-Menue (Phase 1) oeffnen; die Ziehung macht der Server
-	hatchConfirm = function(eggId: string)
-		closePanels()
-		Hatch.confirm(eggId)
-	end,
+	windowOpen = windowOpen,
 }
 panels = Panels.build(ctx)
 Hatch.init({
 	gui = gui,
-	request = request,
-	toast = toast,
-	money = money,
-	getState = function()
-		return state
-	end,
 	settings = function()
 		return settings
 	end,
@@ -11450,6 +11793,8 @@ Hatch.init({
 FX.attachGui(gui, { money = moneyPill, level = levelPill })
 -- Anzeigen ueber den Geschaefts-Stationen
 EarnerBoards.init(ctx)
+-- Ei-Staende am Brunnen: Karte mit Pets (unbekannte schwarz), E/R/T, Auto-Delete
+EggStand.init(ctx)
 
 -------------------------------------------------------------------------------
 -- Teleport mit Blende (Heim / Markt / Tutorial-Ziel)
@@ -11524,7 +11869,7 @@ menuButton(leftMenu, 1, "🛒", "Shop", T.Red, function()
 	openPanel("Robux")
 end)
 menuButton(leftMenu, 2, "🐾", "Pets", T.Blue, function()
-	openPanel("Pets", { tab = "eggs" })
+	openPanel("Pets")
 end)
 menuButton(leftMenu, 3, "🔁", "Rebirth", T.Purple, function()
 	openPanel("Rebirth")
@@ -11716,7 +12061,6 @@ local stepStarted = os.clock()
 local hintShown: { [string]: boolean } = {}
 -- seit wann ist der naechste Kauf bezahlbar? (fuer die Kaufkraft-Erinnerung)
 local affordableGoal: string? = nil
-local affordableAt = 0
 local affordHinted: { [string]: boolean } = {}
 
 local function standLevel(): number
@@ -11761,7 +12105,7 @@ local function updateTutorialUI()
 			dot.BackgroundColor3 = if i < index then T.Green elseif i == index then T.Gold else T.Inset
 		end
 	end
-	nextPill.Visible = state ~= nil and not tutorialActive()
+	nextPill.Visible = state ~= nil and not tutorialActive() and EggStand.activeEgg() == nil
 	refreshArrow()
 end
 
@@ -11777,6 +12121,12 @@ end
 task.spawn(function()
 	while true do
 		task.wait(1)
+		-- gekaufte Gebaeude vergessen: nach einem Rebirth kommt die Meldung wieder
+		for id in affordHinted do
+			if owned[id] then
+				affordHinted[id] = nil
+			end
+		end
 		local step = tutorialStep
 		if step and step >= 2 and step <= 4 then
 			local waited = os.clock() - stepStarted
@@ -11787,14 +12137,17 @@ task.spawn(function()
 			elseif step == 4 and waited > 20 then
 				showHint("upgrade", "Tipp: Einfach draufstellen – solange du stehen bleibst, kauft das Feld Stufe um Stufe.")
 			end
-		elseif not tutorialActive() and not windowOpen() then
-			-- naechster Kauf ist schon laenger bezahlbar -> einmal freundlich erinnern
-			-- (nicht, solange ein Fenster offen ist – der Hinweis wuerde es verdecken)
-			local item = Config.nextGoal(owned)
-			if item and affordableGoal == item.id and os.clock() - affordableAt > 12 and not affordHinted[item.id] and money() >= item.price then
-				affordHinted[item.id] = true
-				toast(string.format("Du kannst dir jetzt „%s“ leisten! Tippe unten auf 📍 – ein Pfeil zeigt dir den Weg.", item.name), "hint")
-				FX.pulse(navFace, 0.25)
+		elseif not tutorialActive() and not windowOpen() and not Hatch.isOpen() then
+			-- Nur fuer NEUE GEBAEUDE (Geschaeft freischalten) eine kleine Meldung,
+			-- sobald man es bezahlen kann – einmal je Gebaeude, kein Stufen-Hinweis.
+			for _, item in Config.Items do
+				if item.role == "unlock" and not affordHinted[item.id] and Config.itemStatus(item, owned) == "available" and money() >= item.price then
+					affordHinted[item.id] = true
+					local earner = Config.EarnersById[item.earner]
+					toast(string.format("🏗️ Neues Gebäude freischaltbar: %s %s – tippe unten auf 📍.", earner and earner.icon or "", item.name), "info")
+					FX.pulse(navFace, 0.25)
+					break
+				end
 			end
 		end
 	end
@@ -11908,7 +12261,7 @@ end
 
 local function updateNextPill()
 	local item = Config.nextGoal(owned)
-	nextPill.Visible = state ~= nil and not tutorialActive()
+	nextPill.Visible = state ~= nil and not tutorialActive() and EggStand.activeEgg() == nil
 	if item then
 		local current = money()
 		local affordable = current >= item.price
@@ -11918,7 +12271,6 @@ local function updateNextPill()
 		if affordable then
 			if affordableGoal ~= item.id then
 				affordableGoal = item.id
-				affordableAt = os.clock()
 				FX.pulse(nextPill, 0.06)
 			end
 		else
@@ -11933,6 +12285,17 @@ local function updateNextPill()
 		navControl.Holder.Visible = false
 	end
 end
+
+-- Aufgeraeumt: am Ei-Stand kein "Naechster Kauf", waehrend des Schluepfens keine Meldungen
+local wasAtStand = false
+RunService.Heartbeat:Connect(function()
+	local atStand = EggStand.activeEgg() ~= nil
+	if atStand ~= wasAtStand then
+		wasAtStand = atStand
+		updateNextPill()
+	end
+	toastHolder.Visible = not Hatch.isOpen()
+end)
 
 navFace.Activated:Connect(function()
 	local item = Config.nextGoal(owned)
@@ -12001,7 +12364,7 @@ local function updateMoney(newMoney: number)
 	if diff > 0 then
 		moneyLabel.TextColor3 = Color3.fromRGB(205, 255, 185)
 		Kit.tween(moneyLabel, 0.5, { TextColor3 = T.Money })
-		local coinScale = coin:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = coin })
+		local coinScale = coin:FindFirstChildOfClass("UIScale") or new("UIScale", { Scale = 1, Parent = coin })
 		coinScale.Scale = 1.18
 		Kit.tween(coinScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 		-- "+$" nur fuer groessere Betraege und nicht oefter als alle 0,4 s
@@ -12065,6 +12428,7 @@ task.spawn(function()
 end)
 
 local function applyState(newState)
+	task.defer(EggStand.refresh)
 	if type(newState) ~= "table" or not newState.ready then
 		return
 	end
@@ -12289,15 +12653,8 @@ player:GetAttributeChangedSignal("Money"):Connect(function()
 end)
 player:GetAttributeChangedSignal("XP"):Connect(updateXP)
 
--- Knoepfe in der Welt: Ei-Stationen, Quiz-Stand
+-- Knoepfe in der Welt: Quiz-Stand, Shop-Terminal (Ei-Staende: KebabEggStand)
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
-	local eggId = prompt:GetAttribute("OpenEgg")
-	if type(eggId) == "string" then
-		if not Hatch.isOpen() then
-			openPanel("Pets", { egg = eggId })
-		end
-		return
-	end
 	if prompt:GetAttribute("OpenQuiz") then
 		openPanel("Quiz", {})
 	elseif prompt:GetAttribute("OpenShopTab") then
@@ -12344,8 +12701,9 @@ local _ = CollectionService
 	  * Name und Stufe, Verdienst pro Durchlauf (gross)
 	  * Fortschrittsbalken des laufenden Durchlaufs (laeuft fluessig im Client,
 	    Start/Ende kommen als Attribute vom Server)
-	  * eigene Stationen: "▶ E: Verkaufen" bzw. "⚙ Automatisch" und der Preis
-	    der naechsten Stufe ("⬆ Feld: $X" / "Fehlt $X")
+	  * eigene Stationen: "▶ E: Verkaufen" bzw. "⚙ Automatisch"; der Preis der
+	    naechsten Stufe steht nur im Tutorial auf der grossen Anzeige, sonst
+	    klein direkt ueber dem Feld (nur aus der Naehe sichtbar)
 	  * bei jeder Auszahlung huepft der Betrag, "+$X" steigt auf
 	Gezeigt wird nur, was der Server in die Attribute schreibt – gekauft und
 	bezahlt wird ausschliesslich auf dem Server.
@@ -12410,7 +12768,7 @@ local function build(model: Model)
 	local title = text({ Name = "Title", Text = earner.icon .. " " .. earner.name, Size = UDim2.fromScale(0.62, 0.2), Position = UDim2.fromScale(0.04, 0.04), TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
 	local level = text({ Name = "Level", Text = "Lv 1", TextColor3 = Color3.fromRGB(255, 240, 150), Size = UDim2.fromScale(0.26, 0.2), Position = UDim2.fromScale(0.7, 0.04), TextXAlignment = Enum.TextXAlignment.Right, Parent = card })
 	local value = text({ Name = "Value", Text = "$0", TextColor3 = T.Money, Size = UDim2.fromScale(0.92, 0.3), Position = UDim2.fromScale(0.04, 0.24), Outline = 3.5, Parent = card })
-	local pop = new("UIScale", { Parent = value })
+	local pop = new("UIScale", { Scale = 1, Parent = value })
 	local barBack = new("Frame", { Name = "Bar", Size = UDim2.fromScale(0.92, 0.13), Position = UDim2.fromScale(0.04, 0.56), BackgroundColor3 = T.Inset, Parent = card }, {
 		new("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Kit.outline(2),
 	})
@@ -12420,7 +12778,28 @@ local function build(model: Model)
 	local status = text({ Name = "Status", Text = "", Size = UDim2.fromScale(0.92, 0.13), Position = UDim2.fromScale(0.04, 0.71), Outline = 2.5, Parent = card })
 	local cost = text({ Name = "Cost", Text = "", TextColor3 = Color3.fromRGB(255, 225, 70), Size = UDim2.fromScale(0.92, 0.13), Position = UDim2.fromScale(0.04, 0.85), Outline = 2.5, Parent = card })
 	local floats = new("Frame", { Name = "Floats", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = card })
-	local entry = { model = model, gui = gui, earner = earner, mine = mine, title = title, level = level, value = value, pop = pop, fill = barFill, status = status, cost = cost, floats = floats }
+	-- Preis der naechsten Stufe klein direkt ueber dem Feld (nur eigene Stationen, nur aus der Naehe)
+	local fieldPrice = nil
+	local button = model:FindFirstChild("Button")
+	if mine and button then
+		local fieldGui = new("BillboardGui", {
+			Name = "FieldPrice_" .. earner.id,
+			Adornee = button,
+			Size = UDim2.fromScale(5, 1.1),
+			StudsOffset = Vector3.new(0, 1.6, 0),
+			MaxDistance = 24,
+			LightInfluence = 0,
+			ResetOnSpawn = false,
+			Parent = player:WaitForChild("PlayerGui"),
+		})
+		fieldPrice = text({ Name = "Price", Text = "", Size = UDim2.fromScale(1, 1), Outline = 2.5, Parent = fieldGui })
+		model.AncestryChanged:Connect(function()
+			if not model:IsDescendantOf(Workspace) then
+				fieldGui:Destroy()
+			end
+		end)
+	end
+	local entry = { model = model, gui = gui, earner = earner, mine = mine, title = title, level = level, value = value, pop = pop, fill = barFill, status = status, cost = cost, floats = floats, fieldPrice = fieldPrice }
 	boards[model] = entry
 	EarnerBoards.refresh(entry)
 	for _, name in { "Level", "Value", "Auto", "NextCost", "Running" } do
@@ -12458,17 +12837,24 @@ function EarnerBoards.refresh(entry)
 		entry.status.TextColor3 = T.Text
 	end
 	local nextCost = model:GetAttribute("NextCost") or -1
-	if nextCost < 0 then
+	local money = ctx and ctx.money() or 0
+	-- Stufen-Hinweis auf der grossen Anzeige nur im Tutorial
+	local tutorial = ctx ~= nil and ctx.tutorialStep() ~= nil and ctx.tutorialStep() < 5
+	if not tutorial then
+		entry.cost.Text = ""
+	elseif nextCost < 0 then
 		entry.cost.Text = "⭐ Höchststufe"
+	elseif money >= nextCost then
+		entry.cost.Text = "⬆ Aufs Feld: " .. Config.formatMoney(nextCost)
+		entry.cost.TextColor3 = Color3.fromRGB(150, 255, 120)
 	else
-		local money = ctx and ctx.money() or 0
-		if money >= nextCost then
-			entry.cost.Text = "⬆ Aufs Feld: " .. Config.formatMoney(nextCost)
-			entry.cost.TextColor3 = Color3.fromRGB(150, 255, 120)
-		else
-			entry.cost.Text = "⬆ Stufe " .. (level + 1) .. ": " .. Config.formatMoney(nextCost)
-			entry.cost.TextColor3 = Color3.fromRGB(255, 225, 70)
-		end
+		entry.cost.Text = "⬆ Stufe " .. (level + 1) .. ": " .. Config.formatMoney(nextCost)
+		entry.cost.TextColor3 = Color3.fromRGB(255, 225, 70)
+	end
+	-- dezenter Preis direkt am Feld (nur aus der Naehe sichtbar)
+	if entry.fieldPrice then
+		entry.fieldPrice.Text = if nextCost < 0 then "⭐ MAX" else "⬆ " .. Config.formatMoney(nextCost)
+		entry.fieldPrice.TextColor3 = if nextCost >= 0 and money >= nextCost then Color3.fromRGB(150, 255, 120) else Color3.fromRGB(255, 255, 255)
 	end
 end
 
@@ -12543,7 +12929,441 @@ function EarnerBoards.init(context)
 end
 
 return EarnerBoards
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">KebabFX</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">KebabEggStand</string><ProtectedString name="Source"><![CDATA[--[[
+	KebabEggStand  (ModuleScript)
+	Ort: StarterPlayer > StarterPlayerScripts > KebabEggStand
+	(liegt neben KebabClient, der es startet)
+
+	Ei-Staende am Brunnen (Idee wie in Pet-Simulatoren):
+	  * Ueber jedem Ei schwebt eine Karte mit den 5 Pets, Seltenheit und Chance.
+	    Pets, die man noch nie gezogen hat, sind eine schwarze Silhouette mit
+	    "???" – erst nach dem ersten Ziehen sieht man sie richtig. Auch die
+	    Vorschau-Figuren am Stand sind bis dahin schwarz (nur fuer diesen Spieler).
+	  * Steht man am Stand, erscheint unten eine Leiste:
+	      E = 1 Ei oeffnen, R = 3 Eier, T = Auto (oeffnet weiter, bis man
+	      weggeht, das Geld nicht reicht oder T erneut drueckt),
+	      Auto-Delete = bekannte Pets bestimmter Seltenheiten nicht behalten.
+	    Am Handy/Tablet tippt man auf die runden Knoepfe.
+	Gezogen wird nur auf dem Server (KebabPets prueft auch, ob man am Stand ist).
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
+local Hatch = require(script.Parent:WaitForChild("KebabHatch"))
+local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
+local PetModels = require(ReplicatedStorage:WaitForChild("KebabPetModels"))
+
+local EggStand = {}
+
+local T = Kit.Theme
+local new, label = Kit.new, Kit.label
+local player = Players.LocalPlayer
+
+local ctx
+local bar, priceLabel, autoButton, deletePopup
+local cards = {} -- [eggId] = { gui, tiles = { [petId] = { view, name } } }
+local previews = {} -- [Model] = { petId, colors = { [BasePart] = { Color, Material } }, dark }
+local activeEgg = nil -- Ei-Konfiguration des Stands, an dem man gerade steht
+local auto = false
+local busy = false
+local requestCounter = 0
+
+local NEAR = PetConfig.StandRange - 2 -- etwas enger als die Server-Pruefung
+
+local function discoveredSet(): { [string]: boolean }
+	local set = {}
+	local state = ctx.getState()
+	for _, id in (state and state.pets and state.pets.discovered) or {} do
+		set[id] = true
+	end
+	return set
+end
+
+local function autoDeleteSet(): { [string]: boolean }
+	local set = {}
+	local state = ctx.getState()
+	for _, rarity in (state and state.pets and state.pets.autoDelete) or {} do
+		set[rarity] = true
+	end
+	return set
+end
+
+local function stations(): { Model }
+	local list = {}
+	local world = Workspace:FindFirstChild("KebabWorld")
+	local plaza = world and world:FindFirstChild("PetPlaza")
+	if plaza then
+		for _, child in plaza:GetChildren() do
+			if child:IsA("Model") and child:GetAttribute("EggId") then
+				table.insert(list, child)
+			end
+		end
+	end
+	return list
+end
+
+-------------------------------------------------------------------------------
+-- Karte ueber dem Ei (pro Spieler, unbekannte Pets schwarz)
+-------------------------------------------------------------------------------
+local function petView(parent: Instance, petId: string, size: number)
+	local view = new("ViewportFrame", {
+		Name = "View",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 18),
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(200, 200, 200),
+		LightColor = Color3.fromRGB(255, 255, 255),
+		Parent = parent,
+	})
+	local model = PetModels.build(petId, { effects = false })
+	if model then
+		model:PivotTo(CFrame.new())
+		model.Parent = view
+		local camera = new("Camera", { FieldOfView = 40, Parent = view })
+		local cf, extent = model:GetBoundingBox()
+		local radius = math.max(extent.X, extent.Y, extent.Z) * 0.5
+		local distance = radius / math.tan(math.rad(20)) / 0.8 + radius
+		camera.CFrame = CFrame.lookAt(cf.Position + Vector3.new(distance * 0.35, radius * 0.3, -distance), cf.Position)
+		view.CurrentCamera = camera
+	end
+	return view
+end
+
+local function buildCard(station: Model)
+	local egg = PetConfig.EggsById[station:GetAttribute("EggId")]
+	local anchor = station:FindFirstChild("Pedestal")
+	if not egg or not anchor or cards[egg.id] then
+		return
+	end
+	local gui = new("BillboardGui", {
+		Name = "EggCard_" .. egg.id,
+		Adornee = anchor,
+		Size = UDim2.fromOffset(330, 270),
+		StudsOffset = Vector3.new(0, 11.5, 0),
+		MaxDistance = 75,
+		LightInfluence = 0,
+		ResetOnSpawn = false,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+	local card = new("Frame", { Name = "Card", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(250, 250, 255), Parent = gui }, {
+		Kit.corner(18), Kit.stroke(Color3.fromRGB(40, 90, 200), 4),
+	})
+	label({ Name = "Title", Text = "🥚 " .. egg.name, Font = Kit.TitleFont, TextSize = 22, TextColor3 = Kit.lighten(egg.accent, 0.1), Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 28), Position = UDim2.fromOffset(0, 4), Parent = card })
+	local grid = new("Frame", { Name = "Pets", Position = UDim2.fromOffset(8, 34), Size = UDim2.new(1, -16, 1, -40), BackgroundTransparency = 1, Parent = card }, {
+		new("UIGridLayout", { CellSize = UDim2.fromOffset(100, 112), CellPadding = UDim2.fromOffset(6, 4), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }),
+	})
+	local tiles = {}
+	for i, petId in egg.pets do
+		local pet = PetConfig.PetsById[petId]
+		local rarity = PetConfig.Rarities[pet.rarity]
+		local tile = new("Frame", { Name = "Pet_" .. petId, BackgroundTransparency = 1, LayoutOrder = i, Parent = grid })
+		label({ Name = "Chance", Text = PetConfig.chanceText(petId), Font = Kit.TitleFont, TextSize = 16, TextColor3 = Color3.fromRGB(40, 40, 50), Outline = false, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 18), Parent = tile })
+		local view = petView(tile, petId, 70)
+		local name = label({ Name = "PetName", Text = "???", Font = Kit.TitleFont, TextScaled = true, TextColor3 = rarity.color, Outline = 2, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 90), Parent = tile })
+		tiles[petId] = { view = view, name = name, pet = pet, rarity = rarity }
+	end
+	cards[egg.id] = { gui = gui, tiles = tiles }
+end
+
+-- Vorschau-Figuren am Stand: unbekannte Pets schwarz (nur lokal)
+local function trackPreview(model: Instance)
+	local petId = model:GetAttribute("PetId")
+	if not model:IsA("Model") or type(petId) ~= "string" or previews[model] then
+		return
+	end
+	local colors = {}
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			colors[part] = { part.Color, part.Material }
+		end
+	end
+	previews[model] = { petId = petId, colors = colors, dark = false }
+end
+
+function EggStand.refresh()
+	local discovered = discoveredSet()
+	for _, card in cards do
+		for petId, tile in card.tiles do
+			local known = discovered[petId] == true
+			tile.view.ImageColor3 = if known then Color3.new(1, 1, 1) else Color3.new(0, 0, 0)
+			tile.name.Text = if known then tile.pet.name else "???"
+		end
+	end
+	for model, info in previews do
+		local dark = not discovered[info.petId]
+		if dark ~= info.dark then
+			info.dark = dark
+			for part, original in info.colors do
+				if part.Parent then
+					part.Color = if dark then Color3.fromRGB(12, 12, 16) else original[1]
+					part.Material = if dark then Enum.Material.SmoothPlastic else original[2]
+				end
+			end
+		end
+	end
+	-- Leiste: Preis und Auto-Delete-Stand
+	if bar and activeEgg then
+		local price = activeEgg.price
+		priceLabel.Text = Config.formatMoney(price)
+		priceLabel.TextColor3 = if ctx.money() >= price then T.Money else Color3.fromRGB(255, 120, 110)
+	end
+	if deletePopup and deletePopup.Visible then
+		local set = autoDeleteSet()
+		for _, rarity in PetConfig.AutoDeletable do
+			local row = deletePopup:FindFirstChild("Row_" .. rarity)
+			local box = row and row:FindFirstChild("Check", true)
+			if box and box:IsA("TextLabel") then
+				box.Text = if set[rarity] then "✔" else ""
+			end
+		end
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Leiste mit E / R / T und Auto-Delete
+-------------------------------------------------------------------------------
+-- Runder weisser Knopf mit Buchstabe/Symbol und Beschriftung darunter
+local function roundButton(name: string, order: number, symbol: string, caption: string, onClick: () -> ())
+	local holder = new("Frame", { Name = name, Size = UDim2.fromOffset(92, 112), BackgroundTransparency = 1, LayoutOrder = order, Parent = bar })
+	local face = new("TextButton", {
+		Name = "Face",
+		Text = "",
+		AutoButtonColor = false,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 0),
+		Size = UDim2.fromOffset(78, 78),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		Parent = holder,
+	}, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Kit.stroke(Color3.fromRGB(30, 110, 230), 5) })
+	label({ Name = "Symbol", Text = symbol, Font = Kit.TitleFont, TextSize = 40, TextColor3 = Color3.fromRGB(30, 110, 230), Outline = false, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = face })
+	label({ Name = "Caption", Text = caption, Font = Kit.TitleFont, TextSize = 17, Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 10, 0, 22), Position = UDim2.new(0, -5, 0, 84), Parent = holder })
+	local scale = new("UIScale", { Scale = 1, Parent = face })
+	face.Activated:Connect(function()
+		scale.Scale = 0.88
+		Kit.tween(scale, 0.18, { Scale = 1 }, Enum.EasingStyle.Back)
+		onClick()
+	end)
+	return holder
+end
+
+local function setAuto(on: boolean)
+	auto = on
+	if autoButton then
+		local face = autoButton:FindFirstChild("Face")
+		if face then
+			face.BackgroundColor3 = if on then Color3.fromRGB(120, 230, 110) else Color3.fromRGB(255, 255, 255)
+		end
+		local caption = autoButton:FindFirstChild("Caption")
+		if caption then
+			caption.Text = if on then "Auto: AN" else "Auto"
+		end
+	end
+end
+
+local open -- vorwaerts deklariert
+
+local function buildBar()
+	bar = new("Frame", {
+		Name = "EggBar",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -100),
+		Size = UDim2.fromOffset(560, 112),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = ctx.gui,
+	}, { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	Kit.addScale(bar)
+	roundButton("AutoDelete", 1, "⚙", "Auto-Delete", function()
+		deletePopup.Visible = not deletePopup.Visible
+		EggStand.refresh()
+	end)
+	autoButton = roundButton("Auto", 2, "T", "Auto", function()
+		EggStand.toggleAuto()
+	end)
+	roundButton("Open3", 3, "R", "3 öffnen", function()
+		open(3)
+	end)
+	roundButton("Open1", 4, "E", "1 öffnen", function()
+		open(1)
+	end)
+	-- Preis (wie im Beispiel rechts neben den Knoepfen)
+	local pricePill = new("Frame", { Name = "Price", Size = UDim2.fromOffset(150, 46), BackgroundColor3 = Color3.fromRGB(255, 255, 255), LayoutOrder = 5, Parent = bar }, {
+		Kit.corner(14), Kit.stroke(Color3.fromRGB(30, 110, 230), 4),
+	})
+	Kit.iconCircle(pricePill, "💰", Color3.fromRGB(255, 200, 40), 34, UDim2.fromOffset(6, 6))
+	priceLabel = label({ Name = "Amount", Text = "", Font = Kit.TitleFont, TextSize = 22, TextColor3 = T.Money, Outline = 2.5, Size = UDim2.new(1, -48, 1, 0), Position = UDim2.fromOffset(44, 0), Parent = pricePill })
+
+	-- Auto-Delete-Auswahl (ueber der Leiste)
+	deletePopup = new("Frame", {
+		Name = "AutoDeletePopup",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -222),
+		Size = UDim2.fromOffset(330, 196),
+		BackgroundColor3 = T.Panel,
+		Visible = false,
+		Parent = ctx.gui,
+	}, { Kit.corner(18), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
+	Kit.addScale(deletePopup)
+	label({ Text = "🗑️ Auto-Delete", Font = Kit.TitleFont, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 8), Parent = deletePopup })
+	for i, rarity in PetConfig.AutoDeletable do
+		local info = PetConfig.Rarities[rarity]
+		local row = new("TextButton", { Name = "Row_" .. rarity, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(16, 6 + i * 38), Size = UDim2.new(1, -32, 0, 32), BackgroundColor3 = T.Card, Parent = deletePopup }, {
+			Kit.corner(10),
+		})
+		local check = new("Frame", { Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.fromRGB(255, 255, 255), Parent = row }, { Kit.corner(6), Kit.stroke(info.color, 3) })
+		label({ Name = "Check", Text = "", Font = Kit.TitleFont, TextSize = 18, TextColor3 = Color3.fromRGB(40, 160, 60), Outline = false, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = check })
+		label({ Text = info.name, Font = Kit.TitleFont, TextSize = 18, TextColor3 = info.color, Size = UDim2.new(1, -44, 1, 0), Position = UDim2.fromOffset(40, 0), Parent = row })
+		row.Activated:Connect(function()
+			local enabled = not autoDeleteSet()[rarity]
+			local result = ctx.request("PetAutoDelete", { rarity = rarity, enabled = enabled })
+			if not result.ok then
+				ctx.toast(result.message or "Nicht möglich.", "warning")
+			end
+		end)
+	end
+	label({ Text = "Neue Pets werden immer behalten. Episch und Legendär nie löschen.", TextSize = 13, TextWrapped = true, TextColor3 = T.SubText, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -24, 0, 34), Position = UDim2.new(0, 12, 1, -40), Parent = deletePopup })
+end
+
+-------------------------------------------------------------------------------
+-- Oeffnen
+-------------------------------------------------------------------------------
+open = function(count: number)
+	local egg = activeEgg
+	if not egg or busy or Hatch.isOpen() or ctx.windowOpen() then
+		return
+	end
+	if ctx.money() < egg.price * count then
+		ctx.toast(string.format("Nicht genug Geld: %d× %s kostet %s.", count, egg.name, Config.formatMoney(egg.price * count)), "warning")
+		setAuto(false)
+		return
+	end
+	busy = true
+	deletePopup.Visible = false
+	requestCounter += 1
+	local result = ctx.request("EggHatch", { egg = egg.id, count = count, requestId = string.format("%d-%d-%d", player.UserId, os.time(), requestCounter) })
+	busy = false
+	if not result.ok then
+		ctx.toast(result.message or "Das Ei konnte nicht geöffnet werden.", "warning")
+		setAuto(false)
+		return
+	end
+	Hatch.play(egg.id, result.pets or {}, function()
+		EggStand.refresh()
+		if auto and activeEgg == egg then
+			task.delay(0.2, function()
+				if auto and activeEgg == egg then
+					open(if ctx.money() >= egg.price * 3 then 3 else 1)
+				end
+			end)
+		end
+	end, auto)
+end
+
+function EggStand.open(count: number)
+	open(count)
+end
+
+function EggStand.toggleAuto()
+	if auto then
+		setAuto(false)
+		return
+	end
+	if not activeEgg then
+		return
+	end
+	setAuto(true)
+	if not Hatch.isOpen() and not busy then
+		open(if ctx.money() >= activeEgg.price * 3 then 3 else 1)
+	end
+end
+
+function EggStand.activeEgg(): string?
+	return activeEgg and activeEgg.id or nil
+end
+
+-- Naechsten Stand in Reichweite suchen, Leiste zeigen/verstecken
+local function updateProximity()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local found = nil
+	if root and root:IsA("BasePart") then
+		local best = NEAR
+		for _, station in stations() do
+			local pedestal = station:FindFirstChild("Pedestal")
+			if pedestal and pedestal:IsA("BasePart") then
+				local offset = root.Position - pedestal.Position
+				local distance = Vector3.new(offset.X, 0, offset.Z).Magnitude
+				if distance < best then
+					best = distance
+					found = PetConfig.EggsById[station:GetAttribute("EggId")]
+				end
+			end
+		end
+	end
+	if found ~= activeEgg then
+		activeEgg = found
+		if not found then
+			setAuto(false)
+			deletePopup.Visible = false
+		end
+		EggStand.refresh()
+	end
+	bar.Visible = activeEgg ~= nil and not ctx.windowOpen() and not Hatch.isOpen()
+	if not bar.Visible then
+		deletePopup.Visible = false
+	end
+end
+
+function EggStand.init(context)
+	ctx = context
+	buildBar()
+	for _, station in stations() do
+		buildCard(station)
+	end
+	for _, model in CollectionService:GetTagged("KebabPetDisplay") do
+		trackPreview(model)
+	end
+	CollectionService:GetInstanceAddedSignal("KebabPetDisplay"):Connect(function(model)
+		trackPreview(model)
+		EggStand.refresh()
+	end)
+	EggStand.refresh()
+	-- Tasten E / R / T (nur am Stand, nicht beim Tippen in Textfeldern)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or not activeEgg or ctx.windowOpen() then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.E then
+			open(1)
+		elseif input.KeyCode == Enum.KeyCode.R then
+			open(3)
+		elseif input.KeyCode == Enum.KeyCode.T then
+			EggStand.toggleAuto()
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.15)
+			if #stations() > 0 and next(cards) == nil then
+				for _, station in stations() do
+					buildCard(station)
+				end
+				EggStand.refresh()
+			end
+			updateProximity()
+		end
+	end)
+end
+
+return EggStand
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">KebabFX</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabFX  (ModuleScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabFX
 	(liegt neben KebabClient, KebabWorldFX und KebabPetFollow)
@@ -13767,78 +14587,59 @@ function FX.padAppear(model: Model)
 end
 
 return FX
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">KebabHatch</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">KebabHatch</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabHatch  (ModuleScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabHatch
 
-	Ei-Oeffnung mit mehrphasiger Animation. Der SERVER zieht das Pet
-	(Anfrage "EggHatch"); dieses Modul zeigt nur genau das Ergebnis, das der
-	Server zurueckgibt – die Animation kann es nicht veraendern.
+	Schluepf-Animation fuer 1 oder 3 Eier gleichzeitig. Der SERVER zieht die
+	Pets (Anfrage "EggHatch" am Ei-Stand, siehe KebabEggStand); dieses Modul
+	zeigt nur genau die Ergebnisse, die der Server zurueckgibt.
 
-	Phasen:
-	  1 Auswahl & Bestaetigung: Ei gross, Preis, alle 5 Pets mit Chancen
-	  2 Vorbereitung: Hintergrund dunkel, Ei schwebt in die Mitte und dreht sich
-	  3 Spannung: Ei zittert immer staerker, Lichtblitze, Funken (Staerke nach
-	    Ei-Stufe, nicht nach Ergebnis)
-	    + bei Epic/Legendary: Zusatzphase – Ei leuchtet in der Seltenheitsfarbe
-	  4 Oeffnung: weisser Blitz, Funkenexplosion, Pet erscheint
-	  5 Ergebnis: Pet gross, Name, Seltenheit, Multiplikator, Strahlenkranz;
-	    Knoepfe Ausruesten / Nochmal / Schliessen
-	Jederzeit ueberspringbar ("Überspringen" oder Antippen). Einstellung
-	"Effekte reduzieren" kuerzt die Animation und spart Partikel.
+	Ablauf je Ei (alle Eier nebeneinander, leicht versetzt):
+	  1 Ei springt in die Bildschirmmitte
+	  2 Ei wackelt immer staerker, Funken
+	  3 Blitz – das Ei platzt, das Pet erscheint mit Strahlenkranz in der
+	    Seltenheitsfarbe; Name, Seltenheit, Chance, Multiplikator,
+	    "NEU!" (zum ersten Mal) bzw. "Auto-Delete" (geloescht)
+	  4 kurz stehen lassen, ausblenden
+	Antippen/Klicken ueberspringt bis zum Ergebnis. "Effekte reduzieren"
+	kuerzt die Animation. Legendaere Pets: goldener Schimmer, laengere Anzeige.
 
 	Sounds: IDs zentral in ReplicatedStorage > KebabSounds eintragen
 	(hatchShake, hatchCrack, hatchReveal, hatchEpic, hatchLegendary). Leer = still.
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Kit = require(script.Parent:WaitForChild("KebabUIKit"))
-local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 local PetModels = require(ReplicatedStorage:WaitForChild("KebabPetModels"))
 local Sounds = require(ReplicatedStorage:WaitForChild("KebabSounds"))
 
 local T = Kit.Theme
 local new, label = Kit.new, Kit.label
-local player = Players.LocalPlayer
-
--- Schluessel in KebabSounds (dort werden die IDs eingetragen)
-local SOUND_KEYS = {
-	shake = "hatchShake",
-	crack = "hatchCrack",
-	reveal = "hatchReveal",
-	epic = "hatchEpic",
-	legendary = "hatchLegendary",
-}
 
 local Hatch = {}
 
 local ctx
-local overlay, dim, rays, stage, eggView, eggCamera, flash, sparks
-local confirmPanel, resultPanel, skipButton, tint
-local currentEgg = nil -- Ei-Konfiguration
-local eggModel: Model? = nil
-local petModel: Model? = nil
-local running = nil -- Animationszustand
-local requestCounter = 0
-local busy = false
+local overlay, dim, tint, flash, row, skipArea
+local slots = {} -- laufende Eier
+local running = nil -- { t, done, hold, onDone, egg, results }
 
-local function rarityInfo(rarity: string)
-	return PetConfig.Rarities[rarity]
+-- Zeitplan (Sekunden); mit "Effekte reduzieren" kuerzer
+local TIMES = { appear = 0.3, crack = 1.5, stagger = 0.18 }
+local TIMES_REDUCED = { appear = 0.15, crack = 0.6, stagger = 0.08 }
+
+local function times()
+	return if ctx.settings().ReduceFX == true then TIMES_REDUCED else TIMES
 end
 
 local function playSound(key: string)
 	if ctx.settings().Sounds == false then
 		return
 	end
-	Sounds.play(SOUND_KEYS[key] or key)
-end
-
-local function reduced(): boolean
-	return ctx.settings().ReduceFX == true
+	Sounds.play(key)
 end
 
 -------------------------------------------------------------------------------
@@ -13851,300 +14652,226 @@ local function build()
 		BackgroundTransparency = 1,
 		Visible = false,
 		ZIndex = 60,
-		Active = true,
 		Parent = ctx.gui,
 	})
 	dim = new("Frame", { Name = "Dim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 6, 14), BackgroundTransparency = 1, ZIndex = 60, Parent = overlay })
 	tint = new("Frame", { Name = "Tint", Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.Gold, BackgroundTransparency = 1, ZIndex = 61, Parent = overlay }, {
-		new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90 }),
+		new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.3), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90 }),
 	})
-	stage = new("Frame", {
-		Name = "Stage",
+	row = new("Frame", {
+		Name = "Eggs",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(900, 640),
+		Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.fromOffset(980, 420),
 		BackgroundTransparency = 1,
 		ZIndex = 62,
 		Parent = overlay,
 	})
-	Kit.addScale(stage)
-	-- Strahlenkranz hinter dem Pet (dreht sich in Phase 5)
-	rays = new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 230), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, ZIndex = 62, Visible = false, Parent = stage })
-	for i = 0, 11 do
-		new("Frame", {
-			Name = "Ray",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(46, 640),
-			Rotation = i * 15,
-			BackgroundColor3 = T.Gold,
-			BackgroundTransparency = 0.82,
-			BorderSizePixel = 0,
-			ZIndex = 62,
-			Parent = rays,
-		}, { new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90 }) })
-	end
-	eggView = new("ViewportFrame", {
-		Name = "EggView",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0, 230),
-		Size = UDim2.fromOffset(400, 400),
-		BackgroundTransparency = 1,
-		Ambient = Color3.fromRGB(200, 200, 200),
-		LightColor = Color3.fromRGB(255, 255, 255),
-		LightDirection = Vector3.new(-0.4, -1, 0.6),
-		ZIndex = 63,
-		Parent = stage,
-	})
-	new("UIScale", { Name = "Pop", Parent = eggView })
-	eggCamera = new("Camera", { FieldOfView = 40, Parent = eggView })
-	eggView.CurrentCamera = eggCamera
-	sparks = new("Frame", { Name = "Sparks", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 64, Parent = stage })
-	flash = new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, ZIndex = 70, Parent = overlay })
-
-	-- Phase 1: Bestaetigung
-	confirmPanel = new("Frame", {
-		Name = "Confirm",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -6),
-		Size = UDim2.fromOffset(860, 210),
-		BackgroundColor3 = T.Panel,
-		ZIndex = 65,
-		Visible = false,
-		Parent = stage,
-	}, { Kit.corner(20), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
-	-- Phase 5: Ergebnis
-	resultPanel = new("Frame", {
-		Name = "Result",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -6),
-		Size = UDim2.fromOffset(700, 200),
-		BackgroundColor3 = T.Panel,
-		ZIndex = 65,
-		Visible = false,
-		Parent = stage,
-	}, { Kit.corner(20), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
-	skipButton = Kit.button({ Name = "Skip", Text = "Überspringen ⏩", TextSize = 18, Color = T.Gray, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(200, 54), ZIndex = 71, Parent = overlay }, function()
+	Kit.addScale(row)
+	flash = new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, ZIndex = 75, Parent = overlay })
+	-- Antippen ueberspringt (unsichtbarer Knopf ueber allem)
+	skipArea = new("TextButton", { Name = "SkipArea", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 76, Parent = overlay })
+	skipArea.Activated:Connect(function()
 		Hatch.skip()
 	end)
-	skipButton.Parent.Visible = false
+	label({ Name = "SkipHint", Text = "Antippen zum Überspringen", Font = Kit.BoldFont, TextSize = 16, TextColor3 = Color3.fromRGB(230, 230, 240), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -120), Size = UDim2.fromOffset(300, 22), ZIndex = 77, Parent = overlay })
 end
 
-local function clearChildren(frame: Instance)
-	for _, child in frame:GetChildren() do
+local function clearRow()
+	for _, child in row:GetChildren() do
 		if child:IsA("GuiObject") then
 			child:Destroy()
 		end
 	end
+	table.clear(slots)
 end
 
-local function setModel(model: Model?)
-	for _, child in eggView:GetChildren() do
-		if child:IsA("Model") then
-			child:Destroy()
-		end
-	end
-	if model then
-		model.Parent = eggView
-	end
+-- Kamera so setzen, dass das Modell die Ansicht fuellt
+local function frameModel(camera: Camera, model: Model, fill: number)
+	local cf, size = model:GetBoundingBox()
+	local radius = math.max(size.X, size.Y, size.Z) * 0.5
+	local distance = radius / math.tan(math.rad(camera.FieldOfView / 2)) / fill + radius
+	local center = cf.Position
+	camera.CFrame = CFrame.lookAt(center + Vector3.new(0, radius * 0.25, -distance), center)
 end
 
-local function framing(height: number, fov: number?)
-	if fov then
-		eggCamera.FieldOfView = fov
-	end
-	local distance = height * 1.9 + 3
-	eggCamera.CFrame = CFrame.lookAt(Vector3.new(0, height * 0.55, -distance), Vector3.new(0, height * 0.5, 0))
-end
-
--- Funken: kleine Quadrate fliegen von der Mitte nach aussen
-local function burst(count: number, color: Color3, speed: number)
-	if reduced() then
+-- Funken: kleine Quadrate fliegen aus der Mitte eines Eis
+local function burst(slot, count: number, color: Color3, speed: number)
+	if ctx.settings().ReduceFX == true then
 		count = math.floor(count / 3)
 	end
 	for _ = 1, count do
-		local size = math.random(8, 18)
+		local size = math.random(6, 14)
 		local spark = new("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0, 230),
+			Position = UDim2.fromScale(0.5, 0.42),
 			Size = UDim2.fromOffset(size, size),
 			Rotation = math.random(0, 90),
 			BackgroundColor3 = math.random() < 0.3 and Color3.new(1, 1, 1) or color,
 			BorderSizePixel = 0,
-			ZIndex = 64,
-			Parent = sparks,
+			ZIndex = 66,
+			Parent = slot.frame,
 		}, { Kit.corner(3) })
 		local angle = math.random() * math.pi * 2
 		local distance = speed * (0.5 + math.random())
-		Kit.tween(spark, 0.7 + math.random() * 0.4, {
-			Position = UDim2.new(0.5, math.cos(angle) * distance, 0, 230 + math.sin(angle) * distance),
+		Kit.tween(spark, 0.6 + math.random() * 0.3, {
+			Position = UDim2.new(0.5, math.cos(angle) * distance, 0.42, math.sin(angle) * distance),
 			BackgroundTransparency = 1,
-			Rotation = spark.Rotation + 180,
 		}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		task.delay(1.2, function()
+		task.delay(1, function()
 			spark:Destroy()
 		end)
 	end
 end
 
-local function flashScreen(strength: number, duration: number)
-	flash.BackgroundTransparency = 1 - strength
-	Kit.tween(flash, duration, { BackgroundTransparency = 1 })
-end
-
--------------------------------------------------------------------------------
--- Schliessen
--------------------------------------------------------------------------------
-function Hatch.close()
-	running = nil
-	overlay.Visible = false
-	confirmPanel.Visible = false
-	resultPanel.Visible = false
-	skipButton.Parent.Visible = false
-	rays.Visible = false
-	setModel(nil)
-	clearChildren(sparks)
-	eggModel, petModel = nil, nil
-	if ctx.onHatchClosed then
-		ctx.onHatchClosed()
+-- Ein Ei-Platz: Ansicht (Ei, spaeter Pet), Strahlen, Texte
+local function makeSlot(index: number, count: number, eggId: string, result)
+	local width = if count == 1 then 380 else 300
+	local frame = new("Frame", {
+		Name = "Slot" .. index,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, (index - (count + 1) / 2) * (width + 20), 0.5, 0),
+		Size = UDim2.fromOffset(width, 420),
+		BackgroundTransparency = 1,
+		ZIndex = 62,
+		Parent = row,
+	})
+	local pop = new("UIScale", { Name = "Pop", Scale = 0, Parent = frame })
+	local pet = PetConfig.PetsById[result.id]
+	local rarity = PetConfig.Rarities[pet.rarity]
+	-- Strahlenkranz hinter dem Pet (nach dem Platzen sichtbar, dreht sich)
+	local rays = new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, ZIndex = 62, Visible = false, Parent = frame })
+	for i = 0, 7 do
+		new("Frame", {
+			Name = "Ray",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(40, width * 1.05),
+			Rotation = i * 22.5,
+			BackgroundColor3 = rarity.color,
+			BackgroundTransparency = 0.55,
+			BorderSizePixel = 0,
+			ZIndex = 62,
+			Parent = rays,
+		}, { new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90 }) })
 	end
-end
-
-function Hatch.isOpen(): boolean
-	return overlay ~= nil and overlay.Visible
-end
-
--------------------------------------------------------------------------------
--- Phase 5: Ergebnis
--------------------------------------------------------------------------------
-local function showResult(result)
-	running = nil
-	skipButton.Parent.Visible = false
-	local pet = PetConfig.PetsById[result.pet.id]
-	local rarity = rarityInfo(pet.rarity)
-	-- Ergebnis-Modell (falls uebersprungen wurde, jetzt einsetzen)
-	if not petModel then
-		petModel = PetModels.build(pet.id, { effects = false })
-		setModel(petModel)
+	local view = new("ViewportFrame", {
+		Name = "View",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.42),
+		Size = UDim2.fromOffset(width - 40, width - 40),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(200, 200, 200),
+		LightColor = Color3.fromRGB(255, 255, 255),
+		LightDirection = Vector3.new(-0.4, -1, 0.6),
+		ZIndex = 64,
+		Parent = frame,
+	})
+	local camera = new("Camera", { FieldOfView = 40, Parent = view })
+	view.CurrentCamera = camera
+	local egg = PetModels.buildEgg(eggId, 1)
+	if egg then
+		egg:PivotTo(CFrame.new())
+		egg.Parent = view
+		frameModel(camera, egg, 0.8)
 	end
-	local height = petModel and petModel:GetAttribute("Height") or 3
-	-- bei Legendary laeuft gerade der Kamera-Zoom (FOV nicht ueberschreiben)
-	local zooming = pet.rarity == "Legendary" and not reduced() and eggCamera.FieldOfView > 40
-	framing(height, if zooming then nil else 38)
-	eggView.ImageColor3 = Color3.new(1, 1, 1)
-	rays.Visible = true
-	for _, ray in rays:GetChildren() do
-		if ray:IsA("Frame") then
-			ray.BackgroundColor3 = rarity.color
-			ray.BackgroundTransparency = pet.rarity == "Legendary" and 0.55 or (pet.rarity == "Epic" and 0.68 or 0.82)
-		end
-	end
-	dim.BackgroundColor3 = Kit.darken(rarity.color, 0.82)
-	tint.BackgroundColor3 = rarity.color
-	tint.BackgroundTransparency = (pet.rarity == "Legendary" or pet.rarity == "Epic") and 0.55 or 0.85
-
-	clearChildren(resultPanel)
-	resultPanel.Visible = true
-	resultPanel:FindFirstChildOfClass("UIStroke").Color = rarity.color
-	label({ Name = "PetName", Text = pet.name, Font = Kit.TitleFont, TextSize = 34, TextColor3 = Kit.lighten(rarity.color, 0.3), TextStrokeTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -20, 0, 40), Position = UDim2.fromOffset(10, 8), ZIndex = 66, Parent = resultPanel })
+	-- Texte (erst nach dem Platzen)
+	local info = new("Frame", { Name = "Info", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.78, 0), Size = UDim2.new(1, 0, 0, 100), BackgroundTransparency = 1, Visible = false, ZIndex = 67, Parent = frame })
+	label({ Name = "Rarity", Text = rarity.name, Font = Kit.TitleFont, TextSize = 26, TextColor3 = rarity.color, Outline = 3, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 30), ZIndex = 67, Parent = info })
+	label({ Name = "PetName", Text = pet.name, Font = Kit.TitleFont, TextSize = 22, Outline = 3, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 28), Position = UDim2.fromOffset(0, 30), ZIndex = 67, Parent = info })
 	label({
 		Name = "Details",
-		Text = string.format("%s  ·  %s Einnahmen  ·  Chance %s%s", string.upper(rarity.name), PetConfig.multiplierText(pet.multiplier), PetConfig.chanceText(pet.id), result.isNew and "  ·  🆕 NEU!" or ""),
-		Font = Kit.BoldFont, TextSize = 19, TextColor3 = rarity.color, TextXAlignment = Enum.TextXAlignment.Center,
-		Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 50), ZIndex = 66, Parent = resultPanel,
+		Text = if result.deleted then "🗑️ Auto-Delete" else string.format("%s  ·  %s", PetConfig.chanceText(pet.id), PetConfig.multiplierText(pet.multiplier)),
+		Font = Kit.BoldFont, TextSize = 17, TextColor3 = if result.deleted then Color3.fromRGB(255, 150, 140) else T.Money,
+		TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 60), ZIndex = 67, Parent = info,
 	})
-	label({ Text = pet.desc, TextSize = 15, TextColor3 = T.SubText, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -40, 0, 36), Position = UDim2.fromOffset(20, 78), ZIndex = 66, Parent = resultPanel })
-	local row = new("Frame", { Position = UDim2.new(0, 0, 1, -70), Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, ZIndex = 66, Parent = resultPanel }, {
-		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	local equipped = result.equipped == true
-	local _, equipControl = Kit.button({ Name = "Equip", Text = equipped and "✔ Ausgerüstet" or "Ausrüsten", TextSize = 19, Color = equipped and T.Gray or T.Green, Enabled = not equipped, Size = UDim2.fromOffset(200, 56), LayoutOrder = 1, ZIndex = 66, Parent = row }, function()
-		local response = ctx.request("PetEquip", { uid = result.pet.uid })
-		if response.ok then
-			equipped = true
-		else
-			ctx.toast(response.message or "Fehler", "warning")
-		end
-	end)
-	Kit.button({ Name = "Again", Text = "Nochmal " .. Config.formatMoney(currentEgg.price), TextSize = 17, Color = T.Blue, Size = UDim2.fromOffset(230, 56), LayoutOrder = 2, ZIndex = 66, Parent = row }, function()
-		Hatch.start(currentEgg.id)
-	end)
-	Kit.button({ Name = "Close", Text = "Schließen", TextSize = 19, Color = T.DarkRed, Size = UDim2.fromOffset(170, 56), LayoutOrder = 3, ZIndex = 66, Parent = row }, function()
-		Hatch.close()
-	end)
-	-- Ausruesten-Knopf aktualisieren, nachdem er gedrueckt wurde
-	task.spawn(function()
-		while resultPanel.Visible and equipControl.Holder.Parent do
-			if equipped then
-				equipControl.SetText("✔ Ausgerüstet")
-				equipControl.SetEnabled(false)
-				break
-			end
-			task.wait(0.1)
-		end
-	end)
-	-- Zusatzmeldung bei Legendary (erst jetzt, nie vor der Enthuellung)
-	if pet.rarity == "Legendary" and ctx.onLegendary then
-		ctx.onLegendary(pet)
-	end
-	-- Pop-Effekt
-	local pop = eggView:FindFirstChild("Pop") :: UIScale
-	pop.Scale = 0.4
-	Kit.tween(pop, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
-end
-
--------------------------------------------------------------------------------
--- Phasen 2–4 (pro Frame)
--------------------------------------------------------------------------------
-local function timeline(result)
-	local pet = PetConfig.PetsById[result.pet.id]
-	local rarityOrder = rarityInfo(pet.rarity).order
-	local fast = reduced()
-	local tier = currentEgg.order -- 1..4: staerkere Eier zittern heftiger
-	local prep = fast and 0.35 or 0.6
-	local shake = fast and 1.0 or 2.0
-	local extra = 0
-	if rarityOrder == 5 then
-		extra = fast and 0.6 or 1.5
-	elseif rarityOrder == 4 then
-		extra = fast and 0.4 or 0.9
+	if result.isNew then
+		local badge = new("Frame", { Name = "NewBadge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, width * 0.28, 0.16, 0), Size = UDim2.fromOffset(84, 36), BackgroundColor3 = T.Red, Rotation = 12, Visible = false, ZIndex = 68, Parent = frame }, {
+			Kit.corner(12), Kit.outline(3),
+		})
+		label({ Text = "NEU!", Font = Kit.TitleFont, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 69, Parent = badge })
 	end
 	return {
+		frame = frame,
+		pop = pop,
+		view = view,
+		camera = camera,
+		egg = egg,
+		rays = rays,
+		info = info,
 		result = result,
 		pet = pet,
-		t = 0,
-		prep = prep,
-		shakeEnd = prep + shake,
-		extraEnd = prep + shake + extra,
-		tier = tier,
-		rarityOrder = rarityOrder,
-		nextFlash = prep + shake * 0.45,
-		nextSpark = prep,
-		revealed = false,
+		rarity = rarity,
+		crackAt = 0,
+		cracked = false,
+		appeared = false,
 	}
 end
 
-local function reveal(state)
-	state.revealed = true
-	local rarity = rarityInfo(state.pet.rarity)
-	playSound("crack")
-	flashScreen(state.rarityOrder >= 4 and 1 or 0.85, state.rarityOrder >= 5 and 0.9 or 0.5)
-	burst(state.rarityOrder >= 5 and 70 or (state.rarityOrder >= 4 and 45 or 26), rarity.color, state.rarityOrder >= 5 and 420 or 300)
-	petModel = PetModels.build(state.pet.id, { effects = false })
-	setModel(petModel)
-	eggModel = nil
-	if state.rarityOrder >= 5 then
-		playSound("legendary")
-		-- kurzer Kamera-Zoom (sanft, auch auf dem Handy angenehm)
-		local height = petModel and petModel:GetAttribute("Height") or 3
-		framing(height, 60)
-		Kit.tween(eggCamera, 0.8, { FieldOfView = 38 }, Enum.EasingStyle.Quad)
-	elseif state.rarityOrder == 4 then
-		playSound("epic")
-	else
-		playSound("reveal")
+-------------------------------------------------------------------------------
+-- Ablauf
+-------------------------------------------------------------------------------
+local function crack(slot)
+	if slot.cracked then
+		return
 	end
-	showResult(state.result)
+	slot.cracked = true
+	local rarity = slot.rarity
+	if slot.egg then
+		slot.egg:Destroy()
+		slot.egg = nil
+	end
+	local model = PetModels.build(slot.pet.id, { effects = false })
+	if model then
+		model:PivotTo(CFrame.new())
+		model.Parent = slot.view
+		frameModel(slot.camera, model, 0.75)
+		slot.model = model
+	end
+	if slot.result.deleted then
+		slot.view.ImageTransparency = 0.45
+	end
+	slot.rays.Visible = true
+	slot.info.Visible = true
+	local badge = slot.frame:FindFirstChild("NewBadge")
+	if badge then
+		badge.Visible = true
+	end
+	slot.pop.Scale = 0.6
+	Kit.tween(slot.pop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	burst(slot, if rarity.order >= 4 then 30 else 16, rarity.color, 170)
+	local order = rarity.order
+	if order >= 5 then
+		playSound("hatchLegendary")
+		tint.BackgroundColor3 = T.Gold
+		tint.BackgroundTransparency = 0.4
+		Kit.tween(tint, 2.2, { BackgroundTransparency = 1 })
+		if ctx.onLegendary then
+			ctx.onLegendary(slot.pet)
+		end
+	elseif order >= 4 then
+		playSound("hatchEpic")
+	else
+		playSound("hatchReveal")
+	end
+end
+
+local function finish()
+	local done = running and running.onDone
+	running = nil
+	Kit.tween(dim, 0.25, { BackgroundTransparency = 1 })
+	for _, slot in slots do
+		Kit.tween(slot.pop, 0.25, { Scale = 0 })
+	end
+	task.delay(0.27, function()
+		if running == nil then
+			overlay.Visible = false
+			clearRow()
+		end
+	end)
+	if done then
+		task.spawn(done)
+	end
 end
 
 local function step(dt: number)
@@ -14154,161 +14881,104 @@ local function step(dt: number)
 	end
 	state.t += dt
 	local t = state.t
-	local model = eggModel
-	if t < state.prep then
-		-- Phase 2: Ei schwebt herein, Hintergrund dunkelt ab
-		local k = t / state.prep
-		if model then
-			model:PivotTo(CFrame.new(0, (1 - k) * -3, 0) * CFrame.Angles(0, k * math.pi, 0))
+	local tm = times()
+	local allCracked = true
+	for i, slot in slots do
+		local crackAt = tm.crack + (i - 1) * tm.stagger
+		if not slot.appeared and t >= (i - 1) * tm.stagger * 0.5 then
+			slot.appeared = true
+			Kit.tween(slot.pop, tm.appear, { Scale = 1 }, Enum.EasingStyle.Back)
 		end
-	elseif t < state.extraEnd then
-		-- Phase 3: Zittern, immer staerker
-		local shakeT = math.clamp((t - state.prep) / (state.shakeEnd - state.prep), 0, 1)
-		local inExtra = t >= state.shakeEnd
-		local amplitude = (0.04 + shakeT * 0.14) * (1 + state.tier * 0.15)
-		local frequency = 14 + shakeT * 22
-		if inExtra then
-			amplitude *= 1.6
-			frequency = 40
+		if not slot.cracked then
+			allCracked = false
+			if t >= crackAt or state.skipped then
+				crack(slot)
+				if i == #slots then
+					flash.BackgroundTransparency = 0.25
+					Kit.tween(flash, 0.35, { BackgroundTransparency = 1 })
+					playSound("hatchCrack")
+				end
+			elseif slot.egg and t > tm.appear then
+				-- Wackeln: immer staerker und schneller
+				local progress = math.clamp((t - tm.appear) / math.max(0.1, crackAt - tm.appear), 0, 1)
+				local amp = math.rad(4 + 22 * progress)
+				local speed = 10 + 26 * progress
+				slot.egg:PivotTo(CFrame.Angles(0, t * 0.6, math.sin(t * speed) * amp))
+				if math.floor(t * 4) ~= math.floor((t - dt) * 4) and progress > 0.4 then
+					burst(slot, 3, Color3.new(1, 1, 1), 90)
+					playSound("hatchShake")
+				end
+			end
 		end
-		if model then
-			model:PivotTo(CFrame.Angles(math.sin(t * frequency) * amplitude * 0.5, t * 0.8, math.sin(t * frequency * 1.3) * amplitude))
+		if slot.cracked then
+			slot.rays.Rotation = (slot.rays.Rotation + dt * 40) % 360
+			if slot.model then
+				slot.model:PivotTo(CFrame.Angles(0, math.sin(t * 1.5) * 0.4, 0))
+			end
 		end
-		if t >= state.nextSpark then
-			state.nextSpark = t + (reduced() and 0.45 or 0.18) * (1 - shakeT * 0.5)
-			burst(2 + state.tier, currentEgg.accent, 140)
+	end
+	if allCracked then
+		state.holdLeft -= dt
+		if state.holdLeft <= 0 then
+			finish()
 		end
-		if t >= state.nextFlash then
-			state.nextFlash = t + 0.55 - shakeT * 0.25
-			flashScreen(0.25 + shakeT * 0.2, 0.25)
-			playSound("shake")
-		end
-		if inExtra then
-			-- Zusatzphase Epic/Legendary: Ei glueht in Seltenheitsfarbe
-			local color = rarityInfo(state.pet.rarity).color
-			local k = math.clamp((t - state.shakeEnd) / (state.extraEnd - state.shakeEnd), 0, 1)
-			eggView.ImageColor3 = Color3.new(1, 1, 1):Lerp(color, k * 0.8)
-			tint.BackgroundColor3 = color
-			tint.BackgroundTransparency = 1 - k * 0.6
-		end
-	elseif not state.revealed then
-		-- Phase 4: Oeffnung
-		reveal(state)
 	end
 end
 
 -------------------------------------------------------------------------------
--- Phase 1: Auswahl & Bestaetigung
+-- Oeffentliche Schnittstelle
 -------------------------------------------------------------------------------
-local function showEgg(egg)
-	eggModel = PetModels.buildEgg(egg.id, 1)
-	setModel(eggModel)
-	framing(5, 40)
-	eggView.ImageColor3 = Color3.new(1, 1, 1)
-	local pop = eggView:FindFirstChild("Pop") :: UIScale
-	pop.Scale = 1
-end
-
-function Hatch.confirm(eggId: string)
-	local egg = PetConfig.EggsById[eggId]
-	if not egg or busy then
+-- Spielt die Animation fuer die Server-Ergebnisse ab; onDone wird danach aufgerufen.
+-- fast = kuerzere Anzeige (Auto-Modus)
+function Hatch.play(eggId: string, results: { any }, onDone: (() -> ())?, fast: boolean?)
+	clearRow()
+	local best = 1
+	for i, result in results do
+		if PetConfig.PetsById[result.id] then
+			table.insert(slots, makeSlot(i, #results, eggId, result))
+			best = math.max(best, PetConfig.Rarities[result.rarity].order)
+		end
+	end
+	if #slots == 0 then
+		if onDone then
+			task.spawn(onDone)
+		end
 		return
 	end
-	currentEgg = egg
-	running = nil
+	local hold = if fast then 0.9 else 1.6
+	if best >= 5 then
+		hold = 3
+	elseif best >= 4 then
+		hold += 0.6
+	end
+	running = { t = 0, holdLeft = hold, onDone = onDone, skipped = false }
 	overlay.Visible = true
-	resultPanel.Visible = false
-	rays.Visible = false
-	clearChildren(sparks)
-	dim.BackgroundColor3 = Color3.fromRGB(8, 6, 14)
-	dim.BackgroundTransparency = 0.25
-	tint.BackgroundTransparency = 1
-	showEgg(egg)
-	if eggModel then
-		eggModel:PivotTo(CFrame.Angles(0, math.rad(-20), 0))
-	end
-	clearChildren(confirmPanel)
-	confirmPanel.Visible = true
-	local state = ctx.getState()
-	local stageNow = state and state.stats and state.stats.stage or 0
-	local locked = stageNow < egg.requiresStage
-	label({ Text = "🥚 " .. egg.name .. "  ·  " .. egg.subtitle, Font = Kit.TitleFont, TextSize = 26, TextColor3 = T.Gold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 32), Position = UDim2.fromOffset(0, 8), ZIndex = 66, Parent = confirmPanel })
-	local list = new("Frame", { Position = UDim2.fromOffset(14, 44), Size = UDim2.new(1, -28, 0, 84), BackgroundTransparency = 1, ZIndex = 66, Parent = confirmPanel }, {
-		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	for i, petId in egg.pets do
-		local pet = PetConfig.PetsById[petId]
-		local rarity = rarityInfo(pet.rarity)
-		local cell = new("Frame", { Name = "Chance_" .. petId, Size = UDim2.new(0.2, -7, 1, 0), BackgroundColor3 = Kit.darken(rarity.color, 0.6), LayoutOrder = i, ZIndex = 66, Parent = list }, { Kit.corner(12), Kit.stroke(rarity.color, 3) })
-		label({ Text = pet.name, Font = Kit.BoldFont, TextSize = 13, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -8, 0, 32), Position = UDim2.fromOffset(4, 2), ZIndex = 67, Parent = cell })
-		label({ Text = PetConfig.chanceText(petId), Font = Kit.TitleFont, TextSize = 22, TextColor3 = rarity.color, TextStrokeTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 34), ZIndex = 67, Parent = cell })
-		label({ Text = rarity.name .. " · " .. PetConfig.multiplierText(pet.multiplier), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 62), ZIndex = 67, Parent = cell })
-	end
-	local money = ctx.money()
-	local affordable = money >= egg.price
-	local buttonText
-	if locked then
-		buttonText = "🔒 ab Stufe " .. egg.requiresStage
-	elseif not affordable then
-		buttonText = "Fehlt " .. Config.formatMoney(egg.price - money)
-	else
-		buttonText = "Kaufen & öffnen  " .. Config.formatMoney(egg.price)
-	end
-	Kit.button({ Name = "Buy", Text = buttonText, TextSize = 19, Color = T.Green, Enabled = not locked and affordable, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, -8, 1, -12), Size = UDim2.fromOffset(330, 58), ZIndex = 66, Parent = confirmPanel }, function()
-		Hatch.start(egg.id)
-	end)
-	Kit.button({ Name = "Cancel", Text = "Abbrechen", TextSize = 19, Color = T.DarkRed, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 8, 1, -12), Size = UDim2.fromOffset(200, 58), ZIndex = 66, Parent = confirmPanel }, function()
-		Hatch.close()
-	end)
+	dim.BackgroundTransparency = 1
+	Kit.tween(dim, 0.25, { BackgroundTransparency = 0.6 })
+	playSound("hatchShake")
 end
 
--------------------------------------------------------------------------------
--- Kauf beim Server, dann Animation
--------------------------------------------------------------------------------
-function Hatch.start(eggId: string)
-	local egg = PetConfig.EggsById[eggId]
-	if not egg or busy then
-		return
-	end
-	currentEgg = egg
-	busy = true
-	requestCounter += 1
-	local requestId = string.format("%d-%d-%d", player.UserId, requestCounter, math.floor(os.clock() * 1000) % 100000000)
-	local result = ctx.request("EggHatch", { egg = egg.id, requestId = requestId })
-	busy = false
-	if not result.ok or type(result.pet) ~= "table" or not PetConfig.PetsById[result.pet.id] then
-		ctx.toast(result.message or "Das Ei konnte nicht geöffnet werden.", "warning")
-		return
-	end
-	-- Ergebnis steht fest -> Animation
-	overlay.Visible = true
-	confirmPanel.Visible = false
-	resultPanel.Visible = false
-	rays.Visible = false
-	clearChildren(sparks)
-	petModel = nil
-	dim.BackgroundColor3 = Color3.fromRGB(8, 6, 14)
-	dim.BackgroundTransparency = 0.6
-	Kit.tween(dim, 0.4, { BackgroundTransparency = 0.15 })
-	tint.BackgroundTransparency = 1
-	showEgg(egg)
-	skipButton.Parent.Visible = true
-	running = timeline(result)
-	if ctx.onHatched then
-		ctx.onHatched(result)
-	end
-end
-
--- Animation sofort beenden und Ergebnis zeigen
+-- Bis zum Ergebnis springen (erneut antippen: sofort schliessen)
 function Hatch.skip()
-	local state = running
-	if state and not state.revealed then
-		state.revealed = true
-		petModel = nil
-		local rarity = rarityInfo(state.pet.rarity)
-		flashScreen(0.6, 0.3)
-		burst(12, rarity.color, 220)
-		showResult(state.result)
+	if not running then
+		return
+	end
+	if running.skipped then
+		running.holdLeft = math.min(running.holdLeft, 0.05)
+	else
+		running.skipped = true
+		running.holdLeft = math.min(running.holdLeft, 0.9)
+	end
+end
+
+function Hatch.isOpen(): boolean
+	return running ~= nil
+end
+
+function Hatch.close()
+	if running then
+		running.onDone = nil
+		finish()
 	end
 end
 
@@ -14319,24 +14989,11 @@ function Hatch.init(context)
 		if running then
 			step(math.min(dt, 0.1))
 		end
-		-- Strahlenkranz dreht sich in Phase 5
-		if rays and rays.Visible then
-			rays.Rotation = (rays.Rotation + dt * 18) % 360
-			if petModel and petModel.Parent == eggView then
-				petModel:PivotTo(CFrame.Angles(0, math.sin(os.clock() * 0.8) * 0.5, 0))
-			end
-		end
-	end)
-	-- Antippen des Hintergrunds ueberspringt die Animation
-	dim.InputBegan:Connect(function(input)
-		if running and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
-			Hatch.skip()
-		end
 	end)
 end
 
 return Hatch
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">KebabPanels</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">KebabPanels</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPanels  (ModuleScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabPanels
 
@@ -14859,24 +15516,15 @@ function Panels.build(ctx)
 	end
 
 	---------------------------------------------------------------------------
-	-- PETS: Eier (mit Drop-Chancen) und Sammlung
+	-- PETS: nur eigene Pets (Eier oeffnet man am Ei-Stand am Brunnen)
 	---------------------------------------------------------------------------
 	do
-		local panel = createPanel("Pets", "Pets & Eier", "🐾", T.Pink)
-		local current = "eggs"
-		local selectedEgg = nil
+		local panel = createPanel("Pets", "Meine Pets", "🐾", T.Pink)
 		local confirmRelease = nil -- uid, die nach erstem Klick bestaetigt werden muss
-		local _, highlight = tabBar(panel.body, {
-			{ name = "eggs", text = "🥚 Eier öffnen", color = T.Purple },
-			{ name = "mine", text = "🎒 Meine Pets", color = T.Pink },
-		}, function(name)
-			current = name
-			panel.refresh()
-		end)
-		local summary = label({ Name = "Summary", Text = "", Font = Kit.BoldFont, TextSize = 15, TextColor3 = T.Gold, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(4, 58), Parent = panel.body })
-		local list = scrollList(panel.body, UDim2.fromOffset(0, 86), UDim2.new(1, 0, 1, -86))
+		local summary = label({ Name = "Summary", Text = "", Font = Kit.BoldFont, TextSize = 15, TextColor3 = T.Gold, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(4, 0), Parent = panel.body })
+		local list = scrollList(panel.body, UDim2.fromOffset(0, 28), UDim2.new(1, 0, 1, -28))
 
-		local function viewport(parent: Instance, model: Model?, size: number, position: UDim2, bg: Color3, distanceFactor: number?)
+		local function viewport(parent: Instance, model: Model?, size: number, position: UDim2, bg: Color3)
 			local vp = new("ViewportFrame", {
 				Size = UDim2.fromOffset(size, size),
 				Position = position,
@@ -14888,7 +15536,7 @@ function Panels.build(ctx)
 			if model then
 				model.Parent = vp
 				local height = model:GetAttribute("Height") or 3
-				local d = height * (distanceFactor or 1.6) + 2.5
+				local d = height * 1.6 + 2.5
 				local camera = new("Camera", { FieldOfView = 40, Parent = vp })
 				camera.CFrame = CFrame.lookAt(Vector3.new(d * 0.45, height * 0.8, -d), Vector3.new(0, height * 0.45, 0))
 				vp.CurrentCamera = camera
@@ -14896,55 +15544,10 @@ function Panels.build(ctx)
 			return vp
 		end
 
-		-- Karte eines Eis: Vorschau, Preis, Freischaltung, alle 5 Pets mit Chance + Multiplikator
-		local function eggCard(order: number, egg, state)
-			local stage = state.stats.stage
-			local locked = stage < egg.requiresStage
-			local isSelected = egg.id == selectedEgg
-			local discovered = {}
-			for _, id in state.pets.discovered do
-				discovered[id] = true
-			end
-			local frame = new("Frame", { Name = "Egg_" .. egg.id, Size = UDim2.new(1, 0, 0, 236), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
-				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), if isSelected then Kit.stroke(T.Gold, 4) else Kit.outline(3),
-			})
-			viewport(frame, PetModels.buildEgg(egg.id, 1), 150, UDim2.fromOffset(12, 12), Kit.darken(egg.color, 0.55), 1.3)
-			label({ Text = "🥚 " .. egg.name, Font = Kit.TitleFont, TextSize = 24, TextColor3 = Kit.lighten(egg.accent, 0.2), TextStrokeTransparency = 0.5, Size = UDim2.new(1, -380, 0, 30), Position = UDim2.fromOffset(176, 8), Parent = frame })
-			label({ Text = egg.subtitle .. (locked and ("  ·  🔒 ab Unternehmensstufe " .. egg.requiresStage) or "  ·  ✔ freigeschaltet") .. "  ·  geöffnet: " .. tostring((state.pets.opened and state.pets.opened[egg.id]) or 0), TextSize = 14, TextColor3 = locked and Color3.fromRGB(255, 160, 150) or T.SubText, Size = UDim2.new(1, -380, 0, 20), Position = UDim2.fromOffset(176, 38), Parent = frame })
-			local row = new("Frame", { Position = UDim2.fromOffset(176, 64), Size = UDim2.new(1, -188, 0, 164), BackgroundTransparency = 1, Parent = frame }, {
-				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
-			for i, petId in egg.pets do
-				local pet = PetConfig.PetsById[petId]
-				local rarity = PetConfig.Rarities[pet.rarity]
-				local cell = new("Frame", { Name = "Pet_" .. petId, Size = UDim2.new(0.2, -5, 1, 0), BackgroundColor3 = Kit.darken(rarity.color, 0.62), LayoutOrder = i, Parent = row }, { Kit.corner(12), Kit.stroke(rarity.color, 3) })
-				viewport(cell, PetModels.build(petId, { effects = false }), 70, UDim2.new(0.5, -35, 0, 4), Kit.darken(rarity.color, 0.4))
-				label({ Text = pet.name, Font = Kit.BoldFont, TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -6, 0, 30), Position = UDim2.fromOffset(3, 76), Parent = cell })
-				label({ Name = "Chance", Text = PetConfig.chanceText(petId), Font = Kit.TitleFont, TextSize = 20, TextColor3 = rarity.color, TextStrokeTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 106), Parent = cell })
-				label({ Text = PetConfig.multiplierText(pet.multiplier) .. (discovered[petId] and "  ✓" or ""), Font = Kit.BoldFont, TextSize = 13, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 128), Parent = cell })
-				label({ Text = rarity.name, TextSize = 11, TextColor3 = rarity.color, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 146), Parent = cell })
-			end
-			label({ Text = Config.formatMoney(egg.price), Font = Kit.TitleFont, TextSize = 20, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromOffset(150, 24), Position = UDim2.fromOffset(12, 166), Parent = frame })
-			local affordable = money() >= egg.price
-			Kit.button({
-				Name = "Open",
-				Text = locked and ("🔒 Stufe " .. egg.requiresStage) or (affordable and "Öffnen" or "Zu teuer"),
-				TextSize = 18,
-				Color = locked and T.Gray or (affordable and T.Green or T.Orange),
-				Enabled = not locked,
-				Size = UDim2.fromOffset(150, 44),
-				Position = UDim2.fromOffset(12, 190),
-				Parent = frame,
-			}, function()
-				ctx.hatchConfirm(egg.id)
-			end)
-		end
-
-		-- Karte einer Pet-Art in der Sammlung (Duplikate zusammengefasst)
+		-- Karte einer Pet-Art (Duplikate zusammengefasst)
 		local function collectionCard(order: number, group, state)
 			local pet = PetConfig.PetsById[group.id]
 			local rarity = PetConfig.Rarities[pet.rarity]
-			local egg = PetConfig.EggsById[pet.egg]
 			local frame = new("Frame", { Name = "Owned_" .. pet.id, Size = UDim2.new(1, 0, 0, 132), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
 				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(if group.equipped > 0 then T.Green else rarity.color, 3.5),
 			})
@@ -14952,7 +15555,7 @@ function Panels.build(ctx)
 			label({ Text = pet.name, Font = Kit.TitleFont, TextSize = 21, TextColor3 = Kit.lighten(rarity.color, 0.35), TextStrokeTransparency = 0.5, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -360, 0, 26), Position = UDim2.fromOffset(130, 8), Parent = frame })
 			Kit.chip(frame, rarity.name, rarity.color, UDim2.fromOffset(130, 38))
 			Kit.chip(frame, PetConfig.multiplierText(pet.multiplier) .. " Einnahmen", T.Green, UDim2.fromOffset(255, 38))
-			label({ Text = string.format("Anzahl: %d  ·  ausgerüstet: %d  ·  aus dem %s", #group.uids, group.equipped, egg.name), Font = Kit.BoldFont, TextSize = 14, TextColor3 = T.Gold, Size = UDim2.new(1, -360, 0, 20), Position = UDim2.fromOffset(130, 70), Parent = frame })
+			label({ Text = string.format("Anzahl: %d  ·  ausgerüstet: %d", #group.uids, group.equipped), Font = Kit.BoldFont, TextSize = 14, TextColor3 = T.Gold, Size = UDim2.new(1, -360, 0, 20), Position = UDim2.fromOffset(130, 70), Parent = frame })
 			label({ Text = pet.desc, TextSize = 13, TextColor3 = T.SubText, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -360, 0, 32), Position = UDim2.fromOffset(130, 92), Parent = frame })
 			-- Knoepfe rechts: Ausruesten / Ablegen / Freilassen
 			local buttons = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(210, 120), BackgroundTransparency = 1, Parent = frame }, {
@@ -14960,7 +15563,7 @@ function Panels.build(ctx)
 			})
 			local free = group.free[1]
 			local full = #state.pets.equipped >= state.pets.slots
-			Kit.button({ Name = "Equip", Text = full and "Plätze voll" or "Ausrüsten", TextSize = 16, Color = T.Blue, Enabled = free ~= nil and not full, Size = UDim2.fromOffset(210, 36), LayoutOrder = 1, Parent = buttons }, function()
+			Kit.button({ Name = "Equip", Text = free == nil and "Alle ausgerüstet" or full and "Plätze voll" or "Ausrüsten", TextSize = 16, Color = T.Blue, Enabled = free ~= nil and not full, Size = UDim2.fromOffset(210, 36), LayoutOrder = 1, Parent = buttons }, function()
 				act("PetEquip", { uid = free })
 			end)
 			Kit.button({ Name = "Unequip", Text = "Ablegen", TextSize = 16, Color = T.Orange, Enabled = group.equipped > 0, Size = UDim2.fromOffset(210, 36), LayoutOrder = 2, Parent = buttons }, function()
@@ -14978,14 +15581,7 @@ function Panels.build(ctx)
 			end)
 		end
 
-		function panel.refresh(opts)
-			if opts and opts.egg then
-				selectedEgg = opts.egg
-				current = "eggs"
-			elseif opts and opts.tab then
-				current = opts.tab
-			end
-			highlight(current)
+		function panel.refresh()
 			clear(list)
 			local state = ctx.getState()
 			if not state or not state.pets then
@@ -14993,26 +15589,9 @@ function Panels.build(ctx)
 			end
 			local pets = state.pets
 			local nextSlot = PetConfig.SlotUpgrades[(pets.slotUpgrades or 0) + 1]
-			summary.Text = string.format("Pet-Multiplikator: %s  ·  Plätze: %d/%d  ·  Inventar: %d/%d  ·  Eier stehen am Brunnen",
+			summary.Text = string.format("Pet-Multiplikator: %s  ·  Plätze: %d/%d  ·  Inventar: %d/%d",
 				PetConfig.multiplierText(pets.multiplier or 1), #pets.equipped, pets.slots, pets.count or 0, pets.max or PetConfig.MaxInventory)
-			if current == "eggs" then
-				local eggs = table.clone(PetConfig.Eggs)
-				table.sort(eggs, function(a, b)
-					if a.id == selectedEgg then
-						return true
-					elseif b.id == selectedEgg then
-						return false
-					end
-					return a.order < b.order
-				end)
-				for i, egg in eggs do
-					eggCard(i, egg, state)
-				end
-				local note = new("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = T.Inset, LayoutOrder = 99, Parent = list }, { Kit.corner(12), Kit.pad(10) })
-				label({ Text = "ℹ️ Jedes Ei enthält 5 Pets: Gewöhnlich 70 % · Ungewöhnlich 20 % · Selten 7 % · Episch 2,9 % · Legendär 0,1 %. Gezogen wird auf dem Server; die Chancen sind fest. Mehrere Pets werden addiert: 1 + Summe(Multiplikator − 1), höchstens " .. PetConfig.multiplierText(PetConfig.MaxMultiplier) .. ".", TextSize = 13, TextWrapped = true, Size = UDim2.fromScale(1, 1), Parent = note })
-				return
-			end
-			-- Sammlung: Kopfzeile mit "Beste ausruesten" und Platz kaufen
+			-- Kopfzeile: "Beste ausruesten" und Platz kaufen
 			local top = new("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, LayoutOrder = 0, Parent = list }, {
 				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
@@ -15020,11 +15599,10 @@ function Panels.build(ctx)
 				act("PetEquipBest")
 			end)
 			if nextSlot then
-				local stageOk = state.stats.stage >= nextSlot.requiresStage
 				Kit.button({
 					Name = "BuySlot",
-					Text = stageOk and string.format("➕ %d. Platz  %s", nextSlot.slots, Config.formatMoney(nextSlot.price)) or string.format("➕ %d. Platz ab Stufe %d", nextSlot.slots, nextSlot.requiresStage),
-					TextSize = 16, Color = T.Blue, Enabled = stageOk and money() >= nextSlot.price, Size = UDim2.fromOffset(300, 50), LayoutOrder = 2, Parent = top,
+					Text = string.format("➕ %d. Platz  %s", nextSlot.slots, Config.formatMoney(nextSlot.price)),
+					TextSize = 16, Color = T.Blue, Enabled = money() >= nextSlot.price, Size = UDim2.fromOffset(300, 50), LayoutOrder = 2, Parent = top,
 				}, function()
 					act("PetBuySlot")
 				end)
@@ -15065,12 +15643,11 @@ function Panels.build(ctx)
 				collectionCard(i, group, state)
 			end
 			if #groups == 0 then
-				local empty = new("Frame", { Size = UDim2.new(1, 0, 0, 90), BackgroundColor3 = T.Inset, LayoutOrder = 1, Parent = list }, { Kit.corner(14), Kit.pad(12) })
-				label({ Text = "Du hast noch kein Pet. Öffne ein Ei am Brunnen in der Stadtmitte (Basic Egg ab Unternehmensstufe 3)!", TextWrapped = true, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = empty })
+				local empty = new("Frame", { Name = "Empty", Size = UDim2.new(1, 0, 0, 110), BackgroundColor3 = T.Inset, LayoutOrder = 1, Parent = list }, { Kit.corner(14), Kit.pad(12) })
+				label({ Text = "Du hast noch kein Pet.\nEier öffnest du an den Ei-Ständen am Brunnen in der Stadtmitte (Optionen → 🎪 Markt).", TextWrapped = true, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = empty })
 			end
 		end
 		panel.onClose = function()
-			selectedEgg = nil
 			confirmRelease = nil
 		end
 	end
@@ -15288,7 +15865,7 @@ function Panels.build(ctx)
 end
 
 return Panels
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX26"><Properties><string name="Name">KebabPetFollow</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX27"><Properties><string name="Name">KebabPetFollow</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabPetFollow  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabPetFollow
 
@@ -15751,7 +16328,7 @@ task.spawn(function()
 		refreshFilter()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">KebabUIKit</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">KebabUIKit</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabUIKit  (ModuleScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabUIKit
 
@@ -16159,7 +16736,7 @@ function Kit.updateScale()
 end
 
 return Kit
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX28"><Properties><string name="Name">KebabWorldFX</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX29"><Properties><string name="Name">KebabWorldFX</string><ProtectedString name="Source"><![CDATA[--[[
 	KebabWorldFX  (LocalScript)
 	Ort: StarterPlayer > StarterPlayerScripts > KebabWorldFX
 	(Alternative, falls StarterPlayerScripts in Studio Lite fehlt: StarterGui)
@@ -16189,7 +16766,6 @@ local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
-local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
 local FX = require(script.Parent:WaitForChild("KebabFX"))
 
@@ -16469,38 +17045,6 @@ local function updateCenterPads()
 	end
 end
 
--- Ei-Stationen: Statuszeile pro Spieler (gesperrt / Preis, bezahlbar oder nicht)
-local lastState = nil
-local function updatePetStalls(state)
-	lastState = state
-	local world = Workspace:FindFirstChild("KebabWorld")
-	local plaza = world and world:FindFirstChild("PetPlaza")
-	if not plaza then
-		return
-	end
-	local stage = state.stats and state.stats.stage or 0
-	local money = player:GetAttribute("Money")
-	money = type(money) == "number" and money or (state.money or 0)
-	for _, prompt in plaza:GetDescendants() do
-		local eggId = prompt:IsA("ProximityPrompt") and prompt:GetAttribute("OpenEgg")
-		local egg = eggId and PetConfig.EggsById[eggId]
-		local info = egg and prompt.Parent and prompt.Parent:FindFirstChild("EggInfo")
-		local label = info and info:FindFirstChild("Status")
-		if label and label:IsA("TextLabel") then
-			if PetConfig.eggStatus(egg, stage) == "locked" then
-				label.Text = string.format("🔒 ab Unternehmensstufe %d", egg.requiresStage)
-				label.TextColor3 = Color3.fromRGB(255, 150, 150)
-				prompt.ActionText = "Ei ansehen"
-			else
-				local affordable = money >= egg.price
-				label.Text = Config.formatMoney(egg.price) .. (affordable and "  ✔" or "")
-				label.TextColor3 = affordable and Color3.fromRGB(120, 235, 120) or Color3.fromRGB(255, 225, 90)
-				prompt.ActionText = "Ei öffnen"
-			end
-		end
-	end
-end
-
 remotes:WaitForChild("State").OnClientEvent:Connect(function(state)
 	if type(state) == "table" and state.ready then
 		ownedSet = {}
@@ -16508,7 +17052,6 @@ remotes:WaitForChild("State").OnClientEvent:Connect(function(state)
 			ownedSet[id] = true
 		end
 		updateCenterPads()
-		updatePetStalls(state)
 	end
 end)
 local lastPadUpdate = 0
@@ -16516,9 +17059,6 @@ local padUpdateQueued = false
 local function refreshPadsNow()
 	lastPadUpdate = os.clock()
 	updateCenterPads()
-	if lastState then
-		updatePetStalls(lastState)
-	end
 end
 -- hoechstens einmal pro Sekunde, aber die letzte Aenderung wird immer nachgezogen
 player:GetAttributeChangedSignal("Money"):Connect(function()
@@ -16536,9 +17076,6 @@ task.spawn(function()
 	while true do
 		task.wait(5)
 		updateCenterPads() -- auch nachgeladene (gestreamte) Pads erfassen
-		if lastState then
-			updatePetStalls(lastState)
-		end
 	end
 end)
 

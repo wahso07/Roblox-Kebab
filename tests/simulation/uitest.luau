@@ -54,15 +54,6 @@ for _, columnName in { "MenuLeft", "MenuRight" } do
 					if x.Parent and x:IsDescendantOf(panel) and x.Text ~= "✕" and not special then
 						click(x)
 						clicked += 1
-						-- "Öffnen" eines Eis zeigt die Bestaetigung -> abbrechen
-						local overlay = ui:FindFirstChild("HatchOverlay")
-						if overlay and overlay.Visible then
-							local cancel = overlay:FindFirstChild("Cancel", true)
-							if cancel then
-								click(cancel.Face)
-							end
-							check(not overlay.Visible, "hatch confirm can be cancelled")
-						end
 						if not panel.Visible then
 							break
 						end
@@ -103,17 +94,11 @@ local terminal = Sim.Workspace.KebabWorld.ShopCenter.Maschinen.ShopTerminal
 Sim.triggerPrompt(terminal.ProximityPrompt, alice)
 Sim.advance(0.5)
 check(ui.RobuxPanel.Visible, "terminal opens shop")
--- Ei-Station oeffnet das Pets-Menue mit diesem Ei
+-- Ei-Station: kein Menue-Prompt mehr, Bedienung ueber die Leiste am Stand
 local station = Sim.Workspace.KebabWorld.PetPlaza:FindFirstChild("EggStation_basic")
-check(station ~= nil, "egg station exists")
-if station then
-	local prompt = station:FindFirstChild("EggPrompt", true)
-	check(prompt ~= nil and prompt:GetAttribute("OpenEgg") == "basic", "egg prompt exists")
-	if prompt then
-		Sim.triggerPrompt(prompt, alice)
-		Sim.advance(0.5)
-		check(ui.PetsPanel.Visible and not ui.RobuxPanel.Visible, "egg prompt opens pets panel")
-	end
+check(station ~= nil and station:FindFirstChild("EggPrompt", true) == nil, "egg station without menu prompt")
+for _, panel in openPanels() do
+	panel.Visible = false
 end
 local quizPrompt
 for _, x in Sim.Workspace.KebabWorld.PetPlaza:GetDescendants() do

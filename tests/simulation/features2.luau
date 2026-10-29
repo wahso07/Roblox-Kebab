@@ -106,17 +106,27 @@ end
 local function spendable()
 	return data.Money - data.TotalEarned
 end
+-- Eier gibt es nur direkt am Stand
+local function standAt(eggId)
+	local pedestal = Sim.Workspace.KebabWorld.PetPlaza["EggStation_" .. eggId].Pedestal
+	alice.Character:PivotTo(Sim.CFrame.new(pedestal.Position + Sim.Vector3.new(6, 3, 0)))
+	Sim.advance(0.3)
+end
+standAt("basic")
 local money0 = spendable()
 local count0 = invCount()
+local opened0 = data.Pets.Opened.basic or 0
 local r = invoke("EggHatch", { egg = "basic", requestId = "r-1" })
+r.pet = r.pets and r.pets[1]
 check(r.ok and r.pet and PetConfig.PetsById[r.pet.id].egg == "basic", "hatch basic ok")
 check(spendable() == money0 - PetConfig.EggsById.basic.price, "exact price charged")
 check(invCount() == count0 + 1 and data.Pets.Inventory[r.pet.uid] ~= nil, "pet added as own instance")
-check(data.Pets.Discovered[r.pet.id] and data.Pets.Opened.basic == 1, "discovered + opened counted")
+check(data.Pets.Discovered[r.pet.id] and data.Pets.Opened.basic == opened0 + 1, "discovered + opened counted")
 -- gleiche Anfrage nochmal -> kein zweites Abbuchen, gleiches Ergebnis
 local again = invoke("EggHatch", { egg = "basic", requestId = "r-1" })
-check(again.ok and again.pet.uid == r.pet.uid and spendable() == money0 - PetConfig.EggsById.basic.price and invCount() == count0 + 1, "duplicate request not charged twice")
+check(again.ok and again.pets[1].uid == r.pet.uid and spendable() == money0 - PetConfig.EggsById.basic.price and invCount() == count0 + 1, "duplicate request not charged twice")
 -- zu wenig Geld (Geld direkt vor der Anfrage setzen: passives Einkommen tickt sonst dazwischen)
+standAt("premium")
 Sim.advance(0.2, 0.2)
 data.Money = PetConfig.EggsById.premium.price - 1
 local inv = invCount()
@@ -127,6 +137,7 @@ data.Money = 1e15
 for i = 1, PetConfig.MaxInventory do
 	data.Pets.Inventory["p" .. (50000 + i)] = { Id = "dog", Egg = "basic", Rarity = "Common", Multiplier = 1.05, At = 0 }
 end
+standAt("basic")
 money0 = spendable()
 r = invoke("EggHatch", { egg = "basic", requestId = "r-3" })
 check(not r.ok and spendable() == money0, "full inventory blocks hatch, no charge")
@@ -138,8 +149,9 @@ local tally = {}
 for i = 1, 130 do
 	local res = invoke("EggHatch", { egg = "basic", requestId = "bulk-" .. i })
 	if res.ok then
-		tally[res.pet.id] = (tally[res.pet.id] or 0) + 1
-		check(PetConfig.PetsById[res.pet.id].egg == "basic", "bulk pet from basic")
+		local pet = res.pets[1]
+		tally[pet.id] = (tally[pet.id] or 0) + 1
+		check(PetConfig.PetsById[pet.id].egg == "basic", "bulk pet from basic")
 	else
 		check(false, "bulk hatch failed: " .. tostring(res.message))
 	end
@@ -156,9 +168,17 @@ end
 check(released > 50, "released duplicates (" .. released .. ")")
 -- jedes Ei einmal oeffnen
 for _, egg in PetConfig.Eggs do
+	standAt(egg.id)
 	r = invoke("EggHatch", { egg = egg.id, requestId = "each-" .. egg.id })
-	check(r.ok and PetConfig.PetsById[r.pet.id].egg == egg.id, "hatch " .. egg.id)
+	check(r.ok and PetConfig.PetsById[r.pets[1].id].egg == egg.id, "hatch " .. egg.id)
 end
+-- drei auf einmal (dreifacher Preis), aber nicht am falschen Stand
+money0 = spendable()
+r = invoke("EggHatch", { egg = "basic", requestId = "three-1", count = 3 })
+check(not r.ok and spendable() == money0, "egg of another stand refused")
+standAt("basic")
+r = invoke("EggHatch", { egg = "basic", requestId = "three-2", count = 3 })
+check(r.ok and #r.pets == 3 and spendable() == money0 - 3 * PetConfig.EggsById.basic.price, "three eggs at once for 3x price")
 
 -------------------------------------------------------------------------------
 -- 4) Plaetze, Beste ausruesten, Freilassen, Multiplikator-Deckel
@@ -191,95 +211,60 @@ end
 invoke("PetEquipBest")
 
 -------------------------------------------------------------------------------
--- 5) UI: Ei-Menue, Bestaetigung, Animation, Ergebnis, Ueberspringen
+-- 5) UI am Stand: Animation, Ergebnis, Ueberspringen, Legendary-Meldung
 -------------------------------------------------------------------------------
 local function click(face)
 	Sim.getSignal(face, "Activated"):Fire()
 	Sim.advance(0.2)
 end
-local function holderFace(parent, name)
-	local h = parent:FindFirstChild(name, true)
-	return h and h:FindFirstChild("Face")
-end
 local overlay = ui:FindFirstChild("HatchOverlay")
 check(overlay ~= nil and not overlay.Visible, "hatch overlay exists, hidden")
--- Station-Prompt -> Pets-Menue mit dem Ei
-local station = Sim.Workspace.KebabWorld.PetPlaza.EggStation_premium
-local prompt = station:FindFirstChild("EggPrompt", true)
-Sim.triggerPrompt(prompt, alice)
-Sim.advance(0.5)
-check(ui.PetsPanel.Visible, "station prompt opens pets panel")
-local card = ui.PetsPanel:FindFirstChild("Egg_premium", true)
-check(card ~= nil, "premium egg card shown")
-if card then
-	local chances = 0
-	for _, x in card:GetDescendants() do
-		if x.Name == "Chance" then chances += 1 end
-	end
-	check(chances == 5, "egg card lists 5 chances")
-	click(holderFace(card, "Open"))
-end
-check(overlay.Visible and overlay.Stage.Confirm.Visible and not ui.PetsPanel.Visible, "confirm step shown")
-local confirmCells = 0
-for _, x in overlay.Stage.Confirm:GetDescendants() do
-	if string.sub(x.Name, 1, 7) == "Chance_" then confirmCells += 1 end
-end
-check(confirmCells == 5, "confirm shows all 5 chances")
+standAt("premium")
+check(ui.EggBar.Visible, "egg bar at the premium stand")
 money0 = data.Money
 local earned0 = data.TotalEarned -- passives Einkommen waehrend des Klicks herausrechnen
-click(holderFace(overlay.Stage.Confirm, "Buy"))
-check(data.Money - (data.TotalEarned - earned0) == money0 - PetConfig.EggsById.premium.price, "confirm buys egg")
-check(not overlay.Stage.Result.Visible and overlay.Skip.Visible, "animation running")
-Sim.advance(1.2)
-check(not overlay.Stage.Result.Visible, "still animating after 1.2s")
-Sim.advance(4)
-check(overlay.Stage.Result.Visible, "result shown after animation")
-local nameLabel = overlay.Stage.Result:FindFirstChild("PetName", true)
+click(ui.EggBar.Open1.Face)
+check(data.Money - (data.TotalEarned - earned0) == money0 - PetConfig.EggsById.premium.price, "E buys one premium egg")
+check(overlay.Visible and not overlay.Eggs.Slot1.Info.Visible, "animation running")
+Sim.advance(2.2)
+local nameLabel = overlay.Eggs.Slot1.Info.PetName
 local premiumNames = {}
 for _, id in PetConfig.EggsById.premium.pets do premiumNames[PetConfig.PetsById[id].name] = true end
-check(nameLabel and premiumNames[nameLabel.Text], "result shows hatched premium pet: " .. tostring(nameLabel and nameLabel.Text))
-click(holderFace(overlay.Stage.Result, "Close"))
-check(not overlay.Visible, "close hides overlay")
+check(overlay.Eggs.Slot1.Info.Visible and premiumNames[nameLabel.Text], "result shows hatched premium pet: " .. tostring(nameLabel.Text))
+Sim.advance(4)
+check(not overlay.Visible, "animation closes by itself")
 -- Ueberspringen + erzwungenes Legendary (nur Test-Zufall)
 local zed = Sim.addPlayer("Zed", 7001)
 Sim.advance(3)
+standAt("legendary")
 Pets.setRandomForTests(fixed(10000))
 local logStart = #Sim.remoteLog
-click(ui.MenuLeft.Pets.Face)
-local legendaryCard = ui.PetsPanel:FindFirstChild("Egg_legendary", true)
-click(holderFace(legendaryCard, "Open"))
-click(holderFace(overlay.Stage.Confirm, "Buy"))
+click(ui.EggBar.Open1.Face)
 Pets.setRandomForTests(nil)
-Sim.advance(0.5)
-click(overlay.Skip.Face)
-check(overlay.Stage.Result.Visible, "skip shows result immediately")
-nameLabel = overlay.Stage.Result:FindFirstChild("PetName", true)
-check(nameLabel and nameLabel.Text == PetConfig.PetsById.lion.name, "legendary lion shown")
+Sim.advance(0.3)
+click(overlay.SkipArea)
+Sim.advance(0.1)
+nameLabel = overlay.Eggs.Slot1.Info.PetName
+check(overlay.Eggs.Slot1.Info.Visible and nameLabel.Text == PetConfig.PetsById.lion.name, "skip shows the legendary lion immediately")
 local announced, toastShown = false, false
 for i = logStart + 1, #Sim.remoteLog do
 	local e = Sim.remoteLog[i]
 	if e.remote == "Notify" and e.player == zed and e.args[1].announce and string.find(e.args[1].text, "Sonnenkaiser") then announced = true end
 	check(not (e.remote == "Notify" and e.player == alice and e.args[1].announce), "no self-announcement")
 end
+Sim.advance(1.5)
+check(not overlay.Visible, "legendary result closed after skipping")
 for _, x in ui.Toasts:GetDescendants() do
 	if x.ClassName == "TextLabel" and string.find(x.Text, "LEGENDÄR") then toastShown = true end
 end
 check(announced, "legendary announced to other players")
-check(toastShown, "legendary toast for the player")
--- Ausruesten im Ergebnis-Fenster
-local equipFace = holderFace(overlay.Stage.Result, "Equip")
-check(equipFace ~= nil, "equip button in result")
-click(holderFace(overlay.Stage.Result, "Close"))
+check(toastShown, "legendary toast for the player (after the animation)")
 Sim.removePlayer(zed)
 Sim.advance(2)
--- Sammlung zeigt Gruppen mit Anzahl
+-- Pets-Menue zeigt nur eigene Pets (gruppiert)
 click(ui.MenuLeft.Pets.Face)
-local mineTab
-for _, x in ui.PetsPanel:GetDescendants() do
-	if x.ClassName == "TextButton" and x.Text == "🎒 Meine Pets" then mineTab = x end
-end
-click(mineTab)
 check(ui.PetsPanel:FindFirstChild("Owned_dog", true) ~= nil and ui.PetsPanel:FindFirstChild("Owned_lion", true) ~= nil, "collection lists pets")
+check(ui.PetsPanel:FindFirstChild("Egg_premium", true) == nil, "no egg catalog in the pets panel")
 local closeFace
 for _, x in ui.PetsPanel.Header:GetDescendants() do
 	if x.ClassName == "TextButton" and x.Text == "✕" then closeFace = x end

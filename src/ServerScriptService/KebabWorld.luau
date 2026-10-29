@@ -318,46 +318,16 @@ local function stallFrame(angleDeg: number, radius: number): CFrame
 	return CFrame.lookAt(position, Vector3.new(0, Layout.ISLAND_TOP, 0))
 end
 
--- Infotafel einer Ei-Station: Name, Preis, Freischaltung, 5 Pets mit Chance und Multiplikator
+-- Schild einer Ei-Station: nur Name und Preis. Welche Pets im Ei sind, zeigt
+-- die Karte ueber dem Ei (KebabEggStand, pro Spieler: unbekannte Pets schwarz).
 local function eggBoard(parent: Instance, cf: CFrame, egg, theme)
-	local board = Parts.block(parent, "InfoBoard", cf, Vector3.new(13, 6.5, 0.5), theme.board, theme.boardMaterial)
-	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
-		local gui = Instance.new("SurfaceGui")
-		gui.Name = face == Enum.NormalId.Front and "BoardGui" or "BoardGuiBack"
-		gui.Face = face
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 30
-		gui.LightInfluence = 0
-		gui.MaxDistance = 160
-		gui.Parent = board
-		local layout = Instance.new("UIListLayout")
-		layout.SortOrder = Enum.SortOrder.LayoutOrder
-		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		layout.Parent = gui
-		local function line(order: number, text: string, height: number, color: Color3, font: Enum.Font?)
-			local label = Instance.new("TextLabel")
-			label.Name = "Line" .. order
-			label.LayoutOrder = order
-			label.Size = UDim2.new(0.94, 0, height, 0)
-			label.BackgroundTransparency = 1
-			label.Text = text
-			label.TextScaled = true
-			label.Font = font or Enum.Font.GothamBold
-			label.TextColor3 = color
-			label.TextStrokeTransparency = 0.5
-			label.Parent = gui
-			return label
-		end
-		line(1, "🥚 " .. string.upper(egg.name) .. "  ·  " .. egg.subtitle, 0.17, theme.title, Enum.Font.FredokaOne)
-		line(2, string.format("%s  ·  ab Stufe %d", Config.formatMoney(egg.price), egg.requiresStage), 0.11, Color3.fromRGB(255, 235, 140))
-		for i, petId in egg.pets do
-			local pet = PetConfig.PetsById[petId]
-			local rarity = PetConfig.Rarities[pet.rarity]
-			line(2 + i, string.format("%s  %s  ·  %s  ·  %s", rarity.name, pet.name, PetConfig.chanceText(petId), PetConfig.multiplierText(pet.multiplier)), 0.12, rarity.color)
-		end
-		line(9, "Drop-Chancen sind fest und werden vom Server gezogen.", 0.08, Color3.fromRGB(220, 220, 230), Enum.Font.Gotham)
-	end
-	return board
+	return Parts.sign(parent, "EggSign", cf, Vector3.new(13, 4, 0.5), string.format("🥚 %s\n%s", string.upper(egg.name), Config.formatMoney(egg.price)), {
+		background = theme.board,
+		textColor = theme.title,
+		pixelsPerStud = 24,
+		padding = 0.08,
+		doubleSided = true,
+	})
 end
 
 -- Stil je Ei: Plattform, Saeulen, Dekoration
@@ -395,7 +365,7 @@ local function buildEggStations(root: Instance)
 		Parts.cylinderV(m, "Platform", f * CFrame.new(0, 0.3, 0), 0.6, 14, theme.floor, theme.floorMaterial)
 		Parts.cylinderV(m, "PlatformTrim", f * CFrame.new(0, 0.35, 0), 0.5, 14.6, theme.trim, Enum.Material.Neon, { CanCollide = false })
 		-- Sockel mit Ei (schwebt und dreht sich per KebabWorldFX)
-		local pedestal = Parts.cylinderV(m, "Pedestal", f * CFrame.new(0, 1.8, 0), 2.4, 5, theme.pillar, theme.pillarMaterial)
+		Parts.cylinderV(m, "Pedestal", f * CFrame.new(0, 1.8, 0), 2.4, 5, theme.pillar, theme.pillarMaterial)
 		Parts.cylinderV(m, "PedestalTop", f * CFrame.new(0, 3.1, 0), 0.25, 5.6, theme.trim, Enum.Material.Neon, { CanCollide = false })
 		local eggModel = PetModels.buildEgg(egg.id, 1.5)
 		if eggModel then
@@ -425,48 +395,11 @@ local function buildEggStations(root: Instance)
 		sparkle.LightEmission = 0.8
 		sparkle.Parent = glow
 
-		-- Anzeige ueber dem Ei (wird pro Spieler vom Client gefuellt: Preis / gesperrt)
-		local info = Instance.new("BillboardGui")
-		info.Name = "EggInfo"
-		info.Size = UDim2.fromScale(9, 2.6)
-		info.StudsOffset = Vector3.new(0, 13.5, 0)
-		info.MaxDistance = 90
-		info.LightInfluence = 0
-		info.Parent = pedestal
-		local title = Instance.new("TextLabel")
-		title.Name = "Title"
-		title.Size = UDim2.fromScale(1, 0.55)
-		title.BackgroundTransparency = 1
-		title.Font = Enum.Font.FredokaOne
-		title.TextScaled = true
-		title.TextColor3 = theme.title
-		title.TextStrokeTransparency = 0.2
-		title.Text = egg.name
-		title.Parent = info
-		local status = Instance.new("TextLabel")
-		status.Name = "Status"
-		status.Position = UDim2.fromScale(0, 0.55)
-		status.Size = UDim2.fromScale(1, 0.45)
-		status.BackgroundTransparency = 1
-		status.Font = Enum.Font.GothamBold
-		status.TextScaled = true
-		status.TextColor3 = Color3.fromRGB(255, 225, 90)
-		status.TextStrokeTransparency = 0.3
-		status.Text = string.format("%s · ab Stufe %d", Config.formatMoney(egg.price), egg.requiresStage)
-		status.Parent = info
+		-- Bedienung (E = 1 Ei, R = 3 Eier, T = Auto) und die Pets-Karte ueber dem Ei
+		-- baut der Client (KebabEggStand), sobald man in der Naehe ist.
 
-		-- Interaktion: oeffnet das Hatching-Menue fuer dieses Ei
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "EggPrompt"
-		prompt.ActionText = "Ei ansehen & öffnen"
-		prompt.ObjectText = egg.name
-		prompt.KeyboardKeyCode = Enum.KeyCode.E
-		prompt.MaxActivationDistance = 12
-		prompt.RequiresLineOfSight = false
-		prompt:SetAttribute("OpenEgg", egg.id)
-		prompt.Parent = pedestal
-
-		-- Vorschau der 5 Pets im Halbkreis vor dem Ei, mit Chance darueber
+		-- Vorschau der 5 Pets im Halbkreis vor dem Ei, mit Seltenheit und Chance darueber
+		-- (der Client faerbt Pets, die man noch nicht hat, schwarz)
 		for i, petId in egg.pets do
 			local angle = math.rad(-64 + (i - 1) * 32)
 			local local_ = CFrame.new(math.sin(angle) * 5.4, 0, -math.cos(angle) * 5.4)
@@ -482,6 +415,7 @@ local function buildEggStations(root: Instance)
 				preview.Name = "Preview_" .. petId
 				preview:PivotTo(baseCf)
 				preview:SetAttribute("BaseCFrame", baseCf)
+				preview:SetAttribute("PetId", petId)
 				preview:AddTag("KebabPetDisplay")
 				preview.Parent = m
 			end
@@ -499,7 +433,7 @@ local function buildEggStations(root: Instance)
 			text.TextScaled = true
 			text.TextColor3 = rarity.color
 			text.TextStrokeTransparency = 0.2
-			text.Text = PetConfig.chanceText(petId) .. "  " .. PetConfig.multiplierText(PetConfig.PetsById[petId].multiplier)
+			text.Text = rarity.name .. "  " .. PetConfig.chanceText(petId)
 			text.Parent = chance
 		end
 
@@ -507,7 +441,7 @@ local function buildEggStations(root: Instance)
 		for _, x in { -6, 6 } do
 			Parts.block(m, "BoardPost", f * CFrame.new(x, 7.2, 4.6), Vector3.new(0.6, 13.2, 0.6), theme.pillar, theme.pillarMaterial)
 		end
-		eggBoard(m, f * CFrame.new(0, 10.8, 4.6), egg, theme)
+		eggBoard(m, f * CFrame.new(0, 11.8, 4.6), egg, theme)
 
 		-- Dekoration passend zum Preisniveau
 		if egg.id == "basic" then

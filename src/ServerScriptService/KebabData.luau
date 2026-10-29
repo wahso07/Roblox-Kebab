@@ -76,7 +76,8 @@ function Data.defaultData()
 		Quiz = { Rewarded = {}, NextAt = 0 },
 		-- Pets: Inventory = Exemplare { [uid] = { Id, Egg, Rarity, Multiplier, At } },
 		-- Equipped = Liste ausgeruesteter uids (siehe KebabPets)
-		Pets = { Inventory = {}, Equipped = {}, NextId = 0, SlotUpgrades = 0, Hatched = 0, Opened = {}, Unlocked = {}, Discovered = {} },
+		-- AutoDelete = { [Seltenheit] = true } (am Ei-Stand einstellbar)
+		Pets = { Inventory = {}, Equipped = {}, NextId = 0, SlotUpgrades = 0, Hatched = 0, Opened = {}, Unlocked = {}, Discovered = {}, AutoDelete = {} },
 		-- Tagesbonus: LastDay = UTC-Tag (os.time() // 86400) des letzten Abholens, Streak = Tag 1..7
 		Daily = { LastDay = -1, Streak = 0 },
 	}
@@ -270,6 +271,13 @@ function Data.sanitize(raw: any)
 			for eggId, value in src.Unlocked do
 				if value == true and PetConfig.EggsById[eggId] then
 					pets.Unlocked[eggId] = true
+				end
+			end
+		end
+		if type(src.AutoDelete) == "table" then
+			for rarity, value in src.AutoDelete do
+				if value == true and type(rarity) == "string" and PetConfig.canAutoDelete(rarity) then
+					pets.AutoDelete[rarity] = true
 				end
 			end
 		end

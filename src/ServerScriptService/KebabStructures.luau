@@ -414,7 +414,10 @@ function Builder:hall(x1: number, x2: number, z1: number, z2: number, height: nu
 		local outward = if alongX then Vector3.new(0, 0, dir) else Vector3.new(dir, 0, 0)
 		local point = if alongX then Vector3.new(mid, y0, face) else Vector3.new(face, y0, mid)
 		self:entrance(point, outward, 2 * DOOR_HALF)
+		self:keepClearAround(point, outward, 2 * DOOR_HALF)
 	end
+	-- fuer Einrichtung/Deko (Builder:furnish, Builder:decorateEntrance)
+	self.lastHall = { x1 = x1, x2 = x2, z1 = z1, z2 = z2, y0 = y0, t = t, height = height, front = front, sill = opts.sill or 3, doorSide = doorSide, doorMid = doorMid }
 	-- Dach mit roter Attika
 	local top = y0 + height
 	-- Dach in der Akzentfarbe des Gebaeudes (von oben bunt statt grau)
@@ -434,6 +437,335 @@ function Builder:hall(x1: number, x2: number, z1: number, z2: number, height: nu
 	local lamp = self:glow("CeilingLight", (x1 + x2) / 2 - 3, (x1 + x2) / 2 + 3, top - 0.5, top - 0.2, (z1 + z2) / 2 - 3, (z1 + z2) / 2 + 3, Color3.fromRGB(255, 244, 220))
 	Parts.light(lamp, Color3.fromRGB(255, 240, 215), math.max(x2 - x1, z2 - z1) * 0.7, 1, "spot")
 	return top
+end
+
+-------------------------------------------------------------------------------
+-- Einrichtung & Deko: fuellt Hallen innen (an den Waenden entlang) und stellt
+-- draussen neben den Eingang Pflanzkuebel, Bank und Muelleimer.
+-- Jedes Teil wird nur gesetzt, wenn an der Stelle noch nichts steht und es
+-- nicht im Laufweg des Eingangs liegt (siehe Test geometry_idle.luau).
+-------------------------------------------------------------------------------
+local PLANT_COLORS = { Color3.fromRGB(80, 170, 70), Color3.fromRGB(60, 150, 90), Color3.fromRGB(110, 185, 60) }
+local CRATE_COLORS = { Color3.fromRGB(196, 150, 96), Color3.fromRGB(176, 128, 80), Color3.fromRGB(214, 170, 110) }
+
+-- Achsenparalleler Umriss eines Teils im Rahmen des Grundstuecks
+local function localBounds(frame: CFrame, part: BasePart)
+	local cf = frame:ToObjectSpace(part.CFrame)
+	local s = part.Size
+	local function half(axis: string): number
+		return math.abs(cf.RightVector[axis]) * s.X / 2 + math.abs(cf.UpVector[axis]) * s.Y / 2 + math.abs(cf.LookVector[axis]) * s.Z / 2
+	end
+	local p = cf.Position
+	local hx, hy, hz = half("X"), half("Y"), half("Z")
+	return p.X - hx, p.X + hx, p.Y - hy, p.Y + hy, p.Z - hz, p.Z + hz
+end
+
+-- Umrisse aller Teile, die schon im Modell stehen (einmal erfasst; neue Deko-Stuecke
+-- werden mit Builder:occupy eingetragen – das spart viel Rechenzeit)
+function Builder:scanBounds()
+	local list = {}
+	for _, d in self.model:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(list, { localBounds(self.frame, d) })
+		end
+	end
+	self.bounds = list
+end
+
+function Builder:occupy(x1: number, x2: number, y1: number, y2: number, z1: number, z2: number)
+	if self.bounds then
+		table.insert(self.bounds, { x1, x2, y1, y2, z1, z2 })
+	end
+end
+
+-- Ist der Quader frei (keine Ueberschneidung mit Teilen dieses Modells, nicht im Eingang)?
+function Builder:isFree(x1: number, x2: number, y1: number, y2: number, z1: number, z2: number): boolean
+	local eps = 0.05
+	for _, zone in self.keepClear or {} do
+		if x1 < zone[2] and x2 > zone[1] and z1 < zone[4] and z2 > zone[3] then
+			return false
+		end
+	end
+	if not self.bounds then
+		self:scanBounds()
+	end
+	for _, bounds in self.bounds do
+		if x1 < bounds[2] - eps and x2 > bounds[1] + eps and y1 < bounds[4] - eps and y2 > bounds[3] + eps and z1 < bounds[6] - eps and z2 > bounds[5] + eps then
+			return false
+		end
+	end
+	return true
+end
+
+-- Laufweg vor/hinter einem Eingang freihalten (fuer alle folgenden Deko-Teile)
+function Builder:keepClearAround(point: Vector3, outward: Vector3, width: number)
+	self.keepClear = self.keepClear or {}
+	local side = Vector3.new(-outward.Z, 0, outward.X)
+	local a = point + outward * 5 + side * (width / 2 + 1.5)
+	local c = point - outward * 10 - side * (width / 2 + 1.5)
+	table.insert(self.keepClear, { math.min(a.X, c.X), math.max(a.X, c.X), math.min(a.Z, c.Z), math.max(a.Z, c.Z) })
+end
+
+-- Einzelne Deko-Stuecke (Grundflaeche x1..x2 / z1..z2, stehen auf y)
+local function crateStack(b, x: number, z: number, y: number, seed: number)
+	local n = 1 + seed % 3
+	for i = 1, n do
+		local s = 2.6 - i * 0.25
+		local ox = if i == 2 then 0.3 else 0
+		b:box("Crate", x - s / 2 + ox, x + s / 2 + ox, y + (i - 1) * 2.45, y + (i - 1) * 2.45 + 2.4, z - s / 2, z + s / 2, CRATE_COLORS[(seed + i) % #CRATE_COLORS + 1], Enum.Material.WoodPlanks)
+	end
+end
+
+local function barrels(b, x: number, z: number, y: number, color: Color3)
+	for i, o in { Vector2.new(-0.9, -0.9), Vector2.new(0.9, -0.9), Vector2.new(0, 0.8) } do
+		b:cyl("Barrel", x + o.X, z + o.Y, y, y + 2.8, 1.7, if i == 3 then C.Metal else color, Enum.Material.Metal)
+	end
+end
+
+local function plantPot(b, x: number, z: number, y: number, seed: number)
+	b:cyl("PlantPot", x, z, y, y + 1.6, 2, Color3.fromRGB(176, 88, 62), Enum.Material.Brick)
+	b:ball("Plant", x, y + 2.7, z, 2.6, PLANT_COLORS[seed % #PLANT_COLORS + 1], Enum.Material.Grass, { CanCollide = false })
+end
+
+local function desk(b, x: number, z: number, y: number, alongX: boolean)
+	local w, d = if alongX then 5 else 2.6, if alongX then 2.6 else 5
+	b:box("Desk", x - w / 2, x + w / 2, y + 2.4, y + 2.7, z - d / 2, z + d / 2, C.Wood, Enum.Material.WoodPlanks)
+	b:box("DeskLeg", x - w / 2, x - w / 2 + 0.3, y, y + 2.4, z - d / 2, z - d / 2 + 0.3, C.DarkMetal, Enum.Material.Metal)
+	b:box("DeskLeg", x + w / 2 - 0.3, x + w / 2, y, y + 2.4, z + d / 2 - 0.3, z + d / 2, C.DarkMetal, Enum.Material.Metal)
+	b:box("Monitor", x - 0.8, x + 0.8, y + 2.7, y + 3.9, z - 0.15, z + 0.15, Color3.fromRGB(30, 34, 44), Enum.Material.SmoothPlastic)
+	b:glow("Screen", x - 0.7, x + 0.7, y + 2.8, y + 3.8, z - 0.2, z - 0.16, Color3.fromRGB(110, 190, 255))
+end
+
+-- Regal mit Kisten (laeuft entlang u; alongX = Regal liegt in X-Richtung)
+local function rack(b, x1: number, x2: number, z1: number, z2: number, y: number, seed: number)
+	local color = Color3.fromRGB(230, 120, 40)
+	for _, cx in { x1, x2 - 0.3 } do
+		for _, cz in { z1, z2 - 0.3 } do
+			b:box("RackPost", cx, cx + 0.3, y, y + 7.6, cz, cz + 0.3, color, Enum.Material.Metal)
+		end
+	end
+	for level = 0, 2 do
+		local ly = y + 0.4 + level * 3.4
+		b:box("RackShelf", x1 + 0.02, x2 - 0.02, ly, ly + 0.25, z1 + 0.02, z2 - 0.02, Color3.fromRGB(70, 110, 170), Enum.Material.Metal)
+		if level < 2 then
+			local long = math.max(x2 - x1, z2 - z1)
+			local boxes = math.max(1, math.floor(long / 2.6))
+			for i = 1, boxes do
+				if (i + level + seed) % 4 ~= 0 then
+					local f = (i - 0.5) / boxes
+					local bx = if x2 - x1 >= z2 - z1 then x1 + (x2 - x1) * f else (x1 + x2) / 2
+					local bz = if x2 - x1 >= z2 - z1 then (z1 + z2) / 2 else z1 + (z2 - z1) * f
+					b:box("RackBox", bx - 1, bx + 1, ly + 0.25, ly + 2.2, bz - 0.9, bz + 0.9, CRATE_COLORS[(i + level + seed) % #CRATE_COLORS + 1], Enum.Material.Cardboard)
+				end
+			end
+		end
+	end
+end
+
+-- Offenes Kuechenregal: Pfosten, drei Boeden, darauf bunte Glaeser/Dosen
+local function shelfUnit(b, x1: number, x2: number, z1: number, z2: number, y: number, seed: number)
+	local white = Color3.fromRGB(240, 238, 230)
+	for _, cx in { x1, x2 - 0.25 } do
+		for _, cz in { z1, z2 - 0.25 } do
+			b:box("ShelfPost", cx, cx + 0.25, y, y + 6, cz, cz + 0.25, white)
+		end
+	end
+	local colors = { Color3.fromRGB(220, 60, 50), Color3.fromRGB(250, 200, 60), Color3.fromRGB(110, 180, 80), C.White }
+	local alongX = x2 - x1 >= z2 - z1
+	local long = math.max(x2 - x1, z2 - z1)
+	local count = math.max(1, math.floor((long - 0.6) / 1.2))
+	for level = 0, 2 do
+		local ly = y + 0.5 + level * 2
+		b:box("ShelfBoard", x1 + 0.02, x2 - 0.02, ly, ly + 0.2, z1 + 0.02, z2 - 0.02, white)
+		for i = 1, count do
+			if (i + level + seed) % 5 ~= 0 then
+				local f = (i - 0.5) / count
+				local px = if alongX then x1 + 0.3 + (x2 - x1 - 0.6) * f else (x1 + x2) / 2
+				local pz = if alongX then (z1 + z2) / 2 else z1 + 0.3 + (z2 - z1 - 0.6) * f
+				b:cyl("Jar", px, pz, ly + 0.2, ly + 1.3, 0.8, colors[(i + level + seed) % #colors + 1], Enum.Material.SmoothPlastic, { CanCollide = false })
+			end
+		end
+	end
+end
+
+-- Ein Stueck Deko an eine Wand-Stelle stellen (u = entlang der Wand, d = Abstand zur Innenseite)
+local PROP_SETS = {
+	industrial = { "rack", "crates", "barrels", "rack", "crates" },
+	food = { "shelf", "plant", "crates", "shelf", "barrels" },
+	office = { "desk", "plant", "desk", "cabinet", "plant" },
+	shop = { "plant", "shelf", "plant", "crates" },
+}
+
+function Builder:furnish(kind: string)
+	local hall = self.lastHall
+	if not hall then
+		return
+	end
+	local set = PROP_SETS[kind] or PROP_SETS.industrial
+	self:scanBounds()
+	local y = hall.y0
+	local t = hall.t
+	local ix1, ix2, iz1, iz2 = hall.x1 + t + 0.3, hall.x2 - t - 0.3, hall.z1 + t + 0.3, hall.z2 - t - 0.3
+	local placed = 0
+	local seed = math.floor(math.abs(hall.x1 + hall.z1)) % 7
+	for _, side in { "-x", "+x", "-z", "+z" } do
+		if side ~= hall.front or hall.sill and hall.sill >= 8 then
+			local alongX = side == "-z" or side == "+z"
+			local u1, u2 = if alongX then ix1 else iz1, if alongX then ix2 else iz2
+			local depth = 3.2
+			local u = u1 + 4
+			local i = seed
+			while u < u2 - 4 do
+				i += 1
+				local prop = set[i % #set + 1]
+				local length = if prop == "rack" then 9 elseif prop == "shelf" then 6 elseif prop == "desk" then 6 else 3.4
+				local a1, a2 = u, u + length
+				local d1, d2
+				if side == "-x" then
+					d1, d2 = ix1, ix1 + depth
+				elseif side == "+x" then
+					d1, d2 = ix2 - depth, ix2
+				elseif side == "-z" then
+					d1, d2 = iz1, iz1 + depth
+				else
+					d1, d2 = iz2 - depth, iz2
+				end
+				local bx1, bx2, bz1, bz2
+				if alongX then
+					bx1, bx2, bz1, bz2 = a1, a2, d1, d2
+				else
+					bx1, bx2, bz1, bz2 = d1, d2, a1, a2
+				end
+				local height = if prop == "rack" then 8 elseif prop == "shelf" or prop == "cabinet" then 6.2 else 4.5
+				if a2 < u2 and self:isFree(bx1, bx2, y, y + height, bz1, bz2) then
+					local cx, cz = (bx1 + bx2) / 2, (bz1 + bz2) / 2
+					if prop == "rack" then
+						rack(self, bx1, bx2, bz1, bz2, y, i)
+					elseif prop == "shelf" then
+						shelfUnit(self, bx1 + (if alongX then 0 else 0.8), bx2 - (if alongX then 0 else 0.8), bz1 + (if alongX then 0.8 else 0), bz2 - (if alongX then 0.8 else 0), y, i)
+					elseif prop == "crates" then
+						crateStack(self, cx, cz, y, i)
+					elseif prop == "barrels" then
+						barrels(self, cx, cz, y, if i % 2 == 0 then C.Red else C.Blue)
+					elseif prop == "plant" then
+						plantPot(self, cx, cz, y, i)
+					elseif prop == "desk" then
+						desk(self, cx, cz, y, alongX)
+					elseif prop == "cabinet" then
+						self:box("Cabinet", bx1 + 0.4, bx2 - 0.4, y, y + 6, bz1 + 0.4, bz2 - 0.4, Color3.fromRGB(150, 156, 170), Enum.Material.Metal)
+					end
+					self:occupy(bx1, bx2, y, y + height, bz1, bz2)
+					placed += 1
+				end
+				u = a2 + 2.5
+			end
+		end
+	end
+	-- Haengelampen und Bodenmarkierungen in grossen Hallen
+	local w, d = ix2 - ix1, iz2 - iz1
+	-- Mitte grosser Industriehallen: Paletten mit Kisten und ein Gabelstapler
+	if kind == "industrial" and w > 30 and d > 30 then
+		local forklift = false
+		for _, fx in { 0.3, 0.5, 0.7 } do
+			for _, fz in { 0.35, 0.65 } do
+				local px, pz = ix1 + w * fx, iz1 + d * fz
+				if not forklift and self:isFree(px - 3, px + 3, y, y + 5, pz - 2, pz + 2) then
+					forklift = true
+					self:occupy(px - 3, px + 3, y, y + 5, pz - 2, pz + 2)
+					self:box("ForkliftBody", px - 1.6, px + 1.6, y + 0.8, y + 2.6, pz - 1.3, pz + 1.3, C.Yellow, Enum.Material.SmoothPlastic)
+					self:box("ForkliftSeat", px - 0.4, px + 1, y + 2.6, y + 3.4, pz - 0.7, pz + 0.7, C.Black)
+					self:box("ForkliftCage", px - 0.6, px + 1.5, y + 4.6, y + 4.8, pz - 1.2, pz + 1.2, C.DarkMetal, Enum.Material.Metal)
+					for _, cz in { -1.1, 1.1 } do
+						self:box("ForkliftPost", px + 1.3, px + 1.5, y + 2.6, y + 4.6, pz + cz - 0.1, pz + cz + 0.1, C.DarkMetal, Enum.Material.Metal)
+						self:box("Fork", px - 3, px - 1.6, y + 0.3, y + 0.5, pz + cz * 0.6 - 0.2, pz + cz * 0.6 + 0.2, C.DarkMetal, Enum.Material.Metal)
+					end
+					self:box("ForkliftMast", px - 1.9, px - 1.6, y + 0.3, y + 4.8, pz - 1, pz + 1, C.DarkMetal, Enum.Material.Metal)
+					for _, wx in { -1, 1 } do
+						for _, wz in { -1.35, 1.35 } do
+							self:cyl("ForkliftWheel", px + wx, pz + wz, y, y + 1.3, 1.3, C.Black, Enum.Material.SmoothPlastic)
+						end
+					end
+				elseif self:isFree(px - 2.4, px + 2.4, y, y + 5, pz - 2.4, pz + 2.4) then
+					self:occupy(px - 2.4, px + 2.4, y, y + 5, pz - 2.4, pz + 2.4)
+					self:box("Pallet", px - 2.2, px + 2.2, y, y + 0.6, pz - 2.2, pz + 2.2, C.Wood, Enum.Material.WoodPlanks)
+					for i, o in { Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1), Vector2.new(1, 1) } do
+						self:box("PalletBox", px + o.X - 0.95, px + o.X + 0.95, y + 0.6, y + 2.5, pz + o.Y - 0.95, pz + o.Y + 0.95, CRATE_COLORS[i % #CRATE_COLORS + 1], Enum.Material.Cardboard)
+					end
+					self:box("PalletBox", px - 0.95, px + 0.95, y + 2.5, y + 4.4, pz - 0.95, pz + 0.95, CRATE_COLORS[2], Enum.Material.Cardboard)
+				end
+			end
+		end
+	end
+	if w > 30 and d > 30 and hall.height >= 12 then
+		for _, fx in { 0.3, 0.7 } do
+			for _, fz in { 0.3, 0.7 } do
+				local lx, lz = ix1 + w * fx, iz1 + d * fz
+				local top = y + hall.height
+				if self:isFree(lx - 1.4, lx + 1.4, top - 4, top - 0.01, lz - 1.4, lz + 1.4) then
+					self:occupy(lx - 1.4, lx + 1.4, top - 4, top - 0.01, lz - 1.4, lz + 1.4)
+					self:box("LampCable", lx - 0.08, lx + 0.08, top - 3, top - 0.01, lz - 0.08, lz + 0.08, C.DarkMetal, Enum.Material.Metal, { CanCollide = false })
+					local shade = self:cyl("LampShade", lx, lz, top - 3.6, top - 3, 2.6, Color3.fromRGB(60, 64, 74), Enum.Material.Metal, { CanCollide = false })
+					local bulb = self:glow("LampBulb", lx - 0.6, lx + 0.6, top - 3.75, top - 3.6, lz - 0.6, lz + 0.6, Color3.fromRGB(255, 244, 214))
+					bulb:AddTag("KebabLampBulb")
+					shade.CastShadow = false
+				end
+			end
+		end
+		if kind == "industrial" then
+			-- gelbe Laufweg-Markierung (flach, ohne Kollision)
+			local my = y + 0.02
+			for _, line in { { ix1 + 4.5, ix2 - 4.5, iz1 + 4.5, iz1 + 4.8 }, { ix1 + 4.5, ix2 - 4.5, iz2 - 4.8, iz2 - 4.5 } } do
+				if self:isFree(line[1], line[2], my, my + 0.04, line[3], line[4]) then
+					self:box("FloorLine", line[1], line[2], my, my + 0.04, line[3], line[4], C.Yellow, Enum.Material.SmoothPlastic, { CanCollide = false, CastShadow = false })
+				end
+			end
+		end
+	end
+	return placed
+end
+
+-- Draussen neben dem Eingang: Pflanzkuebel links/rechts, Bank, Muelleimer
+function Builder:decorateEntrance(seed: number?)
+	local hall = self.lastHall
+	if not hall or not hall.doorSide then
+		return
+	end
+	local side = hall.doorSide
+	local alongX = side == "-z" or side == "+z"
+	local face = (side == "-x" and hall.x1) or (side == "+x" and hall.x2) or (side == "-z" and hall.z1) or hall.z2
+	local dir = (side == "-x" or side == "-z") and -1 or 1
+	local y = FLOOR
+	local function at(u: number, dist: number): (number, number)
+		local f = face + dir * dist
+		if alongX then
+			return u, f
+		end
+		return f, u
+	end
+	local mid = hall.doorMid
+	self:scanBounds()
+	for i, offset in { -6.5, 6.5 } do
+		local x, z = at(mid + offset, 1.8)
+		if self:isFree(x - 1.2, x + 1.2, y, y + 4, z - 1.2, z + 1.2) then
+			self:occupy(x - 1.2, x + 1.2, y, y + 4, z - 1.2, z + 1.2)
+			plantPot(self, x, z, y, (seed or 0) + i)
+		end
+	end
+	local bx, bz = at(mid + 11, 1.6)
+	local w = 2.2
+	local bx1, bx2 = if alongX then bx - w else bx - 0.7, if alongX then bx + w else bx + 0.7
+	local bz1, bz2 = if alongX then bz - 0.7 else bz - w, if alongX then bz + 0.7 else bz + w
+	if self:isFree(bx1, bx2, y, y + 3, bz1, bz2) then
+		self:occupy(bx1, bx2, y, y + 3, bz1, bz2)
+		self:box("BenchSeat", bx1, bx2, y + 1.6, y + 1.9, bz1, bz2, C.Wood, Enum.Material.WoodPlanks)
+		self:box("BenchLeg", bx1, bx1 + 0.4, y, y + 1.6, bz1, bz2, C.DarkMetal, Enum.Material.Metal)
+		self:box("BenchLeg", bx2 - 0.4, bx2, y, y + 1.6, bz1, bz2, C.DarkMetal, Enum.Material.Metal)
+	end
+	local tx, tz = at(mid - 10.5, 1.4)
+	if self:isFree(tx - 0.8, tx + 0.8, y, y + 2.6, tz - 0.8, tz + 0.8) then
+		self:cyl("TrashBin", tx, tz, y, y + 2.4, 1.5, Color3.fromRGB(50, 120, 70), Enum.Material.Metal)
+		self:cyl("TrashLid", tx, tz, y + 2.4, y + 2.6, 1.7, C.DarkMetal, Enum.Material.Metal)
+	end
 end
 
 -- Rolltor in einer Wand
@@ -866,6 +1198,9 @@ local function buildKitchen(b, ctx)
 		b:box("SneezeGuard", -127.2, -126.8, y + 4.2, y + 6.5, 214.5, 229.5, C.Glass, Enum.Material.Glass, { Transparency = 0.5 })
 	end
 	b:chimney(-140, 230, top + 1, 7, 2.6)
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("food")
+	b:decorateEntrance()
 	return true
 end
 
@@ -916,6 +1251,9 @@ local function buildDriveThru(b, ctx)
 	b:sign("DriveMenu", z.x1 + 16.6, FLOOR + 8, 104.5, 8, 4, "MENÜ", "-x", { background = C.Black, textColor = C.Yellow, pixelsPerStud = 25 })
 	-- Ein Auto wartet am Schalter
 	b:car(b:cf(z.x1 + 7, Layout.ROAD_TOP, 70), Color3.fromRGB(40, 110, 200))
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("food")
+	b:decorateEntrance()
 	return true
 end
 
@@ -943,6 +1281,9 @@ local function buildColdStorage(b, ctx)
 		b:box("Pallet", px - 4, px + 4, FLOOR, FLOOR + 0.8, pz + 1, pz + 5, C.Wood, Enum.Material.WoodPlanks)
 		b:box("Crates", px - 3.6, px + 3.6, FLOOR + 0.8, FLOOR + 4, pz + 1.4, pz + 4.6, color, Enum.Material.Cardboard)
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -961,6 +1302,8 @@ local function buildProduction(b, ctx)
 		b:cyl("GrinderHopper", x1 + 8, 281, y + 7, y + 10, 5, C.Metal, Enum.Material.Metal)
 		b:box("Seasoner", x2 - 14, x2 - 6, y, y + 6, 298, 316, C.Red, Enum.Material.Metal)
 		b:chimney(x1 + 12, z.z2 - 8, top + 1, 9, 3)
+		b:furnish("food")
+		b:decorateEntrance(1)
 	end
 	if ctx.owned.bread_oven then
 		built = true
@@ -976,6 +1319,8 @@ local function buildProduction(b, ctx)
 		b:box("DoughMixer", -100, -90, y, y + 6, 266, 276, C.Metal, Enum.Material.Metal)
 		b:cyl("MixerBowl", -95, 271, y + 6, y + 8, 7, C.Metal, Enum.Material.Metal)
 		b:chimney(-160, z.z2 - 8, top + 1, 10, 3)
+		b:furnish("food")
+		b:decorateEntrance(2)
 	end
 	return built
 end
@@ -1005,6 +1350,9 @@ local function buildFactory(b, ctx)
 		b:conveyor(z.x1 + 56, z.x2 - 45, 230, 234, y + 4, C.Cream, Vector3.new(3, 2.4, 3))
 		b:conveyor(z.x1 + 56, z.x2 - 45, 270, 274, y + 4, C.Cream, Vector3.new(3, 2.4, 3))
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -1020,6 +1368,9 @@ local function buildPackaging(b, ctx)
 			b:box("BoxStack", z.x1 + 10 + i * 8, z.x1 + 16 + i * 8, y, y + 4, 160 + j * 8, 166 + j * 8, Color3.fromRGB(190, 150, 100), Enum.Material.Cardboard)
 		end
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -1050,6 +1401,9 @@ local function buildWarehouse(b, ctx)
 	-- Gabelstapler
 	b:box("ForkliftBody", z.x1 + 20, z.x1 + 26, y, y + 4, 274, 282, C.Yellow)
 	b:box("ForkliftMast", z.x1 + 18.5, z.x1 + 19.5, y, y + 9, 275, 281, C.DarkMetal, Enum.Material.Metal)
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -1087,6 +1441,9 @@ local function buildDock(b, ctx)
 			truck:SetAttribute("TruckId", id)
 		end
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -1107,6 +1464,9 @@ local function buildHub(b, ctx)
 			Parts.cylinderH(b.model, "ScooterWheel", b:cf(x, FLOOR + 0.9, wz), 0.6, 1.6, C.Black)
 		end
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 
@@ -1227,6 +1587,9 @@ local function buildBranch(b, ctx, zoneName: string, title: string, front: strin
 		local px = frontX + dir * 6
 		b:figure(b:cf(px, FLOOR, pz) * (dir > 0 and FACING["-x"] or FACING["+x"]), shirt, nil)
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("shop")
+	b:decorateEntrance(3)
 	return true
 end
 
@@ -1243,6 +1606,9 @@ local function buildMegaFactory(b, ctx)
 	for i = 0, 4 do
 		b:box("Press", z.x1 + 30 + i * 45, z.x1 + 42 + i * 45, y, y + 16, 478, 490, Color3.fromRGB(70, 120, 180), Enum.Material.DiamondPlate)
 	end
+	-- Einrichtung innen, Deko am Eingang
+	b:furnish("industrial")
+	b:decorateEntrance()
 	return true
 end
 

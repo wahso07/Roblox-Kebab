@@ -345,10 +345,8 @@ function Earners.buyLevels(player: Player, earnerId: any, count: number?): (bool
 	deps.Economy.addXP(player, n, "level")
 	Earners.recompute(player)
 	deps.Remotes.Effect:FireClient(player, { kind = "earnerLevel", earnerId = earnerId, level = level + n, plotIndex = deps.Plots.getIndex(player) })
-	-- Meilenstein: jede 25. Stufe verdoppelt den Wert
-	if (level + n) // 25 > level // 25 then
-		deps.Economy.notify(player, string.format("⚡ %s Stufe %d: Verdienst verdoppelt!", earner.name, ((level + n) // 25) * 25), "level")
-	end
+	-- (jede 25. Stufe verdoppelt den Wert – ohne eigene Meldung: Hinweise zu
+	-- Stufen gibt es nur im Tutorial, die Anzeige ueber der Station zeigt den neuen Wert)
 	deps.Tutorial.onPurchase(player, "level:" .. earnerId)
 	deps.Quests.refresh(player)
 	deps.Economy.pushState(player)

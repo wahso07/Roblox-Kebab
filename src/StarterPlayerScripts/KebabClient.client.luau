@@ -29,6 +29,7 @@ local Panels = require(script.Parent:WaitForChild("KebabPanels"))
 local Hatch = require(script.Parent:WaitForChild("KebabHatch"))
 local FX = require(script.Parent:WaitForChild("KebabFX"))
 local EarnerBoards = require(script.Parent:WaitForChild("KebabEarnerBoards"))
+local EggStand = require(script.Parent:WaitForChild("KebabEggStand"))
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local remotes = ReplicatedStorage:WaitForChild("KebabRemotes")
 local Request = remotes:WaitForChild("Request") :: RemoteFunction
@@ -310,21 +311,11 @@ local ctx = {
 		FX.confetti(24)
 		FX.sound("reward")
 	end,
-	-- Ei-Menue (Phase 1) oeffnen; die Ziehung macht der Server
-	hatchConfirm = function(eggId: string)
-		closePanels()
-		Hatch.confirm(eggId)
-	end,
+	windowOpen = windowOpen,
 }
 panels = Panels.build(ctx)
 Hatch.init({
 	gui = gui,
-	request = request,
-	toast = toast,
-	money = money,
-	getState = function()
-		return state
-	end,
 	settings = function()
 		return settings
 	end,
@@ -335,6 +326,8 @@ Hatch.init({
 FX.attachGui(gui, { money = moneyPill, level = levelPill })
 -- Anzeigen ueber den Geschaefts-Stationen
 EarnerBoards.init(ctx)
+-- Ei-Staende am Brunnen: Karte mit Pets (unbekannte schwarz), E/R/T, Auto-Delete
+EggStand.init(ctx)
 
 -------------------------------------------------------------------------------
 -- Teleport mit Blende (Heim / Markt / Tutorial-Ziel)
@@ -409,7 +402,7 @@ menuButton(leftMenu, 1, "🛒", "Shop", T.Red, function()
 	openPanel("Robux")
 end)
 menuButton(leftMenu, 2, "🐾", "Pets", T.Blue, function()
-	openPanel("Pets", { tab = "eggs" })
+	openPanel("Pets")
 end)
 menuButton(leftMenu, 3, "🔁", "Rebirth", T.Purple, function()
 	openPanel("Rebirth")
@@ -601,7 +594,6 @@ local stepStarted = os.clock()
 local hintShown: { [string]: boolean } = {}
 -- seit wann ist der naechste Kauf bezahlbar? (fuer die Kaufkraft-Erinnerung)
 local affordableGoal: string? = nil
-local affordableAt = 0
 local affordHinted: { [string]: boolean } = {}
 
 local function standLevel(): number
@@ -646,7 +638,7 @@ local function updateTutorialUI()
 			dot.BackgroundColor3 = if i < index then T.Green elseif i == index then T.Gold else T.Inset
 		end
 	end
-	nextPill.Visible = state ~= nil and not tutorialActive()
+	nextPill.Visible = state ~= nil and not tutorialActive() and EggStand.activeEgg() == nil
 	refreshArrow()
 end
 
@@ -662,6 +654,12 @@ end
 task.spawn(function()
 	while true do
 		task.wait(1)
+		-- gekaufte Gebaeude vergessen: nach einem Rebirth kommt die Meldung wieder
+		for id in affordHinted do
+			if owned[id] then
+				affordHinted[id] = nil
+			end
+		end
 		local step = tutorialStep
 		if step and step >= 2 and step <= 4 then
 			local waited = os.clock() - stepStarted
@@ -672,14 +670,17 @@ task.spawn(function()
 			elseif step == 4 and waited > 20 then
 				showHint("upgrade", "Tipp: Einfach draufstellen – solange du stehen bleibst, kauft das Feld Stufe um Stufe.")
 			end
-		elseif not tutorialActive() and not windowOpen() then
-			-- naechster Kauf ist schon laenger bezahlbar -> einmal freundlich erinnern
-			-- (nicht, solange ein Fenster offen ist – der Hinweis wuerde es verdecken)
-			local item = Config.nextGoal(owned)
-			if item and affordableGoal == item.id and os.clock() - affordableAt > 12 and not affordHinted[item.id] and money() >= item.price then
-				affordHinted[item.id] = true
-				toast(string.format("Du kannst dir jetzt „%s“ leisten! Tippe unten auf 📍 – ein Pfeil zeigt dir den Weg.", item.name), "hint")
-				FX.pulse(navFace, 0.25)
+		elseif not tutorialActive() and not windowOpen() and not Hatch.isOpen() then
+			-- Nur fuer NEUE GEBAEUDE (Geschaeft freischalten) eine kleine Meldung,
+			-- sobald man es bezahlen kann – einmal je Gebaeude, kein Stufen-Hinweis.
+			for _, item in Config.Items do
+				if item.role == "unlock" and not affordHinted[item.id] and Config.itemStatus(item, owned) == "available" and money() >= item.price then
+					affordHinted[item.id] = true
+					local earner = Config.EarnersById[item.earner]
+					toast(string.format("🏗️ Neues Gebäude freischaltbar: %s %s – tippe unten auf 📍.", earner and earner.icon or "", item.name), "info")
+					FX.pulse(navFace, 0.25)
+					break
+				end
 			end
 		end
 	end
@@ -793,7 +794,7 @@ end
 
 local function updateNextPill()
 	local item = Config.nextGoal(owned)
-	nextPill.Visible = state ~= nil and not tutorialActive()
+	nextPill.Visible = state ~= nil and not tutorialActive() and EggStand.activeEgg() == nil
 	if item then
 		local current = money()
 		local affordable = current >= item.price
@@ -803,7 +804,6 @@ local function updateNextPill()
 		if affordable then
 			if affordableGoal ~= item.id then
 				affordableGoal = item.id
-				affordableAt = os.clock()
 				FX.pulse(nextPill, 0.06)
 			end
 		else
@@ -818,6 +818,17 @@ local function updateNextPill()
 		navControl.Holder.Visible = false
 	end
 end
+
+-- Aufgeraeumt: am Ei-Stand kein "Naechster Kauf", waehrend des Schluepfens keine Meldungen
+local wasAtStand = false
+RunService.Heartbeat:Connect(function()
+	local atStand = EggStand.activeEgg() ~= nil
+	if atStand ~= wasAtStand then
+		wasAtStand = atStand
+		updateNextPill()
+	end
+	toastHolder.Visible = not Hatch.isOpen()
+end)
 
 navFace.Activated:Connect(function()
 	local item = Config.nextGoal(owned)
@@ -886,7 +897,7 @@ local function updateMoney(newMoney: number)
 	if diff > 0 then
 		moneyLabel.TextColor3 = Color3.fromRGB(205, 255, 185)
 		Kit.tween(moneyLabel, 0.5, { TextColor3 = T.Money })
-		local coinScale = coin:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = coin })
+		local coinScale = coin:FindFirstChildOfClass("UIScale") or new("UIScale", { Scale = 1, Parent = coin })
 		coinScale.Scale = 1.18
 		Kit.tween(coinScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 		-- "+$" nur fuer groessere Betraege und nicht oefter als alle 0,4 s
@@ -950,6 +961,7 @@ task.spawn(function()
 end)
 
 local function applyState(newState)
+	task.defer(EggStand.refresh)
 	if type(newState) ~= "table" or not newState.ready then
 		return
 	end
@@ -1174,15 +1186,8 @@ player:GetAttributeChangedSignal("Money"):Connect(function()
 end)
 player:GetAttributeChangedSignal("XP"):Connect(updateXP)
 
--- Knoepfe in der Welt: Ei-Stationen, Quiz-Stand
+-- Knoepfe in der Welt: Quiz-Stand, Shop-Terminal (Ei-Staende: KebabEggStand)
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
-	local eggId = prompt:GetAttribute("OpenEgg")
-	if type(eggId) == "string" then
-		if not Hatch.isOpen() then
-			openPanel("Pets", { egg = eggId })
-		end
-		return
-	end
 	if prompt:GetAttribute("OpenQuiz") then
 		openPanel("Quiz", {})
 	elseif prompt:GetAttribute("OpenShopTab") then

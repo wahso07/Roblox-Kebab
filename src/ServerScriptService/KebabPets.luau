@@ -3,11 +3,12 @@
 	Ort: ServerScriptService > KebabPets
 
 	Egg-/Pet-System – ALLES serverseitig:
-	  * Ei kaufen & oeffnen (hatch): Ei gueltig? freigeschaltet (Stufe)? Platz im
-	    Inventar? genug Geld? -> Preis abbuchen -> gewichtete Zufallsziehung mit
-	    den Gewichten aus KebabPetConfig (Summe 10000 = 100 %) -> neues
-	    Pet-Exemplar mit eigener ID ins Inventar -> Ergebnis an den Client.
-	    Der Client spielt danach nur noch die Animation fuer DIESES Ergebnis ab.
+	  * Ei kaufen & oeffnen (hatch) – nur direkt am Ei-Stand, 1 oder 3 Eier:
+	    Ei gueltig? nah genug am Stand? Platz im Inventar? genug Geld? ->
+	    Preis abbuchen -> je Ei gewichtete Zufallsziehung mit den Gewichten aus
+	    KebabPetConfig (Summe 10000 = 100 %) -> neue Pet-Exemplare ins Inventar
+	    (ausser Seltenheiten, die der Spieler automatisch loeschen laesst)
+	    -> Ergebnis an den Client, der nur noch die Animation dafuer zeigt.
 	  * Schutz: pro Spieler immer nur eine Ziehung gleichzeitig, Anfrage-ID
 	    (requestId) wird gemerkt -> ein wiederholt gesendeter Kauf wird nicht
 	    doppelt abgebucht/ausgezahlt, sondern liefert dasselbe Ergebnis.
@@ -24,12 +25,13 @@
 	     die aktuelle Konfiguration, damit Balancing-Aenderungen alle Pets
 	     gleich betreffen)
 	  Equipped = { uid, ... }, NextId, SlotUpgrades, Hatched,
-	  Opened = { [eggId] = Anzahl }, Unlocked = { [eggId] = true },
-	  Discovered = { [petId] = true }
+	  Opened = { [eggId] = Anzahl }, Unlocked = { [eggId] = true } (schon geoeffnet),
+	  Discovered = { [petId] = true }, AutoDelete = { [Seltenheit] = true }
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
@@ -109,23 +111,26 @@ function Pets.multiplierFor(player: Player): number
 	return PetConfig.totalMultiplier(equippedIds(data))
 end
 
-local function stageOf(player: Player): number
-	local stats = deps.Economy.getStats(player)
-	return stats and stats.stage or 0
+-- Mitte des Ei-Stands (Sockel) in der Welt
+local function standPosition(eggId: string): Vector3?
+	local world = Workspace:FindFirstChild("KebabWorld")
+	local plaza = world and world:FindFirstChild("PetPlaza")
+	local station = plaza and plaza:FindFirstChild("EggStation_" .. eggId)
+	local pedestal = station and station:FindFirstChild("Pedestal")
+	return if pedestal and pedestal:IsA("BasePart") then pedestal.Position else nil
 end
 
--- Eier, deren Stufe erreicht ist, dauerhaft als freigeschaltet merken
-local function updateUnlocks(player: Player, data, announce: boolean)
-	local stage = stageOf(player)
-	for _, egg in PetConfig.Eggs do
-		if stage >= egg.requiresStage and not data.Pets.Unlocked[egg.id] then
-			data.Pets.Unlocked[egg.id] = true
-			if announce then
-				deps.Economy.notify(player, "🥚 Neues Ei freigeschaltet: " .. egg.name .. " – am Brunnen in der Stadtmitte!", "success")
-			end
-		end
+local function nearStand(player: Player, eggId: string): boolean
+	local position = standPosition(eggId)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not position or not root or not root:IsA("BasePart") then
+		return false
 	end
+	local offset = root.Position - position
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude <= PetConfig.StandRange and math.abs(offset.Y) < 20
 end
+Pets.nearStand = nearStand
 
 -- Attribut fuer die Darstellung setzen und Boni neu berechnen
 function Pets.apply(player: Player)
@@ -159,12 +164,15 @@ function Pets.snapshot(player: Player)
 			})
 		end
 	end
-	local unlocked, discovered = {}, {}
+	local unlocked, discovered, autoDelete = {}, {}, {}
 	for id in data.Pets.Unlocked do
 		table.insert(unlocked, id)
 	end
 	for id in data.Pets.Discovered do
 		table.insert(discovered, id)
+	end
+	for rarity in data.Pets.AutoDelete do
+		table.insert(autoDelete, rarity)
 	end
 	return {
 		inventory = inventory,
@@ -174,6 +182,7 @@ function Pets.snapshot(player: Player)
 		multiplier = PetConfig.totalMultiplier(equippedIds(data)),
 		unlocked = unlocked,
 		discovered = discovered,
+		autoDelete = autoDelete,
 		hatched = data.Pets.Hatched,
 		opened = table.clone(data.Pets.Opened),
 		count = #inventory,
@@ -201,7 +210,8 @@ local function remember(player: Player, requestId: string?, result)
 	return result
 end
 
-function Pets.hatch(player: Player, eggId: any, requestId: any)
+-- count = 1 oder 3 (PetConfig.OpenCounts). Ergebnis: { ok, egg, count, pets = { ... }, money }
+function Pets.hatch(player: Player, eggId: any, requestId: any, count: any)
 	if type(requestId) ~= "string" or #requestId == 0 or #requestId > 40 then
 		requestId = nil
 	end
@@ -214,70 +224,105 @@ function Pets.hatch(player: Player, eggId: any, requestId: any)
 	if not egg then
 		return { ok = false, message = "Unbekanntes Ei." }
 	end
+	local n = if count == nil then 1 else count
+	if type(n) ~= "number" or not table.find(PetConfig.OpenCounts, n) then
+		return { ok = false, message = "Ungültige Anzahl." }
+	end
 	local data = deps.Data.get(player)
-	local stats = deps.Economy.getStats(player)
-	if not data or not stats then
+	if not data then
 		return { ok = false, message = "Dein Spielstand wird noch geladen." }
 	end
 	if busy[player] then
 		return { ok = false, message = "Ein Ei wird gerade geöffnet." }
 	end
-	if stats.stage < egg.requiresStage then
-		return { ok = false, message = string.format("%s wird ab Unternehmensstufe %d freigeschaltet.", egg.name, egg.requiresStage) }
+	if not nearStand(player, egg.id) then
+		return { ok = false, message = "Geh zum Ei-Stand am Brunnen, um das " .. egg.name .. " zu öffnen." }
 	end
-	if countInventory(data) >= PetConfig.MaxInventory then
-		return { ok = false, message = string.format("Dein Pet-Inventar ist voll (%d). Lass Pets frei, um Platz zu schaffen.", PetConfig.MaxInventory) }
+	if countInventory(data) + n > PetConfig.MaxInventory then
+		return { ok = false, message = string.format("Dein Pet-Inventar ist voll (%d). Lass Pets frei oder stelle Auto-Delete ein.", PetConfig.MaxInventory) }
 	end
+	local price = egg.price * n
 	busy[player] = true
 	-- Abbuchen und Ziehen ohne Unterbrechung (kein yield dazwischen)
-	if not deps.Economy.spend(player, egg.price) then
+	if not deps.Economy.spend(player, price) then
 		busy[player] = nil
-		return { ok = false, message = string.format("Nicht genug Geld: %s kostet %s.", egg.name, Config.formatMoney(egg.price)) }
+		return { ok = false, message = string.format("Nicht genug Geld: %d× %s kostet %s.", n, egg.name, Config.formatMoney(price)) }
 	end
-	local petId = Pets.roll(egg.id) :: string
-	local pet = PetConfig.PetsById[petId]
-	data.Pets.NextId += 1
-	local uid = "p" .. data.Pets.NextId
-	data.Pets.Inventory[uid] = { Id = petId, Egg = egg.id, Rarity = pet.rarity, Multiplier = pet.multiplier, At = os.time() }
-	local isNew = not data.Pets.Discovered[petId]
-	data.Pets.Discovered[petId] = true
-	data.Pets.Hatched += 1
-	data.Pets.Opened[egg.id] = (data.Pets.Opened[egg.id] or 0) + 1
-	-- automatisch ausruesten, wenn ein Platz frei ist
-	local autoEquipped = false
-	if #data.Pets.Equipped < Pets.slots(data) then
-		table.insert(data.Pets.Equipped, uid)
-		autoEquipped = true
+	local results = {}
+	local equippedAny = false
+	for _ = 1, n do
+		local petId = Pets.roll(egg.id) :: string
+		local pet = PetConfig.PetsById[petId]
+		local isNew = not data.Pets.Discovered[petId]
+		data.Pets.Discovered[petId] = true
+		data.Pets.Hatched += 1
+		data.Pets.Opened[egg.id] = (data.Pets.Opened[egg.id] or 0) + 1
+		local entry = { id = petId, rarity = pet.rarity, multiplier = pet.multiplier, isNew = isNew, deleted = false, equipped = false }
+		-- Auto-Delete: nur bereits bekannte Pets (ein neues Pet wird immer behalten)
+		if data.Pets.AutoDelete[pet.rarity] and PetConfig.canAutoDelete(pet.rarity) and not isNew then
+			entry.deleted = true
+		else
+			data.Pets.NextId += 1
+			local uid = "p" .. data.Pets.NextId
+			data.Pets.Inventory[uid] = { Id = petId, Egg = egg.id, Rarity = pet.rarity, Multiplier = pet.multiplier, At = os.time() }
+			entry.uid = uid
+			-- automatisch ausruesten, wenn ein Platz frei ist
+			if #data.Pets.Equipped < Pets.slots(data) then
+				table.insert(data.Pets.Equipped, uid)
+				entry.equipped = true
+				equippedAny = true
+			end
+		end
+		table.insert(results, entry)
 	end
+	data.Pets.Unlocked[egg.id] = true
 	busy[player] = nil
 
-	if autoEquipped then
+	if equippedAny then
 		Pets.apply(player) -- Boni + Darstellung neu
 	else
 		deps.Economy.pushState(player)
 	end
 	deps.Quests.refresh(player)
 	deps.Data.requestSave(player)
-	-- Servermeldung nur fuer Legendary (Epic nur an den Spieler selbst)
-	if pet.rarity == "Legendary" then
-		for _, other in Players:GetPlayers() do
-			if other ~= player then
-				deps.Remotes.Notify:FireClient(other, {
-					text = string.format("🌟 %s hat %s (%s, 0,1 %%) aus dem %s gezogen!", player.DisplayName, pet.name, PetConfig.multiplierText(pet.multiplier), egg.name),
-					kind = "legendary",
-					announce = true,
-				})
+	-- Servermeldung nur fuer Legendary
+	for _, entry in results do
+		local pet = PetConfig.PetsById[entry.id]
+		if pet.rarity == "Legendary" then
+			for _, other in Players:GetPlayers() do
+				if other ~= player then
+					deps.Remotes.Notify:FireClient(other, {
+						text = string.format("🌟 %s hat %s (%s, 0,1 %%) aus dem %s gezogen!", player.DisplayName, pet.name, PetConfig.multiplierText(pet.multiplier), egg.name),
+						kind = "legendary",
+						announce = true,
+					})
+				end
 			end
 		end
 	end
 	return remember(player, requestId, {
 		ok = true,
 		egg = egg.id,
-		pet = { uid = uid, id = petId, rarity = pet.rarity, multiplier = pet.multiplier },
-		isNew = isNew,
-		equipped = autoEquipped,
+		count = n,
+		pets = results,
 		money = data.Money,
 	})
+end
+
+-- Auto-Delete einer Seltenheit ein- oder ausschalten
+function Pets.setAutoDelete(player: Player, rarity: any, enabled: any): (boolean, string)
+	local data = deps.Data.get(player)
+	if not data then
+		return false, "Dein Spielstand wird noch geladen."
+	end
+	if type(rarity) ~= "string" or not PetConfig.canAutoDelete(rarity) or type(enabled) ~= "boolean" then
+		return false, "Ungültige Einstellung."
+	end
+	data.Pets.AutoDelete[rarity] = if enabled then true else nil
+	deps.Economy.pushState(player)
+	deps.Data.requestSave(player)
+	local name = PetConfig.Rarities[rarity].name
+	return true, if enabled then string.format("Bekannte Pets (%s) werden automatisch gelöscht.", name) else string.format("Pets (%s) werden wieder behalten.", name)
 end
 
 -------------------------------------------------------------------------------
@@ -375,9 +420,6 @@ function Pets.buySlot(player: Player): (boolean, string)
 	if not nextUpgrade then
 		return false, "Du hast schon die maximale Anzahl an Pet-Plätzen."
 	end
-	if stageOf(player) < nextUpgrade.requiresStage then
-		return false, string.format("Weitere Pet-Plätze gibt es ab Unternehmensstufe %d.", nextUpgrade.requiresStage)
-	end
 	if not deps.Economy.spend(player, nextUpgrade.price) then
 		return false, "Nicht genug Geld: " .. Config.formatMoney(nextUpgrade.price)
 	end
@@ -393,18 +435,12 @@ end
 function Pets.setup(player: Player)
 	local data = deps.Data.get(player)
 	if data then
-		updateUnlocks(player, data, false)
 		player:SetAttribute("EquippedPets", table.concat(equippedIds(data), ","))
 	end
 end
 
--- Nach Kaeufen (Stufenwechsel) aufrufen
-function Pets.onProgress(player: Player)
-	local data = deps.Data.get(player)
-	if data then
-		updateUnlocks(player, data, true)
-	end
-end
+-- Nach Kaeufen aufrufen (Eier haben keine Stufen-Sperre mehr – nichts zu tun)
+function Pets.onProgress(_player: Player) end
 
 function Pets.cleanup(player: Player)
 	busy[player] = nil

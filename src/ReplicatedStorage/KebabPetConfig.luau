@@ -42,35 +42,40 @@ PetConfig.Rarities = {
 -- Pet-Plaetze: 3 frei, weitere fuer Spielgeld (serverseitig geprueft)
 PetConfig.BaseSlots = 3
 PetConfig.SlotUpgrades = {
-	{ slots = 4, price = 2e10, requiresStage = 6 },
-	{ slots = 5, price = 1e12, requiresStage = 8 },
+	{ slots = 4, price = 2e10 },
+	{ slots = 5, price = 1e12 },
 }
 PetConfig.MaxMultiplier = 12 -- Obergrenze des Pet-Multiplikators
 PetConfig.MaxInventory = 150 -- Exemplare pro Spieler (DataStore-Groesse)
 
+-- Am Ei-Stand: E = 1 Ei, R = 3 Eier (dreifacher Preis), T = automatisch weiter
+PetConfig.OpenCounts = { 1, 3 }
+PetConfig.StandRange = 16 -- so nah muss man am Ei-Stand stehen (Studs, serverseitig geprueft)
+-- Seltenheiten, die man automatisch loeschen lassen kann (Episch/Legendaer nie)
+PetConfig.AutoDeletable = { "Common", "Uncommon", "Rare" }
+
 --[[
-	Eier. angle = Platz am Brunnen (Grad), stage = noetige Unternehmensstufe.
-	Preise sind auf die Wirtschaft abgestimmt (ein Ei kostet beim Freischalten
-	etwa 5–20 Minuten Einnahmen; siehe README "Balancing").
+	Eier. angle = Platz am Brunnen (Grad). Keine Stufen-Sperre: geoeffnet werden
+	kann jedes Ei, sobald man den Preis bezahlen kann (siehe README "Balancing").
 ]]
 PetConfig.Eggs = {
 	{
-		id = "basic", name = "Basic Egg", subtitle = "Wiesen-Ei", price = 50000000, requiresStage = 3, angle = 45,
+		id = "basic", name = "Basic Egg", subtitle = "Wiesen-Ei", price = 50000000, angle = 45,
 		color = Color3.fromRGB(245, 245, 235), accent = Color3.fromRGB(110, 200, 90),
 		pets = { "dog", "cat", "bunny", "fox", "luckycat" },
 	},
 	{
-		id = "premium", name = "Premium Egg", subtitle = "Imbiss-Ei", price = 10000000000, requiresStage = 6, angle = 135,
+		id = "premium", name = "Premium Egg", subtitle = "Imbiss-Ei", price = 10000000000, angle = 135,
 		color = Color3.fromRGB(60, 120, 230), accent = Color3.fromRGB(255, 200, 60),
 		pets = { "fries", "ayran", "kebab", "panda", "octopus" },
 	},
 	{
-		id = "elite", name = "Elite Egg", subtitle = "Kristall-Ei", price = 500000000000, requiresStage = 8, angle = 225,
+		id = "elite", name = "Elite Egg", subtitle = "Kristall-Ei", price = 500000000000, angle = 225,
 		color = Color3.fromRGB(150, 80, 230), accent = Color3.fromRGB(120, 240, 255),
 		pets = { "hedgehog", "penguin", "owl", "unicorn", "whale" },
 	},
 	{
-		id = "legendary", name = "Legendary Egg", subtitle = "Kosmos-Ei", price = 20000000000000, requiresStage = 9, angle = 315,
+		id = "legendary", name = "Legendary Egg", subtitle = "Kosmos-Ei", price = 20000000000000, angle = 315,
 		color = Color3.fromRGB(30, 26, 40), accent = Color3.fromRGB(255, 200, 50),
 		pets = { "turtle", "robodog", "phoenix", "dragon", "lion" },
 	},
@@ -176,9 +181,9 @@ function PetConfig.slotsFor(boughtUpgrades: number): number
 	return slots
 end
 
--- "locked" | "available"
-function PetConfig.eggStatus(egg, stage: number): string
-	return stage >= egg.requiresStage and "available" or "locked"
+-- Darf diese Seltenheit automatisch geloescht werden?
+function PetConfig.canAutoDelete(rarity: string): boolean
+	return table.find(PetConfig.AutoDeletable, rarity) ~= nil
 end
 
 return PetConfig

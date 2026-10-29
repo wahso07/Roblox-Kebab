@@ -33,6 +33,7 @@ Sim.clientModules = {
 	Sim.createScript("ModuleScript", "KebabHatch", SPS, SRC .. "StarterPlayerScripts/KebabHatch.luau"),
 	Sim.createScript("ModuleScript", "KebabFX", SPS, SRC .. "StarterPlayerScripts/KebabFX.luau"),
 	Sim.createScript("ModuleScript", "KebabEarnerBoards", SPS, SRC .. "StarterPlayerScripts/KebabEarnerBoards.luau"),
+	Sim.createScript("ModuleScript", "KebabEggStand", SPS, SRC .. "StarterPlayerScripts/KebabEggStand.luau"),
 }
 Sim.clientScripts = {
 	Sim.createScript("LocalScript", "KebabClient", SPS, SRC .. "StarterPlayerScripts/KebabClient.client.luau"),
