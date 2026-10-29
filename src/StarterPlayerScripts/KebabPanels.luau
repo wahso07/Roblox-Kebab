@@ -25,17 +25,7 @@ local new, label = Kit.new, Kit.label
 
 local Panels = {}
 
-Panels.ItemIcons = {
-	stand = "🥙", sign_pylon = "💡", second_spit = "🍖", sauce_bar = "🧄", employee_1 = "👨‍🍳",
-	shop = "🏪", drinks_fridge = "🥤", seating = "☀️", employee_2 = "👩‍🍳", flower_beds = "🌷", flags = "🚩",
-	kitchen = "🍳", fryer = "🍟", veggie_station = "🥗", employee_3 = "👨‍🍳", string_lights = "✨",
-	restaurant = "🍽️", parking = "🅿️", drive_thru = "🚗", employee_4 = "👩‍🍳",
-	cold_storage = "❄️", meat_line = "🥩", bread_oven = "🫓", employee_5 = "👷",
-	factory = "🏭", conveyor = "⚙️", packaging = "📦", warehouse = "🏬", employee_6 = "👷",
-	loading_dock = "🏗️", truck_1 = "🚚", truck_2 = "🚛", delivery_hub = "🛵",
-	hq = "🏢", helipad = "🚁", branch_1 = "🏪", employee_7 = "🤵",
-	branch_2 = "🏪", mega_factory = "🏭", empire_monument = "👑",
-}
+Panels.ItemIcons = Config.ItemIcons
 local CATEGORY_STYLE = {
 	["Gebäude"] = { icon = "🏗️", color = T.Orange },
 	["Maschinen"] = { icon = "⚙️", color = T.Blue },
@@ -76,21 +66,22 @@ function Panels.build(ctx)
 			Visible = false,
 			ZIndex = 10,
 			Parent = ctx.gui,
-		}, { Kit.corner(22), Kit.stroke(Kit.lighten(color, 0.2), 3), Kit.gradient(T.PanelTop, T.Panel) })
+		}, { Kit.corner(22), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
 		Kit.addScale(root)
 		local header = new("Frame", {
 			Name = "Header",
-			Size = UDim2.new(1, 0, 0, 66),
+			Size = UDim2.new(1, 0, 0, 70),
 			BackgroundColor3 = color,
 			Parent = root,
-		}, { Kit.corner(22), Kit.gradient(Kit.lighten(color, 0.2), Kit.darken(color, 0.1)) })
-		new("Frame", { Position = UDim2.new(0, 0, 1, -22), Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = Kit.darken(color, 0.1), BorderSizePixel = 0, Parent = header })
-		Kit.iconCircle(header, icon, Kit.darken(color, 0.25), 50, UDim2.fromOffset(12, 8))
-		label({ Text = title, Font = Kit.TitleFont, TextSize = 30, TextStrokeTransparency = 0.55, Size = UDim2.new(1, -200, 1, 0), Position = UDim2.fromOffset(74, 0), Parent = header })
+		}, { Kit.corner(22), Kit.gradient(Kit.lighten(color, 0.25), color) })
+		new("Frame", { Name = "HeaderFoot", Position = UDim2.new(0, 0, 1, -22), Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = color, BorderSizePixel = 0, Parent = header })
+		new("Frame", { Name = "HeaderLine", Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = Kit.Outline, BorderSizePixel = 0, Parent = header })
+		Kit.iconCircle(header, icon, Kit.lighten(color, 0.15), 52, UDim2.fromOffset(12, 9))
+		label({ Text = title, Font = Kit.TitleFont, TextSize = 36, Outline = 3.5, Size = UDim2.new(1, -200, 1, 0), Position = UDim2.fromOffset(76, 0), Parent = header })
 		Kit.button({
 			Text = "✕",
-			TextSize = 26,
-			Color = T.DarkRed,
+			TextSize = 28,
+			Color = T.Red,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -12, 0.5, 0),
 			Size = UDim2.fromOffset(52, 52),
@@ -100,8 +91,8 @@ function Panels.build(ctx)
 		end)
 		local body = new("Frame", {
 			Name = "Body",
-			Position = UDim2.fromOffset(16, 78),
-			Size = UDim2.new(1, -32, 1, -92),
+			Position = UDim2.fromOffset(16, 86),
+			Size = UDim2.new(1, -32, 1, -100),
 			BackgroundTransparency = 1,
 			Parent = root,
 		})
@@ -144,7 +135,7 @@ function Panels.build(ctx)
 		local buttons = {}
 		local width = math.floor((788 - (#tabs - 1) * 8) / #tabs)
 		for i, tab in tabs do
-			buttons[tab.name] = select(2, Kit.button({ Text = tab.text, TextSize = 16, Font = Kit.BoldFont, Color = T.CardTop, Size = UDim2.fromOffset(width, 46), LayoutOrder = i, Parent = bar }, function()
+			buttons[tab.name] = select(2, Kit.button({ Text = tab.text, TextSize = 17, Font = Kit.BoldFont, Color = T.CardTop, Size = UDim2.fromOffset(width, 46), LayoutOrder = i, Parent = bar }, function()
 				onSelect(tab.name)
 			end))
 		end
@@ -158,24 +149,25 @@ function Panels.build(ctx)
 
 	-- Standard-Karte: Symbol links, Text Mitte, Preis + Knopf rechts
 	local function card(parent: Instance, order: number, height: number, icon: string, iconColor: Color3, title: string, desc: string, info: string?, infoColor: Color3?)
+		-- kraeftige Karte in der Farbe der Kategorie (wie in den Beispielbildern)
 		local frame = new("Frame", {
 			Size = UDim2.new(1, 0, 0, height),
-			BackgroundColor3 = T.Card,
+			BackgroundColor3 = iconColor,
 			LayoutOrder = order,
 			Parent = parent,
-		}, { Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(Color3.new(0, 0, 0), 1.5, 0.6) })
-		Kit.iconCircle(frame, icon, iconColor, 64, UDim2.new(0, 12, 0.5, -32))
-		label({ Text = title, Font = Kit.TitleFont, TextSize = 22, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -300, 0, 28), Position = UDim2.fromOffset(88, 8), Parent = frame })
-		label({ Text = desc, TextSize = 15, TextColor3 = T.SubText, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.new(1, -300, 0, 38), Position = UDim2.fromOffset(88, 38), Parent = frame })
+		}, { Kit.corner(16), Kit.gradient(Kit.lighten(iconColor, 0.08), Kit.darken(iconColor, 0.3)), Kit.outline(3) })
+		Kit.iconCircle(frame, icon, Color3.fromRGB(235, 238, 248), 68, UDim2.new(0, 12, 0.5, -34))
+		label({ Text = title, Font = Kit.TitleFont, TextSize = 24, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -300, 0, 28), Position = UDim2.fromOffset(92, 8), Parent = frame })
+		label({ Text = desc, TextSize = 15, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.new(1, -300, 0, 38), Position = UDim2.fromOffset(92, 38), Parent = frame })
 		if info then
-			label({ Text = info, Font = Kit.BoldFont, TextSize = 14, TextColor3 = infoColor or T.Gold, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -300, 0, 20), Position = UDim2.new(0, 88, 1, -28), Parent = frame })
+			label({ Text = info, Font = Kit.BoldFont, TextSize = 16, TextColor3 = if infoColor == nil or infoColor == T.Gold then Color3.fromRGB(255, 244, 150) else infoColor, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -300, 0, 20), Position = UDim2.new(0, 92, 1, -28), Parent = frame })
 		end
 		return frame
 	end
 
 	local function cardAction(frame: Frame, price: string, text: string, color: Color3, enabled: boolean, onClick: (() -> ())?)
 		if price ~= "" then
-			label({ Text = price, Font = Kit.TitleFont, TextSize = 22, TextColor3 = T.Money, TextStrokeTransparency = 0.6, TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(180, 28), Position = UDim2.new(1, -196, 0, 10), Parent = frame })
+			label({ Name = "Price", Text = price, Font = Kit.TitleFont, TextSize = 26, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(180, 30), Position = UDim2.new(1, -196, 0, 10), Parent = frame })
 		end
 		return Kit.button({
 			Text = text,
@@ -244,17 +236,16 @@ function Panels.build(ctx)
 				else
 					info, infoColor = ctx.upgradeEffect(upgrade.id), T.Gold
 				end
-				local frame = card(list, order, 118, upgrade.icon, T.Green, string.format("%s  ·  %d/%d", upgrade.name, level, upgrade.maxLevel), upgrade.desc, info, infoColor)
+				local frame = card(list, order, 118, upgrade.icon, if #missing > 0 then T.Gray else T.Green, string.format("%s  ·  %d/%d", upgrade.name, level, upgrade.maxLevel), upgrade.desc, info, infoColor)
+				-- gekauft wird auf dem runden Upgrade-Feld neben der Theke
 				if #missing > 0 then
 					cardAction(frame, cost and Config.formatMoney(cost) or "", "🔒 Gesperrt", T.Gray, false)
 				elseif not cost then
 					cardAction(frame, "", "MAX", T.Gray, false)
-				elseif money() >= cost then
-					cardAction(frame, Config.formatMoney(cost), "Verbessern", T.Green, true, function()
-						act("BuyUpgrade", { id = upgrade.id })
-					end)
 				else
-					cardAction(frame, Config.formatMoney(cost), "Fehlt " .. Config.formatMoney(cost - money()), T.Orange, false)
+					cardAction(frame, Config.formatMoney(cost), "📍 Zum Feld", if money() >= cost then T.Blue else T.Orange, true, function()
+						ctx.navigate("upgrade", upgrade.id)
+					end)
 				end
 			end
 		end
@@ -299,7 +290,10 @@ function Panels.build(ctx)
 				elseif status == "owned" then
 					info, infoColor = "✓ Bereits gebaut", T.Money
 				end
-				local frame = card(list, order, 118, Panels.ItemIcons[item.id] or style.icon, style.color, item.name, item.desc, info, infoColor)
+				if status == "available" and money() < item.price then
+					info, infoColor = "Fehlt noch " .. Config.formatMoney(item.price - money()) .. "  ·  " .. info, Color3.fromRGB(255, 190, 150)
+				end
+				local frame = card(list, order, 118, Panels.ItemIcons[item.id] or style.icon, if status == "locked" then T.Gray else style.color, item.name, item.desc, info, infoColor)
 				Kit.chip(frame, "Stufe " .. item.stage, Kit.darken(style.color, 0.2), UDim2.new(1, -290, 0, 12))
 				if item.id == recommended and status ~= "owned" then
 					frame.Name = "Recommended"
@@ -311,17 +305,16 @@ function Panels.build(ctx)
 					end
 					Kit.chip(frame, "⭐ Empfohlen", T.Gold, UDim2.new(1, -400, 0, 12))
 				end
+				-- gekauft wird auf dem runden Feld am Boden; hier gibt es den Wegweiser
 				local price = Config.formatMoney(item.price)
 				if status == "owned" then
 					cardAction(frame, price, "✓ Gekauft", T.Gray, false)
 				elseif status == "locked" then
 					cardAction(frame, price, "🔒 Gesperrt", T.Gray, false)
-				elseif money() >= item.price then
-					cardAction(frame, price, "Kaufen", T.Green, true, function()
-						act("BuyItem", { id = item.id })
-					end)
 				else
-					cardAction(frame, price, "Fehlt " .. Config.formatMoney(item.price - money()), T.Orange, false)
+					cardAction(frame, price, "📍 Zum Feld", if money() >= item.price then T.Blue else T.Orange, true, function()
+						ctx.navigate("item", item.id)
+					end)
 				end
 			end
 		end
@@ -389,11 +382,10 @@ function Panels.build(ctx)
 						Kit.chip(frame, "Angestellt", T.Green, UDim2.new(1, -140, 0.5, -11))
 					else
 						local frame = card(list, order, 118, Panels.ItemIcons[item.id] or "👨‍🍳", T.Gray, item.name, item.desc,
-							status == "locked" and ("🔒 " .. Config.requirementText(missing)) or "📍 Einstellen im Kaufzentrum oder hier", status == "locked" and Color3.fromRGB(245, 150, 130) or T.Gold)
+							status == "locked" and ("🔒 " .. Config.requirementText(missing)) or "📍 Einstellen auf dem Feld im Kaufzentrum", status == "locked" and Color3.fromRGB(245, 150, 130) or T.Gold)
 						if status == "available" then
-							local affordable = money() >= item.price
-							cardAction(frame, Config.formatMoney(item.price), affordable and "Einstellen" or ("Fehlt " .. Config.formatMoney(item.price - money())), affordable and T.Green or T.Orange, affordable, function()
-								act("BuyItem", { id = item.id })
+							cardAction(frame, Config.formatMoney(item.price), "📍 Zum Feld", if money() >= item.price then T.Blue else T.Orange, true, function()
+								ctx.navigate("item", item.id)
 							end)
 						else
 							cardAction(frame, Config.formatMoney(item.price), "🔒 Gesperrt", T.Gray, false)
@@ -413,8 +405,8 @@ function Panels.build(ctx)
 			elseif not cost then
 				cardAction(frame, "", "MAX", T.Gray, false)
 			else
-				cardAction(frame, Config.formatMoney(cost), "Schulen", T.Purple, money() >= cost, function()
-					act("BuyUpgrade", { id = "training" })
+				cardAction(frame, Config.formatMoney(cost), "📍 Zum Feld", T.Purple, true, function()
+					ctx.navigate("upgrade", "training")
 				end)
 			end
 		end
@@ -437,7 +429,7 @@ function Panels.build(ctx)
 
 		local function questCard(order: number, quest, repeatable: boolean)
 			local frame = new("Frame", { Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
-				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(quest.done and not quest.claimed and T.Gold or Color3.new(0, 0, 0), quest.done and not quest.claimed and 2.5 or 1.5, quest.done and not quest.claimed and 0 or 0.6),
+				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), if quest.done and not quest.claimed then Kit.stroke(T.Gold, 4) else Kit.outline(3),
 			})
 			local icon = quest.claimed and "✅" or (quest.done and "🎁" or (repeatable and "🔁" or "🏆"))
 			Kit.iconCircle(frame, icon, quest.claimed and T.Gray or (repeatable and T.Orange or T.Gold), 60, UDim2.new(0, 12, 0, 12))
@@ -550,7 +542,7 @@ function Panels.build(ctx)
 					BackgroundColor3 = T.Card,
 					LayoutOrder = i,
 					Parent = row,
-				}, { Kit.corner(14), Kit.gradient(Kit.lighten(color, 0.05), T.Card), Kit.stroke(isToday and T.Gold or Color3.new(0, 0, 0), isToday and 3 or 1.5, isToday and 0 or 0.6) })
+				}, { Kit.corner(14), Kit.gradient(Kit.lighten(color, 0.05), T.Card), if isToday then Kit.stroke(T.Gold, 4) else Kit.outline(3) })
 				label({ Text = "Tag " .. i, Font = Kit.TitleFont, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 6), Parent = card })
 				label({ Text = if claimed then "✅" elseif i == #daily.rewards then "👑" else "💰", TextSize = 38, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 52), Position = UDim2.fromOffset(0, 34), Parent = card })
 				label({ Name = "Money", Text = Config.formatMoney(reward.money), Font = Kit.TitleFont, TextSize = 18, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -8, 0, 24), Position = UDim2.fromOffset(4, 94), Parent = card })
@@ -794,7 +786,7 @@ function Panels.build(ctx)
 				discovered[id] = true
 			end
 			local frame = new("Frame", { Name = "Egg_" .. egg.id, Size = UDim2.new(1, 0, 0, 236), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
-				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(isSelected and T.Gold or egg.accent, isSelected and 3 or 2, isSelected and 0 or 0.3),
+				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), if isSelected then Kit.stroke(T.Gold, 4) else Kit.outline(3),
 			})
 			viewport(frame, PetModels.buildEgg(egg.id, 1), 150, UDim2.fromOffset(12, 12), Kit.darken(egg.color, 0.55), 1.3)
 			label({ Text = "🥚 " .. egg.name, Font = Kit.TitleFont, TextSize = 24, TextColor3 = Kit.lighten(egg.accent, 0.2), TextStrokeTransparency = 0.5, Size = UDim2.new(1, -380, 0, 30), Position = UDim2.fromOffset(176, 8), Parent = frame })
@@ -805,7 +797,7 @@ function Panels.build(ctx)
 			for i, petId in egg.pets do
 				local pet = PetConfig.PetsById[petId]
 				local rarity = PetConfig.Rarities[pet.rarity]
-				local cell = new("Frame", { Name = "Pet_" .. petId, Size = UDim2.new(0.2, -5, 1, 0), BackgroundColor3 = Kit.darken(rarity.color, 0.62), LayoutOrder = i, Parent = row }, { Kit.corner(12), Kit.stroke(rarity.color, 2, 0.25) })
+				local cell = new("Frame", { Name = "Pet_" .. petId, Size = UDim2.new(0.2, -5, 1, 0), BackgroundColor3 = Kit.darken(rarity.color, 0.62), LayoutOrder = i, Parent = row }, { Kit.corner(12), Kit.stroke(rarity.color, 3) })
 				viewport(cell, PetModels.build(petId, { effects = false }), 70, UDim2.new(0.5, -35, 0, 4), Kit.darken(rarity.color, 0.4))
 				label({ Text = pet.name, Font = Kit.BoldFont, TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -6, 0, 30), Position = UDim2.fromOffset(3, 76), Parent = cell })
 				label({ Name = "Chance", Text = PetConfig.chanceText(petId), Font = Kit.TitleFont, TextSize = 20, TextColor3 = rarity.color, TextStrokeTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 106), Parent = cell })
@@ -834,7 +826,7 @@ function Panels.build(ctx)
 			local rarity = PetConfig.Rarities[pet.rarity]
 			local egg = PetConfig.EggsById[pet.egg]
 			local frame = new("Frame", { Name = "Owned_" .. pet.id, Size = UDim2.new(1, 0, 0, 132), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
-				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(group.equipped > 0 and T.Green or rarity.color, group.equipped > 0 and 3 or 2, 0.2),
+				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(if group.equipped > 0 then T.Green else rarity.color, 3.5),
 			})
 			viewport(frame, PetModels.build(pet.id, { effects = false }), 108, UDim2.new(0, 10, 0.5, -54), Kit.darken(rarity.color, 0.55))
 			label({ Text = pet.name, Font = Kit.TitleFont, TextSize = 21, TextColor3 = Kit.lighten(rarity.color, 0.35), TextStrokeTransparency = 0.5, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -360, 0, 26), Position = UDim2.fromOffset(130, 8), Parent = frame })
@@ -1063,7 +1055,7 @@ function Panels.build(ctx)
 				end
 				local reached, nextStage = s.stage >= stage, s.stage + 1 == stage
 				local row = new("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = nextStage and T.CardTop or T.Card, LayoutOrder = 2 + stage, Parent = list }, {
-					Kit.corner(12), Kit.stroke(nextStage and T.Gold or Color3.new(0, 0, 0), nextStage and 2 or 1, nextStage and 0 or 0.6),
+					Kit.corner(12), if nextStage then Kit.stroke(T.Gold, 3) else Kit.outline(2),
 				})
 				label({ Text = (reached and "✅ " or (nextStage and "➡ " or "⬜ ")) .. stage .. ". " .. Config.Stages[stage].name, Font = Kit.BoldFont, TextSize = 17, Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(14, 0), Parent = row })
 				local _, set = Kit.progressBar(row, UDim2.new(0.5, 0, 0.5, -10), UDim2.new(0.5, -16, 0, 20), reached and T.Green or T.Blue)

@@ -848,6 +848,7 @@ local DEFAULTS = {
 		return v2(1194, 834)
 	end,
 	HoldDuration = 0, MaxActivationDistance = 10,
+	ZIndex = 1, -- Roblox-Standard fuer GuiObjects
 	ClockTime = 14,
 	Text = "",
 	CollisionGroup = "Default",

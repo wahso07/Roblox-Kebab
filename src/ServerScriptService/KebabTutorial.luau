@@ -29,7 +29,7 @@ local DONE = 5
 local GOTO_COOLDOWN = 3
 
 Tutorial.DONE = DONE
-Tutorial.START_BONUS = 75
+Tutorial.START_BONUS = 185 -- reicht genau fuer das erste Upgrade (Geheimrezept, $250)
 
 local lastGoto: { [Player]: number } = {}
 
@@ -54,6 +54,10 @@ local function targetFor(player: Player, step: number): Vector3?
 		-- vor dem ersten Bestellschalter (dort steht der Spieler zum Verkaufen)
 		local frame = deps.Plots.getFrame(index)
 		return frame:PointToWorldSpace(Vector3.new(Layout.SLOT_X - 2, Layout.PAVE_TOP + 1, Layout.SlotZ[1][1]))
+	elseif step == 4 then
+		-- erstes Upgrade: rundes Feld "Geheimrezept" neben der Theke
+		local position = deps.Plots.upgradePadWorldPosition(index, "price")
+		return position and position + Vector3.new(0, 1, 0) or nil
 	end
 	return nil
 end

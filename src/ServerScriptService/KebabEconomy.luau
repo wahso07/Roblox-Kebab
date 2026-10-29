@@ -410,6 +410,7 @@ function Economy.purchaseUpgrade(player: Player, upgradeId: any): (boolean, stri
 	data.Upgrades[upgradeId] = level + 1
 	Economy.recompute(player)
 	deps.Customers.refreshPlot(player)
+	deps.Plots.refreshPads(player) -- Upgrade-Pad zeigt die naechste Stufe (oder verschwindet bei MAX)
 	deps.Tutorial.onPurchase(player, "upgrade:" .. upgradeId)
 	Economy.notify(player, string.format("⬆ %s – Stufe %d", upgrade.name, level + 1), "success")
 	-- sichtbarer Effekt am Verkaufsgebaeude (fuer alle Spieler)

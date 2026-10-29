@@ -49,13 +49,23 @@ end
 local workers = 0
 for _, x in plot.Buildings.staff:GetChildren() do if x.Name == "Worker" then workers += 1 end end
 check(workers == st.stats.staff, "visible workers " .. workers .. " == staff " .. st.stats.staff)
-check(#plot.Pads:GetChildren() == 0, "no pads left")
+local itemPads, upgradePads = 0, 0
+for _, pad in plot.Pads:GetChildren() do
+	if string.sub(pad.Name, 1, 4) == "Pad_" then
+		itemPads += 1
+	elseif string.sub(pad.Name, 1, 6) == "UpPad_" then
+		upgradePads += 1
+	end
+end
+check(itemPads == 0, "no item pads left")
+check(upgradePads >= 1, "upgrade pads stay until the upgrades are maxed (" .. upgradePads .. ")")
 -- Upgrades bis Maximum
 for _, up in Config.Upgrades do
 	for _ = 1, up.maxLevel do invoke("BuyUpgrade", { id = up.id }) Sim.advance(0.15) end
 	r = invoke("BuyUpgrade", { id = up.id })
 	check(not r.ok, "upgrade max " .. up.id)
 end
+check(#plot.Pads:GetChildren() == 0, "no pads left after maxing every upgrade")
 local parts = 0
 for _, x in plot:GetDescendants() do if Sim.isA(x.ClassName, "BasePart") then parts += 1 end end
 print("parts on full plot:", parts)

@@ -143,7 +143,7 @@ local function build()
 		ZIndex = 65,
 		Visible = false,
 		Parent = stage,
-	}, { Kit.corner(20), Kit.stroke(T.Gold, 3), Kit.gradient(T.PanelTop, T.Panel) })
+	}, { Kit.corner(20), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
 	-- Phase 5: Ergebnis
 	resultPanel = new("Frame", {
 		Name = "Result",
@@ -154,7 +154,7 @@ local function build()
 		ZIndex = 65,
 		Visible = false,
 		Parent = stage,
-	}, { Kit.corner(20), Kit.stroke(T.Gold, 3), Kit.gradient(T.PanelTop, T.Panel) })
+	}, { Kit.corner(20), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
 	skipButton = Kit.button({ Name = "Skip", Text = "Überspringen ⏩", TextSize = 18, Color = T.Gray, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(200, 54), ZIndex = 71, Parent = overlay }, function()
 		Hatch.skip()
 	end)
@@ -470,7 +470,7 @@ function Hatch.confirm(eggId: string)
 	for i, petId in egg.pets do
 		local pet = PetConfig.PetsById[petId]
 		local rarity = rarityInfo(pet.rarity)
-		local cell = new("Frame", { Name = "Chance_" .. petId, Size = UDim2.new(0.2, -7, 1, 0), BackgroundColor3 = Kit.darken(rarity.color, 0.6), LayoutOrder = i, ZIndex = 66, Parent = list }, { Kit.corner(12), Kit.stroke(rarity.color, 2, 0.2) })
+		local cell = new("Frame", { Name = "Chance_" .. petId, Size = UDim2.new(0.2, -7, 1, 0), BackgroundColor3 = Kit.darken(rarity.color, 0.6), LayoutOrder = i, ZIndex = 66, Parent = list }, { Kit.corner(12), Kit.stroke(rarity.color, 3) })
 		label({ Text = pet.name, Font = Kit.BoldFont, TextSize = 13, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -8, 0, 32), Position = UDim2.fromOffset(4, 2), ZIndex = 67, Parent = cell })
 		label({ Text = PetConfig.chanceText(petId), Font = Kit.TitleFont, TextSize = 22, TextColor3 = rarity.color, TextStrokeTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 34), ZIndex = 67, Parent = cell })
 		label({ Text = rarity.name .. " · " .. PetConfig.multiplierText(pet.multiplier), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 62), ZIndex = 67, Parent = cell })

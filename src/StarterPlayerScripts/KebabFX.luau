@@ -423,7 +423,7 @@ local function showBanner(spec)
 		BackgroundColor3 = T.Panel,
 		ZIndex = 70,
 		Parent = holder,
-	}, { Kit.corner(22), Kit.stroke(color, 4), Kit.gradient(T.PanelTop, T.Panel) })
+	}, { Kit.corner(22), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
 	local shine = new("Frame", {
 		Name = "Shine",
 		Size = UDim2.new(0, 60, 1, 0),
@@ -631,7 +631,7 @@ function FX.newHint(target: Instance, title: string, icon: string?, isDone: (() 
 		BackgroundColor3 = Color3.fromRGB(255, 196, 40),
 		ZIndex = 61,
 		Parent = frame,
-	}, { Kit.corner(18), Kit.stroke(Color3.fromRGB(255, 255, 255), 2.5) })
+	}, { Kit.corner(18), Kit.outline(3) })
 	label({
 		Name = "Label",
 		Text = "NEU! " .. (icon or "✨") .. " " .. title,
@@ -764,7 +764,7 @@ function FX.highlight(target: GuiObject, enabled: boolean, arrowSide: string?)
 		BackgroundTransparency = 1,
 		ZIndex = 20,
 		Parent = target,
-	}, { Kit.corner(20), Kit.stroke(T.Gold, 4) })
+	}, { Kit.corner(20), Kit.outline(4) })
 	local side = arrowSide or "right"
 	local arrow = label({
 		Name = "FXArrow",

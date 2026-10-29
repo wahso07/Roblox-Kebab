@@ -7,10 +7,10 @@
 	nur, wenn er in der Naehe steht:
 	  * Verkaufswert pro Doener (huepft bei jedem Verkauf, Muenzen steigen auf)
 	  * Zubereitungszeit und Kundenandrang
-	  * zwei Knoepfe fuer die wichtigsten Verbesserungen: Preis (Geheimrezept)
-	    und Tempo (schnellere Zubereitung), mit Preis bzw. "Fehlt $X"
-	Gekauft wird genau wie im Menue ueber den Server (Anfrage "BuyUpgrade");
-	der Server prueft Geld, Voraussetzungen und Hoechststufe.
+	  * Stand der zwei wichtigsten Verbesserungen: Preis (Geheimrezept) und
+	    Tempo (schnellere Zubereitung) mit Preis bzw. "Fehlt $X"
+	Gekauft wird NICHT hier, sondern auf den runden Upgrade-Feldern direkt
+	neben der Theke (Draufsteigen, der Server prueft alles).
 ]]
 
 local Players = game:GetService("Players")
@@ -37,7 +37,6 @@ local ctx
 local board: BillboardGui? = nil
 local anchor: Part? = nil
 local refs: { [string]: any } = { buttons = {} }
-local busy = false
 local lastPop = 0
 local rng = Random.new()
 
@@ -101,7 +100,7 @@ local function build()
 		BackgroundColor3 = T.Panel,
 		BackgroundTransparency = 0.06,
 		Parent = gui,
-	}, { new("UICorner", { CornerRadius = UDim.new(0.12, 0) }), Kit.stroke(T.Gold, 3), Kit.gradient(T.PanelTop, T.Panel) })
+	}, { new("UICorner", { CornerRadius = UDim.new(0.12, 0) }), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
 	refs.title = textLabel({ Name = "Title", Text = "🥙 Dein Dönerstand", Font = Kit.TitleFont, TextColor3 = T.Gold, Size = UDim2.fromScale(0.9, 0.16), Position = UDim2.fromScale(0.05, 0.04), Parent = card })
 	local earn = textLabel({ Name = "Earn", Text = "$0 pro Döner", Font = Kit.TitleFont, TextColor3 = T.Money, Size = UDim2.fromScale(0.9, 0.24), Position = UDim2.fromScale(0.05, 0.2), Parent = card })
 	new("UIStroke", { Color = Color3.fromRGB(10, 40, 10), Thickness = 2, Parent = earn })
@@ -111,33 +110,16 @@ local function build()
 	refs.coins = new("Frame", { Name = "Coins", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = card })
 
 	for i, def in BUTTONS do
-		local button = new("TextButton", {
+		local button = new("Frame", {
 			Name = "Upgrade_" .. def.id,
-			Text = "",
-			AutoButtonColor = true,
 			BackgroundColor3 = T.Gray,
 			Size = UDim2.fromScale(0.43, 0.33),
 			Position = UDim2.fromScale(if i == 1 then 0.05 else 0.52, 0.61),
 			Parent = card,
-		}, { new("UICorner", { CornerRadius = UDim.new(0.22, 0) }), Kit.stroke(Color3.new(1, 1, 1), 2, 0.3) })
+		}, { new("UICorner", { CornerRadius = UDim.new(0.22, 0) }), Kit.stroke(Kit.Outline, 3) })
 		local title = textLabel({ Name = "Title", Text = def.text, Font = Kit.TitleFont, Size = UDim2.fromScale(0.9, 0.48), Position = UDim2.fromScale(0.05, 0.06), Parent = button })
 		local cost = textLabel({ Name = "Cost", Text = "", Font = Kit.BoldFont, Size = UDim2.fromScale(0.9, 0.38), Position = UDim2.fromScale(0.05, 0.56), Parent = button })
-		local entry = { button = button, title = title, cost = cost, enabled = false }
-		refs.buttons[def.id] = entry
-		button.Activated:Connect(function()
-			if busy or not entry.enabled then
-				return
-			end
-			busy = true
-			local result = ctx.request("BuyUpgrade", { id = def.id })
-			busy = false
-			if result.ok then
-				FX.pulse(button, 0.2)
-			elseif result.message then
-				ctx.toast(result.message, "warning")
-			end
-			StandBoard.refresh()
-		end)
+		refs.buttons[def.id] = { button = button, title = title, cost = cost }
 	end
 end
 
@@ -164,21 +146,18 @@ function StandBoard.refresh()
 		local cost = Config.upgradeCost(def.id, level)
 		local locked = #Config.missingRequirements(upgrade.requires, owned) > 0
 		local text, color
-		entry.enabled = false
 		if locked then
 			text, color = "🔒 gesperrt", T.Gray
 		elseif not cost then
 			text, color = "MAX", T.Gray
 		elseif money >= cost then
-			text, color = Config.formatMoney(cost), T.Green
-			entry.enabled = true
+			text, color = "⬆ Feld: " .. Config.formatMoney(cost), T.Green
 		else
 			text, color = "Fehlt " .. Config.formatMoney(cost - money), T.Orange
 		end
 		entry.title.Text = string.format("%s %s  %d/%d", upgrade.icon, def.text, level, upgrade.maxLevel)
 		entry.cost.Text = text
 		entry.button.BackgroundColor3 = color
-		entry.button.AutoButtonColor = entry.enabled
 	end
 end
 

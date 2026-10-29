@@ -18,19 +18,19 @@ local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
 
 Parts.Colors = {
 	Asphalt = Color3.fromRGB(58, 60, 66),
-	Sidewalk = Color3.fromRGB(196, 192, 184),
+	Sidewalk = Color3.fromRGB(222, 216, 204),
 	Curb = Color3.fromRGB(160, 158, 152),
-	Grass = Color3.fromRGB(96, 158, 72),
-	Lawn = Color3.fromRGB(110, 184, 80),
-	DarkGrass = Color3.fromRGB(76, 136, 60),
-	Pavement = Color3.fromRGB(214, 204, 186),
+	Grass = Color3.fromRGB(84, 196, 66),
+	Lawn = Color3.fromRGB(108, 218, 82),
+	DarkGrass = Color3.fromRGB(56, 168, 62),
+	Pavement = Color3.fromRGB(240, 222, 190),
 	Stone = Color3.fromRGB(176, 170, 160),
 	White = Color3.fromRGB(245, 245, 240),
 	Cream = Color3.fromRGB(250, 238, 214),
-	Red = Color3.fromRGB(205, 50, 45),
-	DarkRed = Color3.fromRGB(150, 32, 30),
-	Orange = Color3.fromRGB(240, 140, 40),
-	Yellow = Color3.fromRGB(255, 205, 60),
+	Red = Color3.fromRGB(238, 52, 48),
+	DarkRed = Color3.fromRGB(190, 30, 36),
+	Orange = Color3.fromRGB(255, 145, 25),
+	Yellow = Color3.fromRGB(255, 215, 40),
 	Gold = Color3.fromRGB(230, 180, 50),
 	Wood = Color3.fromRGB(150, 100, 60),
 	DarkWood = Color3.fromRGB(105, 70, 42),
@@ -38,12 +38,12 @@ Parts.Colors = {
 	Metal = Color3.fromRGB(150, 155, 162),
 	DarkMetal = Color3.fromRGB(70, 74, 80),
 	Glass = Color3.fromRGB(150, 205, 235),
-	Water = Color3.fromRGB(70, 160, 230),
-	Brick = Color3.fromRGB(176, 88, 62),
+	Water = Color3.fromRGB(50, 175, 255),
+	Brick = Color3.fromRGB(212, 96, 62),
 	Roof = Color3.fromRGB(72, 76, 86),
 	Black = Color3.fromRGB(20, 20, 24),
-	Green = Color3.fromRGB(46, 140, 70),
-	Blue = Color3.fromRGB(45, 110, 200),
+	Green = Color3.fromRGB(40, 185, 80),
+	Blue = Color3.fromRGB(35, 140, 255),
 	Meat = Color3.fromRGB(160, 92, 46),
 	MeatDark = Color3.fromRGB(118, 62, 30),
 	Bread = Color3.fromRGB(226, 182, 120),
@@ -247,7 +247,12 @@ function Parts.tree(parent: Instance, position: Vector3, scale: number, rng: Ran
 	local trunkWidth = 1.8 * scale
 	local groundY = position.Y
 	Parts.cylinderV(model, "Trunk", CFrame.new(position.X, groundY + trunkHeight / 2, position.Z), trunkHeight, trunkWidth, Parts.Colors.Trunk, Enum.Material.Wood)
-	local leafColor = Color3.fromRGB(70 + rng:NextInteger(0, 30), 140 + rng:NextInteger(0, 35), 60 + rng:NextInteger(0, 20))
+	-- kraeftiges Gruen, dazwischen bunte Bluetenbaeume (rosa, gold, orange)
+	local kind = rng:NextInteger(1, 10)
+	local leafColor = if kind == 1 then Color3.fromRGB(255, 150, 200)
+		elseif kind == 2 then Color3.fromRGB(255, 205, 50)
+		elseif kind == 3 then Color3.fromRGB(255, 135, 60)
+		else Color3.fromRGB(60 + rng:NextInteger(0, 40), 175 + rng:NextInteger(0, 40), 50 + rng:NextInteger(0, 30))
 	local crownY = groundY + trunkHeight + 3 * scale
 	Parts.ball(model, "Crown", Vector3.new(position.X, crownY, position.Z), 12 * scale, leafColor, Enum.Material.Grass, { CastShadow = true })
 	Parts.ball(model, "Crown", Vector3.new(position.X + 3.5 * scale, crownY - 2 * scale, position.Z + 1.5 * scale), 8.5 * scale, leafColor, Enum.Material.Grass)
@@ -261,7 +266,7 @@ function Parts.pine(parent: Instance, position: Vector3, scale: number, rng: Ran
 	local trunkHeight = 7 * scale
 	local groundY = position.Y
 	Parts.cylinderV(model, "Trunk", CFrame.new(position.X, groundY + trunkHeight / 2, position.Z), trunkHeight, 1.6 * scale, Parts.Colors.Trunk, Enum.Material.Wood)
-	local color = Color3.fromRGB(40 + rng:NextInteger(0, 20), 105 + rng:NextInteger(0, 30), 55 + rng:NextInteger(0, 15))
+	local color = Color3.fromRGB(30 + rng:NextInteger(0, 25), 140 + rng:NextInteger(0, 35), 70 + rng:NextInteger(0, 20))
 	local y = groundY + trunkHeight - 1 * scale
 	local twist = rng:NextNumber(0, math.pi / 2)
 	for layer = 1, 4 do

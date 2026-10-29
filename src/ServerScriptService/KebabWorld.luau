@@ -53,21 +53,22 @@ end
 -------------------------------------------------------------------------------
 local function buildLighting()
 	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.2
-	Lighting.Ambient = Color3.fromRGB(90, 90, 100)
-	Lighting.OutdoorAmbient = Color3.fromRGB(140, 140, 150)
+	Lighting.Brightness = 2.6
+	Lighting.Ambient = Color3.fromRGB(110, 108, 125)
+	Lighting.OutdoorAmbient = Color3.fromRGB(165, 160, 178)
 	Lighting.EnvironmentDiffuseScale = 0.6
 	Lighting.EnvironmentSpecularScale = 0.4
 	Lighting.GlobalShadows = true
 
 	if not Lighting:FindFirstChildOfClass("Atmosphere") then
 		local atmosphere = Instance.new("Atmosphere")
-		atmosphere.Density = 0.28
-		atmosphere.Offset = 0.2
-		atmosphere.Color = Color3.fromRGB(200, 215, 235)
-		atmosphere.Decay = Color3.fromRGB(110, 130, 160)
-		atmosphere.Glare = 0.2
-		atmosphere.Haze = 1.2
+		-- klare Luft: Farben bleiben kraeftig, Berge leicht blau
+		atmosphere.Density = 0.22
+		atmosphere.Offset = 0.15
+		atmosphere.Color = Color3.fromRGB(190, 225, 255)
+		atmosphere.Decay = Color3.fromRGB(120, 160, 220)
+		atmosphere.Glare = 0.25
+		atmosphere.Haze = 0.6
 		atmosphere.Parent = Lighting
 	end
 	if not Lighting:FindFirstChildOfClass("Sky") then
@@ -78,16 +79,19 @@ local function buildLighting()
 	if not Lighting:FindFirstChild("KebabColor") then
 		local color = Instance.new("ColorCorrectionEffect")
 		color.Name = "KebabColor"
-		color.Saturation = 0.12
-		color.Contrast = 0.05
+		-- kraeftige, bunte Cartoon-Farben
+		color.Saturation = 0.28
+		color.Contrast = 0.1
+		color.Brightness = 0.02
+		color.TintColor = Color3.fromRGB(255, 250, 242)
 		color.Parent = Lighting
 	end
 	if not Lighting:FindFirstChild("KebabBloom") then
 		local bloom = Instance.new("BloomEffect")
 		bloom.Name = "KebabBloom"
-		bloom.Intensity = 0.4
-		bloom.Size = 20
-		bloom.Threshold = 1.6
+		bloom.Intensity = 0.5
+		bloom.Size = 22
+		bloom.Threshold = 1.4
 		bloom.Parent = Lighting
 	end
 end
@@ -660,7 +664,7 @@ local function buildShopCenter(root: Instance)
 			end
 		end
 		local roofY = top + 18.4
-		Parts.slab(q, "Roof", CFrame.new(), sx * (px1 - 3), sx * (px2 + 3), sz * (pz1 - 3), sz * (pz2 + 3), roofY + 1.6, 1.6, C.Roof)
+		Parts.slab(q, "Roof", CFrame.new(), sx * (px1 - 3), sx * (px2 + 3), sz * (pz1 - 3), sz * (pz2 + 3), roofY + 1.6, 1.6, Config.CategoryColors[quadrant.category] or C.Roof)
 		-- rote Blende rundherum
 		local fx1, fx2, fz1, fz2 = px1 - 3.5, px2 + 3.5, pz1 - 3.5, pz2 + 3.5
 		Parts.slab(q, "Fascia", CFrame.new(), sx * fx1, sx * fx2, sz * fz1, sz * (fz1 + 1), roofY + 2.6, 3.2, C.Red)
@@ -994,8 +998,8 @@ local TUNNEL_DEPTH = 46 -- Abstand Portal <-> Bergfuss
 
 local function buildMountains(root: Instance)
 	local terrain = Workspace.Terrain
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(92, 150, 68))
-	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(118, 112, 106))
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(80, 188, 62))
+	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(150, 132, 118))
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromRGB(240, 244, 250))
 	local rng = Random.new(SEED + 5)
 

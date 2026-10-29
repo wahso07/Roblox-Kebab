@@ -238,25 +238,43 @@ end
 -------------------------------------------------------------------------------
 -- Status der Pads im Kaufzentrum und auf dem eigenen Grundstueck (pro Spieler)
 -------------------------------------------------------------------------------
+-- Knopf-Farben der Pads: gruen = kaufbar, rot = Geld fehlt, dunkel = gesperrt/gekauft
+local PAD_READY = Color3.fromRGB(60, 230, 80)
+local PAD_SHORT = Color3.fromRGB(255, 70, 60)
+local PAD_LOCKED = Color3.fromRGB(120, 40, 40)
+local PAD_DONE = Color3.fromRGB(120, 120, 130)
+
 local function updatePadModel(model: Model, money: number)
-	local item = Config.ItemsById[model:GetAttribute("ItemId")]
 	local base = model:FindFirstChild("Base")
 	local info = base and base:FindFirstChild("PadInfo")
 	local status = info and info:FindFirstChild("Status", true)
 	local button = model:FindFirstChild("Button")
-	if not item or not status then
+	if not status then
 		return
 	end
-	local itemStatus, missing = Config.itemStatus(item, ownedSet)
 	local text, color, buttonColor
-	if itemStatus == "owned" then
-		text, color, buttonColor = "✓ Gekauft", Color3.fromRGB(120, 230, 110), Color3.fromRGB(110, 106, 104)
-	elseif itemStatus == "locked" then
-		text, color, buttonColor = "🔒 " .. Config.requirementText(missing), Color3.fromRGB(240, 140, 120), Color3.fromRGB(150, 60, 50)
-	elseif money >= item.price then
-		text, color, buttonColor = if item.id == "stand" then "Jetzt bauen!" else "Jetzt kaufbar!", Color3.fromRGB(255, 220, 90), Color3.fromRGB(46, 160, 80)
+	local upgradeCost = model:GetAttribute("Cost")
+	if model:GetAttribute("UpgradeId") and type(upgradeCost) == "number" then
+		if money >= upgradeCost then
+			text, color, buttonColor = "⬆ Drauftreten!", Color3.fromRGB(255, 230, 70), PAD_READY
+		else
+			text, color, buttonColor = "Fehlt " .. Config.formatMoney(upgradeCost - money), Color3.fromRGB(255, 150, 120), PAD_SHORT
+		end
 	else
-		text, color, buttonColor = "Dir fehlen " .. Config.formatMoney(item.price - money), Color3.fromRGB(240, 170, 80), Color3.fromRGB(200, 120, 40)
+		local item = Config.ItemsById[model:GetAttribute("ItemId")]
+		if not item then
+			return
+		end
+		local itemStatus, missing = Config.itemStatus(item, ownedSet)
+		if itemStatus == "owned" then
+			text, color, buttonColor = "✓ Gekauft", Color3.fromRGB(120, 255, 110), PAD_DONE
+		elseif itemStatus == "locked" then
+			text, color, buttonColor = "🔒 " .. Config.requirementText(missing), Color3.fromRGB(255, 150, 120), PAD_LOCKED
+		elseif money >= item.price then
+			text, color, buttonColor = if item.id == "stand" then "Jetzt bauen!" else "Jetzt kaufbar!", Color3.fromRGB(255, 230, 70), PAD_READY
+		else
+			text, color, buttonColor = "Dir fehlen " .. Config.formatMoney(item.price - money), Color3.fromRGB(255, 150, 120), PAD_SHORT
+		end
 	end
 	(status :: TextLabel).Text = text;
 	(status :: TextLabel).TextColor3 = color
@@ -283,7 +301,7 @@ local function updateCenterPads()
 	local ownPads = plot and plot:FindFirstChild("Pads")
 	if ownPads then
 		for _, model in ownPads:GetChildren() do
-			if model:IsA("Model") and model:GetAttribute("ItemId") then
+			if model:IsA("Model") and (model:GetAttribute("ItemId") or model:GetAttribute("UpgradeId")) then
 				updatePadModel(model, money)
 			end
 		end
@@ -333,13 +351,24 @@ remotes:WaitForChild("State").OnClientEvent:Connect(function(state)
 	end
 end)
 local lastPadUpdate = 0
+local padUpdateQueued = false
+local function refreshPadsNow()
+	lastPadUpdate = os.clock()
+	updateCenterPads()
+	if lastState then
+		updatePetStalls(lastState)
+	end
+end
+-- hoechstens einmal pro Sekunde, aber die letzte Aenderung wird immer nachgezogen
 player:GetAttributeChangedSignal("Money"):Connect(function()
 	if os.clock() - lastPadUpdate > 1 then
-		lastPadUpdate = os.clock()
-		updateCenterPads()
-		if lastState then
-			updatePetStalls(lastState)
-		end
+		refreshPadsNow()
+	elseif not padUpdateQueued then
+		padUpdateQueued = true
+		task.delay(1, function()
+			padUpdateQueued = false
+			refreshPadsNow()
+		end)
 	end
 end)
 task.spawn(function()
@@ -474,7 +503,7 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 			local plots = Workspace:FindFirstChild("KebabPlots")
 			local plot = plots and plots:FindFirstChild("Plot" .. payload.plotIndex)
 			local pads = plot and plot:FindFirstChild("Pads")
-			local found = pads and pads:FindFirstChild("Pad_" .. tostring(itemId))
+			local found = pads and pads:FindFirstChild(if payload.upgradeId then "UpPad_" .. tostring(payload.upgradeId) else "Pad_" .. tostring(itemId))
 			if found and found:IsA("Model") then
 				model = found
 			end

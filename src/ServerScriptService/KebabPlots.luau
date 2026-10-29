@@ -284,54 +284,96 @@ end
 -------------------------------------------------------------------------------
 local PAD_COOLDOWN = 1.2
 
--- Billboard ueber einem Pad: Name, Preis, was der Kauf bewirkt, Status
+-- Text mit dicker schwarzer Kontur (Cartoon-Stil wie in den Beispielbildern)
+local function outlinedText(parent: Instance, name: string, y: number, height: number, value: string, font: Enum.Font, color: Color3, outline: number)
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.Position = UDim2.fromScale(0.02, y)
+	label.Size = UDim2.fromScale(0.96, height)
+	label.Font = font
+	label.TextScaled = true
+	label.TextWrapped = true
+	label.TextColor3 = color
+	label.Text = value
+	label.Parent = parent
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(20, 18, 28)
+	stroke.Thickness = outline
+	stroke.LineJoinMode = Enum.LineJoinMode.Round
+	stroke.Parent = label
+	return label
+end
+
+-- Schild ueber einem Pad: Name, Preis, Wirkung, Status
 -- (der Status wird pro Spieler im Client gefuellt: kaufbar / es fehlen ...)
-function Plots.makePadBillboard(parent: BasePart, item, subtitle: string?)
+function Plots.makePadBillboard(parent: BasePart, title: string, price: string, desc: string, status: string?, options: { [string]: any }?)
+	local small = options and options.small
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PadInfo"
-	gui.Size = UDim2.fromScale(13, 6.6)
-	gui.StudsOffset = Vector3.new(0, 6.2, 0)
-	gui.MaxDistance = 140
+	gui.Size = if small then UDim2.fromScale(10, 5.4) else UDim2.fromScale(13, 7)
+	gui.StudsOffset = Vector3.new(0, (options and options.height) or 6.4, 0)
+	gui.MaxDistance = if small then 80 else 140
 	gui.LightInfluence = 0
 	gui.Parent = parent
 
 	local frame = Instance.new("Frame")
 	frame.Name = "Card"
 	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Color3.fromRGB(30, 26, 24)
-	frame.BackgroundTransparency = 0.12
+	frame.BackgroundTransparency = 1
 	frame.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.14, 0)
-	corner.Parent = frame
-	local stroke = Instance.new("UIStroke")
-	stroke.Name = "Border"
-	stroke.Color = Color3.fromRGB(255, 205, 60)
-	stroke.Thickness = 2
-	stroke.Parent = frame
-
-	local function text(name: string, y: number, height: number, value: string, font: Enum.Font, color: Color3)
-		local label = Instance.new("TextLabel")
-		label.Name = name
-		label.BackgroundTransparency = 1
-		label.Position = UDim2.fromScale(0.05, y)
-		label.Size = UDim2.fromScale(0.9, height)
-		label.Font = font
-		label.TextScaled = true
-		label.TextWrapped = true
-		label.TextColor3 = color
-		label.Text = value
-		label.Parent = frame
-		return label
-	end
-	text("Title", 0.03, 0.3, item.name, Enum.Font.FredokaOne, Color3.new(1, 1, 1))
-	text("Price", 0.33, 0.2, Config.formatMoney(item.price), Enum.Font.GothamBold, Color3.fromRGB(120, 230, 110))
-	text("Desc", 0.54, 0.25, item.desc or "", Enum.Font.Gotham, Color3.fromRGB(215, 210, 200))
-	text("Status", 0.8, 0.17, subtitle or item.category, Enum.Font.GothamBold, Color3.fromRGB(255, 220, 90))
+	outlinedText(frame, "Title", 0, 0.32, title, Enum.Font.FredokaOne, Color3.new(1, 1, 1), 3)
+	outlinedText(frame, "Price", 0.32, 0.27, price, Enum.Font.FredokaOne, Color3.fromRGB(120, 255, 90), 3)
+	outlinedText(frame, "Desc", 0.6, 0.2, desc, Enum.Font.GothamBold, Color3.new(1, 1, 1), 2)
+	outlinedText(frame, "Status", 0.81, 0.19, status or "", Enum.Font.FredokaOne, Color3.fromRGB(255, 225, 70), 2.5)
 	return gui
 end
 
--- Erzeugt ein Pad-Model (Sockel, Knopf, Ring, Schild, ProximityPrompt)
+local PAD_OUTLINE = Color3.fromRGB(24, 22, 32)
+local PAD_BUTTON = Color3.fromRGB(60, 230, 80)
+
+-- Runde Bodenplatte im Cartoon-Stil: schwarze Kontur, farbiger Rand (Kategorie),
+-- weisser Ring, leuchtender Knopf mit grossem Symbol
+local function padBody(model: Model, position: Vector3, rimColor: Color3, icon: string, scale: number): (BasePart, BasePart)
+	Parts.cylinderV(model, "Outline", CFrame.new(position + Vector3.new(0, 0.25, 0)), 0.5, 10.4 * scale, PAD_OUTLINE, Enum.Material.SmoothPlastic)
+	local base = Parts.cylinderV(model, "Base", CFrame.new(position + Vector3.new(0, 0.4, 0)), 0.8, 9.6 * scale, rimColor, Enum.Material.SmoothPlastic)
+	Parts.cylinderV(model, "Ring", CFrame.new(position + Vector3.new(0, 0.85, 0)), 0.1, 7.8 * scale, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, { CanCollide = false })
+	local button = Parts.cylinderV(model, "Button", CFrame.new(position + Vector3.new(0, 0.95, 0)), 0.3, 7 * scale, PAD_BUTTON, Enum.Material.Neon)
+	button:AddTag("KebabPadButton")
+	local iconPart = Parts.block(model, "Icon", CFrame.new(position + Vector3.new(0, 1.12, 0)), Vector3.new(5 * scale, 0.05, 5 * scale), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Top
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = 30
+	surface.LightInfluence = 0
+	surface.Parent = iconPart
+	local glyph = Instance.new("TextLabel")
+	glyph.Name = "Glyph"
+	glyph.Size = UDim2.fromScale(1, 1)
+	glyph.BackgroundTransparency = 1
+	glyph.TextScaled = true
+	glyph.Text = icon
+	glyph.Parent = surface
+	return base, button
+end
+
+local function buyPrompt(base: BasePart, actionText: string, objectText: string, ownerUserId: number?): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "BuyPrompt"
+	prompt.ActionText = actionText
+	prompt.ObjectText = objectText
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0.25
+	prompt.MaxActivationDistance = 11
+	prompt.RequiresLineOfSight = false
+	if ownerUserId then
+		prompt:SetAttribute("OwnerUserId", ownerUserId)
+	end
+	prompt.Parent = base
+	return prompt
+end
+
+-- Erzeugt ein Kauf-Pad (Platte, Knopf, Schild, ProximityPrompt)
 function Plots.makePad(parent: Instance, position: Vector3, item, ownerUserId: number?, actionText: string)
 	local model = Instance.new("Model")
 	model.Name = "Pad_" .. item.id
@@ -339,42 +381,47 @@ function Plots.makePad(parent: Instance, position: Vector3, item, ownerUserId: n
 	if ownerUserId then
 		model:SetAttribute("OwnerUserId", ownerUserId)
 	end
-	local base = Parts.cylinderV(model, "Base", CFrame.new(position + Vector3.new(0, 0.3, 0)), 0.6, 9, Color3.fromRGB(70, 66, 62), Enum.Material.Concrete)
-	Parts.cylinderV(model, "Ring", CFrame.new(position + Vector3.new(0, 0.7, 0)), 0.2, 8, Color3.fromRGB(230, 180, 50), Enum.Material.Metal)
-	local button = Parts.cylinderV(model, "Button", CFrame.new(position + Vector3.new(0, 0.85, 0)), 0.3, 6.6, Color3.fromRGB(46, 150, 80), Enum.Material.SmoothPlastic)
-	button:AddTag("KebabPadButton")
-	local icon = Parts.block(model, "Icon", CFrame.new(position + Vector3.new(0, 1.05, 0)), Vector3.new(4, 0.1, 4), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false })
-	local decal = Instance.new("SurfaceGui")
-	decal.Face = Enum.NormalId.Top
-	decal.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	decal.PixelsPerStud = 30
-	decal.LightInfluence = 0
-	decal.Parent = icon
-	local glyph = Instance.new("TextLabel")
-	glyph.Size = UDim2.fromScale(1, 1)
-	glyph.BackgroundTransparency = 1
-	glyph.TextScaled = true
-	glyph.Text = if item.id == "stand" then "🔨" else "🛒"
-	glyph.Parent = decal
-
-	Plots.makePadBillboard(base, item, nil)
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "BuyPrompt"
-	prompt.ActionText = actionText
-	prompt.ObjectText = item.name .. " – " .. Config.formatMoney(item.price)
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.HoldDuration = 0.25
-	prompt.MaxActivationDistance = 11
-	prompt.RequiresLineOfSight = false
+	local rim = Config.CategoryColors[item.category] or Color3.fromRGB(255, 205, 60)
+	local base, button = padBody(model, position, rim, Config.ItemIcons[item.id] or "🛒", 1)
+	Plots.makePadBillboard(base, item.name, Config.formatMoney(item.price), item.desc or "", item.category)
+	local prompt = buyPrompt(base, actionText, item.name .. " – " .. Config.formatMoney(item.price), ownerUserId)
 	prompt:SetAttribute("ItemId", item.id)
-	if ownerUserId then
-		prompt:SetAttribute("OwnerUserId", ownerUserId)
-	end
-	prompt.Parent = base
 	model.PrimaryPart = base
 	model.Parent = parent
 	return model, prompt, button
+end
+
+-- Texte eines Upgrade-Pads (Name, Preis, Stufe + Wirkung)
+local function upgradeTexts(upgrade, level: number, cost: number): (string, string, string)
+	return upgrade.icon .. " " .. upgrade.name,
+		Config.formatMoney(cost),
+		string.format("Stufe %d → %d  ·  %s", level, level + 1, upgrade.desc)
+end
+
+-- Erzeugt ein Upgrade-Pad (jedes Betreten kauft die naechste Stufe)
+function Plots.makeUpgradePad(parent: Instance, position: Vector3, upgrade, level: number, cost: number, ownerUserId: number, backRow: boolean)
+	local model = Instance.new("Model")
+	model.Name = "UpPad_" .. upgrade.id
+	model:SetAttribute("UpgradeId", upgrade.id)
+	model:SetAttribute("OwnerUserId", ownerUserId)
+	model:SetAttribute("Level", level)
+	model:SetAttribute("Cost", cost)
+	local base, button = padBody(model, position, Config.CategoryColors.Upgrades, upgrade.icon, 0.8)
+	local title, price, desc = upgradeTexts(upgrade, level, cost)
+	Plots.makePadBillboard(base, title, price, desc, "Upgrade", { small = true, height = if backRow then 8 else 5 })
+	local prompt = buyPrompt(base, "Verbessern", upgrade.name .. " – " .. price, ownerUserId)
+	prompt:SetAttribute("UpgradeId", upgrade.id)
+	model.PrimaryPart = base
+	model.Parent = parent
+	return model, prompt, button
+end
+
+function Plots.upgradePadWorldPosition(index: number, upgradeId: string): Vector3?
+	local p = Layout.UpgradePadPositions[upgradeId]
+	if not p then
+		return nil
+	end
+	return Plots.getFrame(index):PointToWorldSpace(Vector3.new(p.X, surfaceAt(p.X, p.Y), p.Y))
 end
 
 --[[
@@ -467,6 +514,94 @@ function Plots.addBlueprint(player: Player, item, padModel: Model)
 	end
 end
 
+-- Upgrade-Pads: sichtbar, sobald das Upgrade freigeschaltet und nicht ausgereizt ist.
+-- Draufsteigen kauft EINE Stufe; fuer die naechste muss man kurz heruntergehen
+-- (kein versehentliches Mehrfachkaufen). Der Server prueft Geld und Stufe.
+local REARM_DISTANCE = 6.5
+
+local function refreshUpgradePads(player: Player, index: number, padsFolder: Folder, data)
+	for _, upgrade in Config.Upgrades do
+		local existing = padsFolder:FindFirstChild("UpPad_" .. upgrade.id)
+		local level = data.Upgrades[upgrade.id] or 0
+		local cost = Config.upgradeCost(upgrade.id, level)
+		local unlocked = #Config.missingRequirements(upgrade.requires, data.Owned) == 0
+		local wanted = unlocked and cost ~= nil and Layout.UpgradePadPositions[upgrade.id] ~= nil
+		if not wanted then
+			if existing then
+				existing:Destroy()
+			end
+		elseif existing then
+			-- neue Stufe: Schild und Prompt aktualisieren
+			if existing:GetAttribute("Level") ~= level then
+				existing:SetAttribute("Level", level)
+				existing:SetAttribute("Cost", cost)
+				local title, price, desc = upgradeTexts(upgrade, level, cost :: number)
+				local info = existing:FindFirstChild("PadInfo", true)
+				local card = info and info:FindFirstChild("Card")
+				if card then
+					(card:FindFirstChild("Title") :: TextLabel).Text = title;
+					(card:FindFirstChild("Price") :: TextLabel).Text = price;
+					(card:FindFirstChild("Desc") :: TextLabel).Text = desc
+				end
+				local prompt = existing:FindFirstChild("BuyPrompt", true)
+				if prompt and prompt:IsA("ProximityPrompt") then
+					prompt.ObjectText = upgrade.name .. " – " .. price
+				end
+			end
+		else
+			local position = Plots.upgradePadWorldPosition(index, upgrade.id) :: Vector3
+			local backRow = (Layout.UpgradePadPositions[upgrade.id] :: Vector2).Y > 134
+			local padModel, prompt, button = Plots.makeUpgradePad(padsFolder, position, upgrade, level, cost :: number, player.UserId, backRow)
+			local upgradeId = upgrade.id
+			local lastUse, lastDenied = 0, 0
+			local armed = true
+			local function rearmWhenLeft()
+				task.spawn(function()
+					while padModel.Parent do
+						task.wait(0.25)
+						local character = player.Character
+						local root = character and character:FindFirstChild("HumanoidRootPart")
+						if not root or not root:IsA("BasePart") then
+							break
+						end
+						local offset = root.Position - button.Position
+						if Vector3.new(offset.X, 0, offset.Z).Magnitude > REARM_DISTANCE then
+							break
+						end
+					end
+					armed = true
+				end)
+			end
+			local function tryBuy(who: Player, viaPrompt: boolean)
+				if who ~= player or os.clock() - lastUse < PAD_COOLDOWN or (not viaPrompt and not armed) then
+					return
+				end
+				lastUse = os.clock()
+				local ok, message = deps.Economy.purchaseUpgrade(player, upgradeId)
+				if ok then
+					if not viaPrompt then
+						armed = false
+						rearmWhenLeft()
+					end
+				elseif viaPrompt or os.clock() - lastDenied > 3 then
+					lastDenied = os.clock()
+					deps.Remotes.Effect:FireClient(player, { kind = "padDenied", upgradeId = upgradeId, plotIndex = index, message = message })
+				end
+			end
+			prompt.Triggered:Connect(function(who)
+				tryBuy(who, true)
+			end)
+			button.Touched:Connect(function(hit)
+				local character = hit.Parent
+				local who = character and Players:GetPlayerFromCharacter(character)
+				if who then
+					tryBuy(who, false)
+				end
+			end)
+		end
+	end
+end
+
 -- Zeigt fuer den Besitzer genau die Pads, die jetzt kaufbar sind
 function Plots.refreshPads(player: Player)
 	local index = playerPlot[player]
@@ -524,6 +659,7 @@ function Plots.refreshPads(player: Player)
 			end)
 		end
 	end
+	refreshUpgradePads(player, index, padsFolder, data)
 end
 
 -- Weltposition des Tutorial-Pads (fuer den Pfeil)

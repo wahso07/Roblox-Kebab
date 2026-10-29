@@ -121,13 +121,12 @@ local function toast(text: string, kind: string?)
 	local frame = new("Frame", {
 		Size = UDim2.fromOffset(500, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = T.Panel,
-		BackgroundTransparency = 0.04,
+		BackgroundColor3 = style.color,
 		LayoutOrder = toastOrder,
 		Parent = toastHolder,
-	}, { Kit.corner(14), Kit.stroke(style.color, 2.5), new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 58), PaddingRight = UDim.new(0, 14) }) })
-	local icon = Kit.iconCircle(frame, style.icon, style.color, 36, UDim2.new(0, -48, 0, -2))
-	local textLabel = label({ Text = text, Font = Kit.BoldFont, TextSize = 17, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 20), Parent = frame })
+	}, { Kit.corner(16), Kit.outline(3), Kit.gradient(Kit.lighten(style.color, 0.1), Kit.darken(style.color, 0.25)), new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 58), PaddingRight = UDim.new(0, 14) }) })
+	local icon = Kit.iconCircle(frame, style.icon, Kit.lighten(style.color, 0.35), 38, UDim2.new(0, -48, 0, -3))
+	local textLabel = label({ Text = text, Font = Kit.BoldFont, TextSize = 19, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 20), Parent = frame })
 	local frames = {}
 	for _, child in toastHolder:GetChildren() do
 		if child:IsA("Frame") then
@@ -158,26 +157,26 @@ local hud = new("Frame", { Name = "HUD", AnchorPoint = Vector2.new(0.5, 0), Posi
 Kit.addScale(hud)
 
 local moneyPill = new("Frame", { Name = "MoneyPill", Size = UDim2.fromOffset(470, 64), BackgroundColor3 = T.Panel, Parent = hud }, {
-	Kit.corner(22), Kit.stroke(T.Gold, 3), Kit.gradient(T.PanelTop, T.Panel),
+	Kit.corner(22), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel),
 })
-Kit.shadow(moneyPill, 4, 22, 0.55)
-local coin = Kit.iconCircle(moneyPill, "💰", Color3.fromRGB(230, 170, 30), 50, UDim2.fromOffset(8, 7))
-local moneyLabel = label({ Name = "Money", Text = "$0", Font = Kit.TitleFont, TextSize = 38, TextColor3 = T.Money, TextStrokeTransparency = 0.45, Size = UDim2.new(1, -210, 1, 0), Position = UDim2.fromOffset(68, 0), Parent = moneyPill })
-local incomeLabel = label({ Text = "+$0/s", Font = Kit.BoldFont, TextSize = 17, TextColor3 = T.SubText, TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(140, 64), Position = UDim2.new(1, -152, 0, 0), Parent = moneyPill })
+Kit.shadow(moneyPill, 5, 22, 0.45)
+local coin = Kit.iconCircle(moneyPill, "💰", Color3.fromRGB(255, 200, 40), 50, UDim2.fromOffset(8, 7))
+local moneyLabel = label({ Name = "Money", Text = "$0", Font = Kit.TitleFont, TextSize = 42, TextColor3 = T.Money, Outline = 3.5, Size = UDim2.new(1, -210, 1, 0), Position = UDim2.fromOffset(68, 0), Parent = moneyPill })
+local incomeLabel = label({ Text = "+$0/s", Font = Kit.BoldFont, TextSize = 20, TextColor3 = Color3.fromRGB(255, 240, 140), TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(140, 64), Position = UDim2.new(1, -152, 0, 0), Parent = moneyPill })
 local floatHolder = new("Frame", { Size = UDim2.fromOffset(200, 40), Position = UDim2.new(0, 68, 1, -8), BackgroundTransparency = 1, Parent = moneyPill })
 
 local infoRow = new("Frame", { Position = UDim2.fromOffset(0, 72), Size = UDim2.fromOffset(470, 38), BackgroundTransparency = 1, Parent = hud })
-local levelPill = new("Frame", { Name = "LevelPill", Size = UDim2.fromOffset(150, 38), BackgroundColor3 = T.Panel, Parent = infoRow }, { Kit.corner(14), Kit.stroke(T.Purple, 2) })
+local levelPill = new("Frame", { Name = "LevelPill", Size = UDim2.fromOffset(150, 38), BackgroundColor3 = T.Purple, Parent = infoRow }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Purple, 0.15), Kit.darken(T.Purple, 0.2)) })
 local levelLabel = label({ Text = "⭐ Lv 1", Font = Kit.TitleFont, TextSize = 17, Size = UDim2.fromOffset(64, 38), Position = UDim2.fromOffset(10, 0), Parent = levelPill })
 local _, setXP = Kit.progressBar(levelPill, UDim2.fromOffset(72, 11), UDim2.fromOffset(68, 16), T.Purple)
-local stagePill = new("Frame", { Position = UDim2.fromOffset(158, 0), Size = UDim2.fromOffset(234, 38), BackgroundColor3 = T.Panel, Parent = infoRow }, { Kit.corner(14), Kit.stroke(T.Orange, 2) })
+local stagePill = new("Frame", { Position = UDim2.fromOffset(158, 0), Size = UDim2.fromOffset(234, 38), BackgroundColor3 = T.Orange, Parent = infoRow }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Orange, 0.15), Kit.darken(T.Orange, 0.2)) })
 local stageLabel = label({ Text = "🏢 Stufe 0", Font = Kit.BoldFont, TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(10, 0), Parent = stagePill })
-local staffPill = new("Frame", { Position = UDim2.fromOffset(400, 0), Size = UDim2.fromOffset(70, 38), BackgroundColor3 = T.Panel, Parent = infoRow }, { Kit.corner(14), Kit.stroke(T.Teal, 2) })
+local staffPill = new("Frame", { Position = UDim2.fromOffset(400, 0), Size = UDim2.fromOffset(70, 38), BackgroundColor3 = T.Teal, Parent = infoRow }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Teal, 0.15), Kit.darken(T.Teal, 0.2)) })
 local staffLabel = label({ Text = "👨‍🍳 0", Font = Kit.BoldFont, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = staffPill })
 
 -- Ziel-Karte: Zeile 1 = Meilenstein, Zeile 2 = naechster Kauf
 local goalCard = new("Frame", { Name = "GoalCard", Position = UDim2.fromOffset(0, 116), Size = UDim2.fromOffset(470, 74), BackgroundColor3 = T.Panel, Visible = false, Parent = hud }, {
-	Kit.corner(16), Kit.stroke(T.Gold, 2, 0.3), Kit.gradient(T.PanelTop, T.Panel),
+	Kit.corner(16), Kit.outline(3), Kit.gradient(T.PanelTop, T.Panel),
 })
 local goalIcon = Kit.iconCircle(goalCard, "🎯", T.Orange, 34, UDim2.fromOffset(6, 4))
 local goalIconLabel = goalIcon:FindFirstChildOfClass("TextLabel") :: TextLabel
@@ -405,7 +404,7 @@ local function menuColumn(name: string, anchorX: number, positionX: UDim, count:
 		Name = name,
 		AnchorPoint = Vector2.new(anchorX, 0.5),
 		Position = UDim2.new(positionX, UDim.new(0.47, 0)),
-		Size = UDim2.fromOffset(86, count * 84),
+		Size = UDim2.fromOffset(92, count * 92),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
@@ -418,11 +417,12 @@ local rightMenu = menuColumn("MenuRight", 1, UDim.new(1, -10), 6)
 local badges = {}
 local menuFaces = {}
 local function menuButton(parent: Instance, order: number, icon: string, caption: string, color: Color3, onClick: () -> ())
-	local button = Kit.button({ Name = caption, Color = color, Size = UDim2.fromOffset(84, 76), Radius = 18, LayoutOrder = order, Parent = parent }, onClick)
-	label({ Text = icon, TextSize = 31, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 42), Position = UDim2.fromOffset(0, 4), Parent = button })
-	label({ Text = caption, Font = Kit.BoldFont, TextSize = 13, TextStrokeTransparency = 0.5, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 46), Parent = button })
+	-- quadratische Kachel: grosses Symbol, Name mit dicker Kontur darunter
+	local button = Kit.button({ Name = caption, Color = color, Size = UDim2.fromOffset(86, 84), Radius = 16, LayoutOrder = order, Parent = parent }, onClick)
+	label({ Text = icon, TextSize = 38, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 48), Position = UDim2.fromOffset(0, 2), Outline = false, Parent = button })
+	label({ Text = caption, Font = Kit.TitleFont, TextSize = 17, Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 50), Parent = button })
 	local badge = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = T.Red, Visible = false, ZIndex = 5, Parent = button }, {
-		Kit.corner(14), Kit.stroke(Color3.new(1, 1, 1), 2),
+		Kit.corner(14), Kit.outline(2.5),
 	})
 	local badgeText = label({ Text = "0", Font = Kit.TitleFont, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = badge })
 	badges[caption] = function(count: number)
@@ -583,7 +583,7 @@ local banner = new("Frame", {
 	BackgroundColor3 = T.Panel,
 	Visible = false,
 	Parent = gui,
-}, { Kit.corner(18), Kit.stroke(T.Gold, 3), Kit.gradient(T.PanelTop, T.Panel) })
+}, { Kit.corner(18), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
 Kit.addScale(banner)
 Kit.shadow(banner, 5, 18, 0.55)
 local bannerStepCircle = Kit.iconCircle(banner, "1", T.Gold, 56, UDim2.new(0, 14, 0, 12))
@@ -595,7 +595,7 @@ local dots = new("Frame", { Name = "Dots", AnchorPoint = Vector2.new(1, 0), Posi
 })
 local dotFrames = {}
 for i = 1, 3 do
-	dotFrames[i] = new("Frame", { Size = UDim2.fromOffset(16, 16), BackgroundColor3 = T.Inset, LayoutOrder = i, Parent = dots }, { Kit.corner(8), Kit.stroke(T.Gold, 1.5) })
+	dotFrames[i] = new("Frame", { Size = UDim2.fromOffset(16, 16), BackgroundColor3 = T.Inset, LayoutOrder = i, Parent = dots }, { Kit.corner(8), Kit.outline(2) })
 end
 local _, gotoControl = Kit.button({ Name = "Goto", Text = "📍 Hinbringen", TextSize = 15, Color = T.Blue, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -112, 1, -10), Size = UDim2.fromOffset(140, 40), Parent = banner }, function()
 	teleport("Tutorial", { action = "goto" })
@@ -619,7 +619,7 @@ local function showWelcome()
 		BackgroundColor3 = T.Panel,
 		ZIndex = 51,
 		Parent = dim,
-	}, { Kit.corner(26), Kit.stroke(T.Gold, 4), Kit.gradient(T.PanelTop, T.Panel) })
+	}, { Kit.corner(26), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel) })
 	local scale = Kit.addScale(card)
 	Kit.iconCircle(card, "🥙", T.Red, 74, UDim2.new(0.5, -37, 0, -37), 52)
 	label({ Name = "Title", Text = "Dein eigenes Dönerimperium beginnt jetzt!", Font = Kit.TitleFont, TextSize = 31, TextColor3 = T.Gold, TextStrokeTransparency = 0.5, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -40, 0, 80), Position = UDim2.fromOffset(20, 44), ZIndex = 52, Parent = card })
@@ -683,11 +683,12 @@ local function tutorialText(step: number): string
 		end
 		return "Gleich kommt dein erster Kunde. Stell dich an die Theke."
 	elseif step == 4 then
-		local goal = Config.nextGoal(owned)
-		if goal then
-			return string.format("Verbessere deinen Stand: Tippe auf 🛒 Shop und kauf „%s“.", goal.name)
+		local upgrade = Config.UpgradesById.price
+		local cost = Config.upgradeCost("price", (state and state.upgrades and state.upgrades.price) or 0) or 0
+		if money() < cost then
+			return string.format("Verkaufe weiter! Mit %s kannst du auf das grüne Feld „%s %s“ treten.", Config.formatMoney(cost), upgrade.icon, upgrade.name)
 		end
-		return "Verbessere deinen Stand im 🛒 Shop."
+		return string.format("Verbessere deinen Stand: Stell dich auf das grüne Feld „%s %s“.", upgrade.icon, upgrade.name)
 	end
 	return ""
 end
@@ -712,11 +713,6 @@ local function updateTutorialUI()
 		for i, dot in dotFrames do
 			dot.BackgroundColor3 = if i < index then T.Green elseif i == index then T.Gold else T.Inset
 		end
-	end
-	-- Shop-Knopf hervorheben, solange die Verbesserung fehlt
-	local shopFace = menuFaces.Shop
-	if shopFace then
-		FX.highlight(shopFace, step == 4, "right")
 	end
 	goalCard.Visible = not tutorialActive() or step == 4
 	refreshArrow()
@@ -750,7 +746,7 @@ task.spawn(function()
 				end
 				bannerText.Text = tutorialText(3)
 			elseif step == 4 and waited > 30 then
-				showHint("upgrade", "Tipp: Im 🛒 Shop siehst du alles, was du dir gerade leisten kannst.")
+				showHint("upgrade", "Tipp: Gekauft wird auf den runden Feldern am Boden – drauftreten genügt. Im 🛒 Shop siehst du, wo sie sind.")
 			end
 		elseif not tutorialActive() then
 			-- naechster Kauf ist schon laenger bezahlbar -> einmal freundlich erinnern
@@ -877,6 +873,32 @@ local function findPadModel(itemId: string): Model?
 		end
 	end
 	return nil
+end
+
+-- Upgrade-Pad (rundes Feld neben der Theke) des eigenen Grundstuecks
+local function findUpgradePad(upgradeId: string): Model?
+	local index = player:GetAttribute("PlotIndex")
+	local plots = Workspace:FindFirstChild("KebabPlots")
+	local plot = index and plots and plots:FindFirstChild("Plot" .. tostring(index))
+	local pads = plot and plot:FindFirstChild("Pads")
+	local pad = pads and pads:FindFirstChild("UpPad_" .. upgradeId)
+	return if pad and pad:IsA("Model") then pad else nil
+end
+
+-- Wegweiser zu einem Pad (aus den Menues: "📍 Zum Pad")
+function ctx.navigate(kind: string, id: string): boolean
+	local pad = if kind == "upgrade" then findUpgradePad(id) else findPadModel(id)
+	local base = pad and pad:FindFirstChild("Base")
+	if not base or not base:IsA("BasePart") then
+		toast("Dieses Feld ist gerade nicht da – erst freischalten.", "warning")
+		return false
+	end
+	local name = if kind == "upgrade" then (Config.UpgradesById[id] and Config.UpgradesById[id].name or id) else (Config.ItemsById[id] and Config.ItemsById[id].name or id)
+	navTarget = { position = base.Position, itemId = if kind == "upgrade" then nil else id, started = os.clock() }
+	closePanels()
+	refreshArrow()
+	toast(string.format("📍 Folge dem Pfeil zu „%s“ und stell dich aufs Feld.", name), "info")
+	return true
 end
 
 local function padPosition(itemId: string): Vector3?

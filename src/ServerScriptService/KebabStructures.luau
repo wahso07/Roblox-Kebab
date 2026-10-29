@@ -341,7 +341,8 @@ function Builder:hall(x1: number, x2: number, z1: number, z2: number, height: nu
 	end
 	-- Dach mit roter Attika
 	local top = y0 + height
-	self:box("Roof", x1 - 0.5, x2 + 0.5, top, top + 1, z1 - 0.5, z2 + 0.5, opts.roof or C.Roof)
+	-- Dach in der Akzentfarbe des Gebaeudes (von oben bunt statt grau)
+	self:box("Roof", x1 - 0.5, x2 + 0.5, top, top + 1, z1 - 0.5, z2 + 0.5, opts.roof or trim:Lerp(Color3.new(1, 1, 1), 0.12))
 	-- Dachtechnik (Klimageraet + Lueftungsrohr) bei groesseren Gebaeuden
 	if not opts.noRoofUnits and (x2 - x1) > 30 and (z2 - z1) > 30 then
 		local rx, rz = x1 + (x2 - x1) * 0.3, z1 + (z2 - z1) * 0.65
@@ -519,7 +520,7 @@ local function buildStore(b, ctx, spec)
 	b:sign("OpenSign", doorX + 3.6 + 1.1, floorTop + 6, z1 - 0.4, 2, 1.2, "OFFEN", "-z", { background = C.Black, textColor = Color3.fromRGB(80, 255, 120), pixelsPerStud = 40 })
 	-- Dach, Attika, grosses Schild
 	local top = floorTop + h
-	b:box("Roof", x1 - 0.6, x2 + 0.6, top, top + 1, z1 - 0.6, z2 + 0.6, C.Roof)
+	b:box("Roof", x1 - 0.6, x2 + 0.6, top, top + 1, z1 - 0.6, z2 + 0.6, trim:Lerp(Color3.new(1, 1, 1), 0.12))
 	b:box("Parapet", x2 - 0.2, x2 + 1, top + 1, top + 3, z1 - 0.6, z2 + 0.6, trim)
 	b:box("Parapet", x1 - 0.6, x1 + 0.6, top + 1, top + 3, z1 - 0.6, z2 + 0.6, trim)
 	b:box("Parapet", x1 - 0.6, x2 + 1, top + 1, top + 3, z1 - 0.6, z1 + 0.6, trim)
@@ -734,7 +735,7 @@ end
 -------------------------------------------------------------------------------
 local function buildKitchen(b, ctx)
 	local z = Layout.Zones.kitchen
-	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 14, { front = "+x", wall = C.White, sill = 2.5, header = 2.5, trim = salesTrim(ctx) })
+	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 14, { front = "+x", wall = Color3.fromRGB(255, 238, 175), sill = 2.5, header = 2.5, trim = salesTrim(ctx) })
 	b:sign("KitchenSign", z.x2 + 1, top + 4, (z.z1 + z.z2) / 2, 30, 4.5, "👨‍🍳 PROFIKÜCHE", "+x", { background = C.DarkRed, pixelsPerStud = 16 })
 	local y = FLOOR + 0.6
 	-- Arbeitsstationen aus Edelstahl
@@ -814,7 +815,7 @@ local function buildDriveThru(b, ctx)
 	b:box("Lane", z.x2 - 14, z.x2, Layout.ROAD_TOP - 1.6, Layout.ROAD_TOP, z.z1, z.z2 - 14, C.Asphalt, Enum.Material.Asphalt)
 	-- Schalterhaeuschen in der Mitte
 	local bx1, bx2, bz1, bz2 = z.x1 + 30, z.x2 - 30, z.z1 + 10, z.z2 - 30
-	local top = b:hall(bx1, bx2, bz1, bz2, 11, { front = "-x", wall = C.Cream, trim = salesTrim(ctx), noDoor = true })
+	local top = b:hall(bx1, bx2, bz1, bz2, 11, { front = "-x", wall = Color3.fromRGB(255, 226, 170), trim = salesTrim(ctx), noDoor = true })
 	b:awning(bx1, -1, bz1 + 4, bz2 - 4, FLOOR + 10, 3.5, salesTrim(ctx), C.White)
 	b:sign("DriveSign", (bx1 + bx2) / 2, top + 4, bz1 - 1, 34, 5, "🚗 DRIVE-IN", "-z", { background = C.Red, textColor = C.Yellow, pixelsPerStud = 14 })
 	-- Menuetafel an der Spur
@@ -830,7 +831,7 @@ end
 -------------------------------------------------------------------------------
 local function buildColdStorage(b, ctx)
 	local z = Layout.Zones.coldstorage
-	local top = b:hall(z.x1 + 4, z.x2 - 4, z.z1 + 6, z.z2 - 10, 18, { front = "+x", wall = Color3.fromRGB(235, 240, 245), trim = C.Blue, sill = 13, header = 2, tint = Color3.fromRGB(190, 225, 255) })
+	local top = b:hall(z.x1 + 4, z.x2 - 4, z.z1 + 6, z.z2 - 10, 18, { front = "+x", wall = Color3.fromRGB(200, 232, 255), trim = C.Blue, sill = 13, header = 2, tint = Color3.fromRGB(190, 225, 255) })
 	-- Rippenstruktur (Isolierpaneele)
 	for x = z.x1 + 8, z.x2 - 8, 8 do
 		b:box("Rib", x - 0.3, x + 0.3, FLOOR + 0.6, top, z.z1 + 5.4, z.z1 + 6, Color3.fromRGB(205, 212, 220))
@@ -858,7 +859,7 @@ local function buildProduction(b, ctx)
 	if ctx.owned.meat_line then
 		built = true
 		local x1, x2 = z.x1, -180
-		local top = b:hall(x1, x2, z.z1, z.z2, 16, { front = "-z", wall = Color3.fromRGB(225, 225, 230), trim = C.Red, sill = 3, header = 3 })
+		local top = b:hall(x1, x2, z.z1, z.z2, 16, { front = "-z", wall = Color3.fromRGB(255, 206, 196), trim = C.Red, sill = 3, header = 3 })
 		b:sign("MeatSign", (x1 + x2) / 2, top + 4, z.z1 - 1, 40, 5, "🍖 FLEISCHPRODUKTION", "-z", { background = C.DarkRed, pixelsPerStud = 14 })
 		local y = FLOOR + 0.6
 		b:conveyor(x1 + 10, x2 - 10, 280, 284, y + 3.6, C.Meat, Vector3.new(2, 3.4, 2))
@@ -871,7 +872,7 @@ local function buildProduction(b, ctx)
 	if ctx.owned.bread_oven then
 		built = true
 		local x1, x2 = -170, z.x2
-		local top = b:hall(x1, x2, z.z1, z.z2, 16, { front = "+x", wall = Color3.fromRGB(250, 236, 210), trim = C.Orange, sill = 3, header = 3 })
+		local top = b:hall(x1, x2, z.z1, z.z2, 16, { front = "+x", wall = Color3.fromRGB(255, 214, 168), trim = C.Orange, sill = 3, header = 3 })
 		b:sign("BreadSign", x2 + 1, top + 4, (z.z1 + z.z2) / 2, 34, 5, "🫓 BÄCKEREI", "+x", { background = C.Orange, pixelsPerStud = 14 })
 		local y = FLOOR + 0.6
 		for _, oz in { 268, 292, 316 } do
@@ -888,7 +889,7 @@ end
 
 local function buildFactory(b, ctx)
 	local z = Layout.Zones.factory
-	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 28, { front = "-x", wall = Color3.fromRGB(176, 88, 62), material = Enum.Material.Brick, trim = C.DarkMetal, sill = 10, header = 5, roof = Color3.fromRGB(90, 96, 110), noRoofUnits = true })
+	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 28, { front = "-x", wall = Color3.fromRGB(214, 98, 62), material = Enum.Material.Brick, trim = C.DarkMetal, sill = 10, header = 5, roof = Color3.fromRGB(205, 60, 50), noRoofUnits = true })
 	-- Sheddach-Optik: Oberlichtreihen
 	for zz = z.z1 + 15, z.z2 - 15, 30 do
 		b:box("Skylight", z.x1 + 10, z.x2 - 10, top + 1, top + 3.5, zz - 4, zz + 4, C.Glass, Enum.Material.Glass, { Transparency = 0.3 })
@@ -916,7 +917,7 @@ end
 
 local function buildPackaging(b, ctx)
 	local z = Layout.Zones.packaging
-	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 16, { front = "-x", wall = Color3.fromRGB(215, 220, 228), trim = C.Orange, sill = 4, header = 3 })
+	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 16, { front = "-x", wall = Color3.fromRGB(190, 240, 212), trim = C.Orange, sill = 4, header = 3 })
 	b:sign("PackSign", z.x1 - 1, top + 4, (z.z1 + z.z2) / 2, 40, 5, "📦 VERPACKUNG", "-x", { background = C.Orange, pixelsPerStud = 14 })
 	local y = FLOOR + 0.6
 	b:conveyor(z.x1 + 8, z.x2 - 8, 185, 189, y + 3.4, Color3.fromRGB(190, 150, 100), Vector3.new(3, 2.4, 3))
@@ -931,7 +932,7 @@ end
 
 local function buildWarehouse(b, ctx)
 	local z = Layout.Zones.warehouse
-	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 24, { front = "-x", wall = Color3.fromRGB(120, 130, 145), trim = C.Yellow, sill = 4, header = 3, material = Enum.Material.CorrodedMetal, doorOffset = -25 })
+	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 24, { front = "-x", wall = Color3.fromRGB(90, 150, 205), trim = C.Yellow, sill = 4, header = 3, material = Enum.Material.CorrodedMetal, doorOffset = -25 })
 	b:sign("WareSign", z.x1 - 1, top + 4, (z.z1 + z.z2) / 2, 40, 5, "🏬 LAGERHALLE", "-x", { background = C.DarkMetal, textColor = C.Yellow, pixelsPerStud = 14 })
 	-- Wellblech-Optik: senkrechte Rippen an den Seitenwaenden
 	for x = z.x1 + 3, z.x2 - 3, 3 do
@@ -972,7 +973,7 @@ local function buildDock(b, ctx)
 	b:box("Yard", Layout.DRIVE_HALF, 74, Layout.ROAD_TOP - 1.6, Layout.ROAD_TOP, z.z1, z.z2, C.Asphalt, Enum.Material.Asphalt)
 	-- Rampe und Logistikgebaeude
 	b:box("Ramp", 74, 84, FLOOR, FLOOR + 4.5, z.z1 + 5, z.z2 - 5, C.Stone, Enum.Material.Concrete)
-	local top = b:hall(84, z.x2, z.z1 + 5, z.z2 - 5, 18, { front = "-x", wall = Color3.fromRGB(205, 210, 220), trim = C.Red, sill = 15, header = 1.5, noDoor = true })
+	local top = b:hall(84, z.x2, z.z1 + 5, z.z2 - 5, 18, { front = "-x", wall = Color3.fromRGB(216, 202, 255), trim = C.Red, sill = 15, header = 1.5, noDoor = true })
 	for _, dz in { 340, 367, 394 } do
 		b:rollDoor(83.8, 84.3, dz - 7, dz + 7, 12)
 		b:box("DockBumper", 83.2, 84, FLOOR + 3, FLOOR + 5, dz - 7.5, dz - 6.5, C.Black)
@@ -998,7 +999,7 @@ end
 
 local function buildHub(b, ctx)
 	local z = Layout.Zones.hub
-	local top = b:hall(z.x1, z.x2, z.z1, z.z2 - 30, 12, { front = "-z", wall = C.White, trim = C.Green, sill = 2, header = 2 })
+	local top = b:hall(z.x1, z.x2, z.z1, z.z2 - 30, 12, { front = "-z", wall = Color3.fromRGB(214, 255, 196), trim = C.Green, sill = 2, header = 2 })
 	b:sign("HubSign", (z.x1 + z.x2) / 2, top + 3.5, z.z1 - 1, 50, 5, "🛵 ROLLER-LIEFERDIENST", "-z", { background = C.Green, pixelsPerStud = 14 })
 	b:box("ScooterPad", z.x1, z.x2, FLOOR, FLOOR + 0.4, z.z2 - 28, z.z2, C.Pavement, Enum.Material.Concrete)
 	local scooterColor = ctx.passes.PremiumFleet and C.Gold or C.Red
@@ -1114,7 +1115,7 @@ end
 
 local function buildMegaFactory(b, ctx)
 	local z = Layout.Zones.megafactory
-	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 36, { front = "-z", wall = Color3.fromRGB(150, 70, 52), material = Enum.Material.Brick, trim = C.Gold, sill = 12, header = 6, roof = Color3.fromRGB(80, 86, 98), noRoofUnits = true })
+	local top = b:hall(z.x1, z.x2, z.z1, z.z2, 36, { front = "-z", wall = Color3.fromRGB(196, 82, 62), material = Enum.Material.Brick, trim = C.Gold, sill = 12, header = 6, roof = Color3.fromRGB(40, 90, 180), noRoofUnits = true })
 	for i = 0, 3 do
 		b:chimney(z.x1 + 40 + i * 55, z.z2 - 15, top + 1, 30, 7)
 	end

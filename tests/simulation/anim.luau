@@ -325,27 +325,69 @@ if board then
 	check(board.Enabled, "stand board shown at the own counter")
 	local earn = board:FindFirstChild("Earn", true)
 	check(earn ~= nil and string.find(earn.Text, "pro Döner", 1, true) ~= nil, "stand board shows the sale value: " .. tostring(earn and earn.Text))
-	local priceButton = board:FindFirstChild("Upgrade_price", true)
-	check(priceButton ~= nil, "price upgrade button on the board")
-	if priceButton then
-		-- zu wenig Geld: nichts passiert
-		Sim.advance(0.3)
+	local priceInfo = board:FindFirstChild("Upgrade_price", true)
+	check(priceInfo ~= nil and not priceInfo:IsA("GuiButton"), "board shows the price upgrade (display only, buying is on the floor pads)")
+	-- Upgrades werden auf den runden Feldern neben der Theke gekauft
+	local pad = plot.Pads:FindFirstChild("UpPad_price")
+	check(pad ~= nil, "round upgrade pad 'Geheimrezept' next to the counter")
+	if pad and priceInfo then
+		local button = pad:FindFirstChild("Button")
+		local root = alice.Character.HumanoidRootPart
 		local level0 = data.Upgrades.price or 0
 		local cost = Config.upgradeCost("price", level0)
+		-- zu wenig Geld: nichts passiert, Pad meldet die Ablehnung
 		data.Money = 0
 		Economy.addMoney(alice, 1, "reward")
-		Sim.advance(0.3)
-		Sim.getSignal(priceButton, "Activated"):Fire()
+		Sim.advance(1.3)
+		check(string.find(priceInfo:FindFirstChild("Cost").Text, "Fehlt", 1, true) ~= nil, "board shows the missing amount")
+		local effects = #Sim.remoteLog
+		alice.Character:PivotTo(Sim.CFrame.new(button.Position + Sim.Vector3.new(0, 3, 0)))
+		Sim.touch(button, root)
 		Sim.advance(0.5)
 		check((data.Upgrades.price or 0) == level0, "no upgrade without enough money")
-		check(string.find(priceButton:FindFirstChild("Cost").Text, "Fehlt", 1, true) ~= nil, "board shows the missing amount")
-		-- genug Geld: Upgrade direkt an der Theke
+		local denied = 0
+		for i = effects + 1, #Sim.remoteLog do
+			local e = Sim.remoteLog[i]
+			if e.remote == "Effect" and type(e.args[1]) == "table" and e.args[1].kind == "padDenied" and e.args[1].upgradeId == "price" then
+				denied += 1
+			end
+		end
+		check(denied == 1, "denied upgrade pad gives feedback once")
+		local status = pad:FindFirstChild("Status", true)
+		check(status ~= nil and string.find(status.Text, "Fehlt", 1, true) ~= nil, "upgrade pad sign shows the missing amount: " .. tostring(status and status.Text))
+		-- genug Geld fuer genau zwei Stufen
 		if cost then
-			Economy.addMoney(alice, cost + 5, "reward")
-			Sim.advance(0.3)
-			Sim.getSignal(priceButton, "Activated"):Fire()
+			local cost2 = Config.upgradeCost("price", level0 + 1) or 0
+			Economy.addMoney(alice, cost + cost2 + 5, "reward")
+			Sim.advance(1.5)
+			check(string.find(status.Text, "Drauftreten", 1, true) ~= nil, "upgrade pad says step on it when affordable")
+			Sim.touch(button, root)
 			Sim.advance(0.5)
-			check((data.Upgrades.price or 0) == level0 + 1, "price upgrade bought at the counter board")
+			check((data.Upgrades.price or 0) == level0 + 1, "stepping on the upgrade pad buys one level")
+			local priceLabel = pad:FindFirstChild("Price", true)
+			check(priceLabel ~= nil and priceLabel.Text == Config.formatMoney(cost2), "pad shows the next price: " .. tostring(priceLabel and priceLabel.Text))
+			-- weiter draufstehen kauft nicht noch einmal
+			Sim.advance(1.5)
+			Sim.touch(button, root)
+			Sim.advance(0.5)
+			check((data.Upgrades.price or 0) == level0 + 1, "standing on the pad does not buy again")
+			-- runter und wieder drauf: naechste Stufe
+			alice.Character:PivotTo(Sim.CFrame.new(button.Position + Sim.Vector3.new(14, 3, 0)))
+			Sim.advance(0.8)
+			alice.Character:PivotTo(Sim.CFrame.new(button.Position + Sim.Vector3.new(0, 3, 0)))
+			Sim.touch(button, root)
+			Sim.advance(0.5)
+			check((data.Upgrades.price or 0) == level0 + 2, "step off and on again buys the next level")
+		end
+		-- fremde Spieler koennen das Pad nicht benutzen
+		local bob = Sim.bob
+		if bob and bob.Character then
+			local before = data.Upgrades.price or 0
+			Economy.addMoney(alice, 100000, "reward")
+			Sim.advance(1.5)
+			Sim.touch(button, bob.Character.HumanoidRootPart)
+			Sim.advance(0.5)
+			check((data.Upgrades.price or 0) == before, "other players cannot use my upgrade pad")
 		end
 	end
 end

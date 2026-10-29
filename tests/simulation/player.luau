@@ -198,17 +198,18 @@ if prompt then
 	Sim.triggerPrompt(prompt, alice)
 	Sim.advance(0.5)
 	st = state()
-	-- erster Verkauf +$15 und einmaliger Startbonus $75 (damit der naechste Kauf sofort klappt)
-	check(st.money == 140, "first sale +15 and start bonus +75, money " .. st.money)
+	-- erster Verkauf +$15 und einmaliger Startbonus $185 (reicht genau fuer das erste Upgrade)
+	check(st.money == 250, "first sale +15 and start bonus +185, money " .. st.money)
 	check(st.tutorialStep == 4, "tutorial step 4")
 	check(st.sales == 1, "sales counted")
 	-- Spam: gleicher Prompt sofort erneut -> nichts
 	Sim.triggerPrompt(prompt, alice)
 	Sim.triggerPrompt(prompt, alice)
 	Sim.advance(0.2)
-	check(state().money == 140, "no double sale")
+	check(state().money == 250, "no double sale")
 	local nextItem = Config.ItemsById[Config.nextGoal({ stand = true }).id]
-	check(nextItem ~= nil and nextItem.price <= 140, "after the first sale the next purchase is affordable")
+	check(nextItem ~= nil and nextItem.price <= 250, "after the first sale the next purchase is affordable")
+	check(Config.upgradeCost("price", 0) == 250, "after the first sale the first upgrade (Geheimrezept) is affordable")
 end
 Sim.alice = alice
 Sim.invoke = invoke

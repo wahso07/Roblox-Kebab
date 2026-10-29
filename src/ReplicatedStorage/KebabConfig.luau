@@ -358,6 +358,29 @@ Config.Upgrades = {
 	},
 }
 
+-- Leuchtfarbe je Kategorie (Pad-Rand, Menues)
+Config.CategoryColors = {
+	["Gebäude"] = Color3.fromRGB(255, 150, 30),
+	["Maschinen"] = Color3.fromRGB(40, 150, 255),
+	["Mitarbeiter"] = Color3.fromRGB(20, 200, 190),
+	["Fahrzeuge"] = Color3.fromRGB(170, 80, 255),
+	["Dekoration"] = Color3.fromRGB(255, 80, 160),
+	["Upgrades"] = Color3.fromRGB(60, 210, 70),
+}
+
+-- Symbol je Kaufobjekt (Menues, Pads, Hinweise)
+Config.ItemIcons = {
+	stand = "🥙", sign_pylon = "💡", second_spit = "🍖", sauce_bar = "🧄", employee_1 = "👨‍🍳",
+	shop = "🏪", drinks_fridge = "🥤", seating = "☀️", employee_2 = "👩‍🍳", flower_beds = "🌷", flags = "🚩",
+	kitchen = "🍳", fryer = "🍟", veggie_station = "🥗", employee_3 = "👨‍🍳", string_lights = "✨",
+	restaurant = "🍽️", parking = "🅿️", drive_thru = "🚗", employee_4 = "👩‍🍳",
+	cold_storage = "❄️", meat_line = "🥩", bread_oven = "🫓", employee_5 = "👷",
+	factory = "🏭", conveyor = "⚙️", packaging = "📦", warehouse = "🏬", employee_6 = "👷",
+	loading_dock = "🏗️", truck_1 = "🚚", truck_2 = "🚛", delivery_hub = "🛵",
+	hq = "🏢", helipad = "🚁", branch_1 = "🏪", employee_7 = "🤵",
+	branch_2 = "🏪", mega_factory = "🏭", empire_monument = "👑",
+}
+
 --[[
 	Robux-Produkte
 	------------------------------------------------------------------

@@ -195,6 +195,17 @@ Layout.PadPositions = {
 	empire_monument = Vector2.new(0, 468),
 }
 
+-- Upgrade-Pads: hinterer Teil des Kundenplatzes direkt neben der Theke
+-- (hinter allen Warte-/Schalterwegen z <= 115, links der Laternen x = -21)
+Layout.UpgradePadPositions = {
+	price = Vector2.new(-50, 127),
+	speed = Vector2.new(-37, 127),
+	marketing = Vector2.new(-24, 127),
+	queue = Vector2.new(-50, 141),
+	training = Vector2.new(-37, 141),
+	production = Vector2.new(-24, 141),
+}
+
 -------------------------------------------------------------------------------
 -- Verkauf: Theke, Bestellschalter und Warteschlange (lokal)
 -------------------------------------------------------------------------------
