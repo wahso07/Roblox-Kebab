@@ -55,6 +55,22 @@ PetConfig.StandRange = 16 -- so nah muss man am Ei-Stand stehen (Studs, serverse
 PetConfig.AutoDeletable = { "Common", "Uncommon", "Rare" }
 
 --[[
+	Pet-Schmiede (bewusste Pet-Entwicklung, keine automatischen Upgrades):
+	  FuseCount gleiche Pets (gleiche Art, gleiche Stufe) + Geld
+	  -> 1 Pet derselben Art eine Stufe hoeher (Normal -> Gold -> Diamant).
+	Art und Seltenheit bleiben erhalten; nur der Bonus-Anteil des
+	Multiplikators waechst: Multiplikator = 1 + (Basis - 1) x factor.
+	Hoechststufe Diamant. Alles wird serverseitig geprueft (KebabPets.fuse).
+]]
+PetConfig.FuseCount = 5
+PetConfig.MaxTier = 2
+PetConfig.Tiers = {
+	[0] = { name = "Normal", factor = 1, icon = "", color = Color3.fromRGB(235, 238, 245) },
+	[1] = { name = "Gold", factor = 1.75, icon = "⭐", color = Color3.fromRGB(255, 205, 50) },
+	[2] = { name = "Diamant", factor = 3, icon = "💎", color = Color3.fromRGB(110, 230, 255) },
+}
+
+--[[
 	Eier. angle = Platz am Brunnen (Grad). Keine Stufen-Sperre: geoeffnet werden
 	kann jedes Ei, sobald man den Preis bezahlen kann (siehe README "Balancing").
 ]]
@@ -160,16 +176,82 @@ function PetConfig.multiplierText(multiplier: number): string
 	return "×" .. (string.gsub(text, "%.", ","))
 end
 
--- Gesamt-Multiplikator fuer eine Liste von Pet-IDs (additiv, gedeckelt)
-function PetConfig.totalMultiplier(petIds: { string }): number
+-- Stufe aus beliebigem Wert (gespeichert/aus dem Netz) sicher lesen
+function PetConfig.clampTier(tier: any): number
+	if type(tier) ~= "number" or tier ~= tier then
+		return 0
+	end
+	return math.clamp(math.floor(tier), 0, PetConfig.MaxTier)
+end
+
+-- Multiplikator eines Pets auf einer Stufe (0 = Normal, 1 = Gold, 2 = Diamant)
+function PetConfig.petMultiplier(petId: string, tier: number?): number
+	local pet = PetConfig.PetsById[petId]
+	if not pet then
+		return 1
+	end
+	local factor = PetConfig.Tiers[PetConfig.clampTier(tier)].factor
+	return 1 + (pet.multiplier - 1) * factor
+end
+
+-- Kosten, um FuseCount Pets dieser Art und Stufe zu verbinden (nil = Hoechststufe)
+function PetConfig.fuseCost(petId: string, tier: number): number?
+	local pet = PetConfig.PetsById[petId]
+	if not pet or tier >= PetConfig.MaxTier then
+		return nil
+	end
+	return PetConfig.EggsById[pet.egg].price * 2 * (tier + 1)
+end
+
+-- Anzeigename mit Stufe ("⭐ Gold Bello der Welpe")
+function PetConfig.displayName(petId: string, tier: number?): string
+	local pet = PetConfig.PetsById[petId]
+	local t = PetConfig.Tiers[PetConfig.clampTier(tier)]
+	if not pet then
+		return "?"
+	end
+	if t.icon == "" then
+		return pet.name
+	end
+	return t.icon .. " " .. t.name .. " " .. pet.name
+end
+
+--[[
+	Gesamt-Multiplikator (additiv, gedeckelt). Eintraege sind entweder Pet-IDs
+	("dog") oder { id, tier } – so bleiben alte Aufrufe gueltig.
+]]
+function PetConfig.totalMultiplier(pets: { any }): number
 	local sum = 0
-	for _, id in petIds do
-		local pet = PetConfig.PetsById[id]
-		if pet then
-			sum += pet.multiplier - 1
+	for _, entry in pets do
+		local id, tier = entry, 0
+		if type(entry) == "table" then
+			id, tier = entry.id, entry.tier
+		end
+		if PetConfig.PetsById[id] then
+			sum += PetConfig.petMultiplier(id, tier) - 1
 		end
 	end
 	return math.min(PetConfig.MaxMultiplier, 1 + sum)
+end
+
+-- Attribut "EquippedPets": "dog,fox:1,lion:2" (Stufe nur, wenn > 0)
+function PetConfig.encodeEquipped(list: { { id: string, tier: number } }): string
+	local parts = {}
+	for _, entry in list do
+		table.insert(parts, if entry.tier > 0 then entry.id .. ":" .. entry.tier else entry.id)
+	end
+	return table.concat(parts, ",")
+end
+
+function PetConfig.decodeEquipped(text: string): { { id: string, tier: number } }
+	local list = {}
+	for token in string.gmatch(text, "[^,]+") do
+		local id, tier = string.match(token, "^([%w_]+):?(%d*)$")
+		if id and PetConfig.PetsById[id] then
+			table.insert(list, { id = id, tier = PetConfig.clampTier(tonumber(tier) or 0) })
+		end
+	end
+	return list
 end
 
 -- Anzahl Pet-Plaetze nach gekauften Upgrades

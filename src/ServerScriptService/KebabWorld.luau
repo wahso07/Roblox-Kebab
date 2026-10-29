@@ -423,7 +423,7 @@ local function buildEggStations(root: Instance)
 			chance.Name = "Chance"
 			chance.Size = UDim2.fromScale(3.4, 1.1)
 			chance.StudsOffset = Vector3.new(0, 3.6, 0)
-			chance.MaxDistance = 40
+			chance.MaxDistance = 26 -- nur in der Naehe des Stands (die Karte ueber dem Ei zeigt alles)
 			chance.LightInfluence = 0
 			chance.Parent = stand
 			local text = Instance.new("TextLabel")

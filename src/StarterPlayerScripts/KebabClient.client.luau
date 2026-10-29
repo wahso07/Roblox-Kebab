@@ -95,7 +95,7 @@ local toastHolder = new("Frame", {
 }, { new("UIListLayout", { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }) })
 Kit.addScale(toastHolder)
 Kit.onScale(function(s)
-	toastHolder.Position = UDim2.new(0.5, 0, 0, 10 + 196 * s)
+	toastHolder.Position = UDim2.new(0.5, 0, 0, 10 + 84 * s)
 end)
 
 local KIND = {
@@ -150,23 +150,26 @@ local function toast(text: string, kind: string?)
 end
 
 -------------------------------------------------------------------------------
--- HUD: oben Geld + Einkommen, darunter Level. Bewusst schlicht.
+-- HUD: eine kompakte Leiste ganz oben – Heim | Geld + Einkommen | Level | Markt.
+-- Bewusst schlicht; Heim und Markt sind immer mit einem Tipp erreichbar.
 -------------------------------------------------------------------------------
-local hud = new("Frame", { Name = "HUD", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(400, 110), BackgroundTransparency = 1, Parent = gui })
+local HUD_HEIGHT = 54
+local hud = new("Frame", { Name = "HUD", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(590, HUD_HEIGHT + 6), BackgroundTransparency = 1, Parent = gui }, {
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Top, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
 Kit.addScale(hud)
 
-local moneyPill = new("Frame", { Name = "MoneyPill", Size = UDim2.fromOffset(400, 66), BackgroundColor3 = T.Panel, Parent = hud }, {
-	Kit.corner(22), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel),
+local moneyPill = new("Frame", { Name = "MoneyPill", Size = UDim2.fromOffset(300, HUD_HEIGHT), BackgroundColor3 = T.Panel, LayoutOrder = 2, Parent = hud }, {
+	Kit.corner(20), Kit.outline(4), Kit.gradient(T.PanelTop, T.Panel),
 })
-Kit.shadow(moneyPill, 5, 22, 0.45)
-local coin = Kit.iconCircle(moneyPill, "💰", Color3.fromRGB(255, 200, 40), 50, UDim2.fromOffset(8, 8))
-local moneyLabel = label({ Name = "Money", Text = "$0", Font = Kit.TitleFont, TextSize = 42, TextColor3 = T.Money, Outline = 3.5, Size = UDim2.new(1, -190, 1, 0), Position = UDim2.fromOffset(68, 0), Parent = moneyPill })
-local incomeLabel = label({ Name = "Income", Text = "+$0/s", Font = Kit.BoldFont, TextSize = 20, TextColor3 = Color3.fromRGB(255, 240, 140), TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(120, 66), Position = UDim2.new(1, -132, 0, 0), Parent = moneyPill })
-local floatHolder = new("Frame", { Size = UDim2.fromOffset(200, 40), Position = UDim2.new(0, 68, 1, -8), BackgroundTransparency = 1, Parent = moneyPill })
+local coin = Kit.iconCircle(moneyPill, "💰", Color3.fromRGB(255, 200, 40), 42, UDim2.fromOffset(6, 6))
+local moneyLabel = label({ Name = "Money", Text = "$0", Font = Kit.TitleFont, TextSize = 34, TextColor3 = T.Money, Outline = 3, Size = UDim2.new(1, -150, 1, 0), Position = UDim2.fromOffset(54, 0), Parent = moneyPill })
+local incomeLabel = label({ Name = "Income", Text = "+$0/s", Font = Kit.BoldFont, TextSize = 17, TextColor3 = Color3.fromRGB(255, 240, 140), TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(92, HUD_HEIGHT), Position = UDim2.new(1, -100, 0, 0), Parent = moneyPill })
+local floatHolder = new("Frame", { Size = UDim2.fromOffset(200, 40), Position = UDim2.new(0, 54, 1, -6), BackgroundTransparency = 1, Parent = moneyPill })
 
-local levelPill = new("Frame", { Name = "LevelPill", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(170, 34), BackgroundColor3 = T.Purple, Parent = hud }, { Kit.corner(14), Kit.outline(3), Kit.gradient(Kit.lighten(T.Purple, 0.15), Kit.darken(T.Purple, 0.2)) })
-local levelLabel = label({ Text = "⭐ Lv 1", Font = Kit.TitleFont, TextSize = 17, Size = UDim2.fromOffset(70, 34), Position = UDim2.fromOffset(10, 0), Parent = levelPill })
-local _, setXP = Kit.progressBar(levelPill, UDim2.fromOffset(80, 10), UDim2.fromOffset(80, 14), T.Gold)
+local levelPill = new("Frame", { Name = "LevelPill", Size = UDim2.fromOffset(150, HUD_HEIGHT), BackgroundColor3 = T.Purple, LayoutOrder = 3, Parent = hud }, { Kit.corner(20), Kit.outline(4), Kit.gradient(Kit.lighten(T.Purple, 0.15), Kit.darken(T.Purple, 0.2)) })
+local levelLabel = label({ Text = "⭐ Lv 1", Font = Kit.TitleFont, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 28), Position = UDim2.fromOffset(0, 3), Parent = levelPill })
+local _, setXP = Kit.progressBar(levelPill, UDim2.fromOffset(14, 32), UDim2.new(1, -28, 0, 13), T.Gold)
 
 -- Naechster Kauf (unten in der Mitte): Symbol, Name, Preis-Fortschritt, Wegweiser
 local nextPill = new("Frame", { Name = "NextPurchase", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(440, 70), BackgroundColor3 = T.Panel, Visible = false, Parent = gui }, {
@@ -361,6 +364,19 @@ local function teleport(action: string, payload: { [string]: any }?): boolean
 end
 
 ctx.teleport = teleport
+
+-- Heim / Markt direkt in der oberen Leiste (links und rechts vom Geld)
+local function travelButton(name: string, order: number, icon: string, caption: string, color: Color3, action: string)
+	local face = Kit.button({ Name = name, Color = color, Size = UDim2.fromOffset(58, HUD_HEIGHT), Radius = 18, LayoutOrder = order, Parent = hud }, function()
+		teleport(action)
+	end)
+	label({ Text = icon, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 28), Position = UDim2.fromOffset(0, 1), Outline = false, Parent = face })
+	label({ Text = caption, Font = Kit.TitleFont, TextSize = 12, Outline = 2, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 29), Parent = face })
+	face.Text = ""
+	return face
+end
+travelButton("HomeButton", 1, "🏠", "Heim", T.Green, "TeleportHome")
+travelButton("MarketButton", 4, "🎪", "Markt", T.Pink, "TeleportMarket")
 
 -------------------------------------------------------------------------------
 -- Menue-Kacheln: links 2 x 2 (Shop, Pets, Rebirth, Bonus), rechts 2 kleine
@@ -654,9 +670,11 @@ end
 task.spawn(function()
 	while true do
 		task.wait(1)
-		-- gekaufte Gebaeude vergessen: nach einem Rebirth kommt die Meldung wieder
+		-- gekaufte Gebaeude vergessen (nach einem Rebirth kommt die Meldung wieder);
+		-- ebenso, wenn das Geld inzwischen deutlich unter dem Preis liegt
 		for id in affordHinted do
-			if owned[id] then
+			local item = Config.ItemsById[id]
+			if owned[id] or (item and money() < item.price * 0.5) then
 				affordHinted[id] = nil
 			end
 		end

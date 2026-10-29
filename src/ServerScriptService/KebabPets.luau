@@ -14,13 +14,16 @@
 	    doppelt abgebucht/ausgezahlt, sondern liefert dasselbe Ergebnis.
 	  * Ausruesten / Ablegen / Freilassen per Exemplar-ID (uid), nur eigene.
 	  * Pet-Plaetze (3, kaufbar bis 5).
+	  * Pet-Schmiede (fuse): PetConfig.FuseCount gleiche Pets (Art + Stufe)
+	    + Geld -> 1 Pet eine Stufe hoeher (Normal -> Gold -> Diamant). Nur auf
+	    ausdrueckliche Anfrage; Besitz, Anzahl, Stufe und Geld prueft der Server.
 	  * Multiplikator: additiv, gedeckelt (PetConfig.totalMultiplier); wird in
 	    KebabEconomy.bonusFor auf alle Geschaeftseinnahmen angewendet.
-	  * Darstellung: Attribut "EquippedPets" (z.B. "dog,fox") am Spieler; jeder
+	  * Darstellung: Attribut "EquippedPets" (z.B. "dog,fox:1") am Spieler; jeder
 	    Client baut die Modelle selbst und laesst sie folgen (KebabPetFollow).
 
 	Spielstand (data.Pets):
-	  Inventory = { [uid] = { Id, Egg, Rarity, Multiplier, At } }
+	  Inventory = { [uid] = { Id, Egg, Rarity, Multiplier, At, Tier } }
 	    (Rarity/Multiplier werden mitgespeichert; massgeblich fuer die Boni ist
 	     die aktuelle Konfiguration, damit Balancing-Aenderungen alle Pets
 	     gleich betreffen)
@@ -87,15 +90,16 @@ local function countInventory(data): number
 	return n
 end
 
-local function equippedIds(data): { string }
-	local ids = {}
+-- Ausgeruestete Pets als { id, tier } (Multiplikator und Darstellung)
+local function equippedList(data): { { id: string, tier: number } }
+	local list = {}
 	for _, uid in data.Pets.Equipped do
 		local entry = data.Pets.Inventory[uid]
 		if entry then
-			table.insert(ids, entry.Id)
+			table.insert(list, { id = entry.Id, tier = PetConfig.clampTier(entry.Tier) })
 		end
 	end
-	return ids
+	return list
 end
 
 function Pets.slots(data): number
@@ -108,7 +112,7 @@ function Pets.multiplierFor(player: Player): number
 	if not data then
 		return 1
 	end
-	return PetConfig.totalMultiplier(equippedIds(data))
+	return PetConfig.totalMultiplier(equippedList(data))
 end
 
 -- Mitte des Ei-Stands (Sockel) in der Welt
@@ -138,7 +142,7 @@ function Pets.apply(player: Player)
 	if not data then
 		return
 	end
-	player:SetAttribute("EquippedPets", table.concat(equippedIds(data), ","))
+	player:SetAttribute("EquippedPets", PetConfig.encodeEquipped(equippedList(data)))
 	deps.Economy.recompute(player)
 	deps.Customers.refreshPlot(player)
 	deps.Economy.pushState(player)
@@ -158,7 +162,8 @@ function Pets.snapshot(player: Player)
 				id = entry.Id,
 				egg = pet.egg,
 				rarity = pet.rarity,
-				multiplier = pet.multiplier,
+				tier = PetConfig.clampTier(entry.Tier),
+				multiplier = PetConfig.petMultiplier(entry.Id, entry.Tier),
 				equipped = table.find(data.Pets.Equipped, uid) ~= nil,
 				at = entry.At,
 			})
@@ -179,7 +184,8 @@ function Pets.snapshot(player: Player)
 		equipped = table.clone(data.Pets.Equipped),
 		slots = Pets.slots(data),
 		slotUpgrades = data.Pets.SlotUpgrades,
-		multiplier = PetConfig.totalMultiplier(equippedIds(data)),
+		multiplier = PetConfig.totalMultiplier(equippedList(data)),
+		fusions = data.Stats.Fusions or 0,
 		unlocked = unlocked,
 		discovered = discovered,
 		autoDelete = autoDelete,
@@ -264,7 +270,7 @@ function Pets.hatch(player: Player, eggId: any, requestId: any, count: any)
 		else
 			data.Pets.NextId += 1
 			local uid = "p" .. data.Pets.NextId
-			data.Pets.Inventory[uid] = { Id = petId, Egg = egg.id, Rarity = pet.rarity, Multiplier = pet.multiplier, At = os.time() }
+			data.Pets.Inventory[uid] = { Id = petId, Egg = egg.id, Rarity = pet.rarity, Multiplier = pet.multiplier, At = os.time(), Tier = 0 }
 			entry.uid = uid
 			-- automatisch ausruesten, wenn ein Platz frei ist
 			if #data.Pets.Equipped < Pets.slots(data) then
@@ -283,6 +289,7 @@ function Pets.hatch(player: Player, eggId: any, requestId: any, count: any)
 	else
 		deps.Economy.pushState(player)
 	end
+	deps.Quests.onEvent(player, "hatch", #results)
 	deps.Quests.refresh(player)
 	deps.Data.requestSave(player)
 	-- Servermeldung nur fuer Legendary
@@ -350,7 +357,7 @@ function Pets.equip(player: Player, uid: any): (boolean, string)
 	table.insert(data.Pets.Equipped, uid)
 	Pets.apply(player)
 	deps.Data.requestSave(player)
-	return true, PetConfig.PetsById[entry.Id].name .. " ausgerüstet."
+	return true, PetConfig.displayName(entry.Id, entry.Tier) .. " ausgerüstet."
 end
 
 function Pets.unequip(player: Player, uid: any): (boolean, string)
@@ -391,9 +398,8 @@ function Pets.equipBest(player: Player): (boolean, string)
 	end
 	local list = {}
 	for uid, entry in data.Pets.Inventory do
-		local pet = PetConfig.PetsById[entry.Id]
-		if pet then
-			table.insert(list, { uid = uid, multiplier = pet.multiplier })
+		if PetConfig.PetsById[entry.Id] then
+			table.insert(list, { uid = uid, multiplier = PetConfig.petMultiplier(entry.Id, entry.Tier) })
 		end
 	end
 	table.sort(list, function(a, b)
@@ -409,6 +415,98 @@ function Pets.equipBest(player: Player): (boolean, string)
 	Pets.apply(player)
 	deps.Data.requestSave(player)
 	return true, "Stärkste Pets ausgerüstet."
+end
+
+--[[
+	Pet-Schmiede: FuseCount Exemplare derselben Art und Stufe + Geld -> ein
+	Exemplar eine Stufe hoeher. Vorrang beim Verbrauch: nicht ausgeruestete
+	Exemplare; werden ausgeruestete gebraucht, wird das neue Pet an ihrer Stelle
+	ausgeruestet. requestId schuetzt vor doppelt gesendeten Anfragen.
+	Ergebnis: { ok, message, uid, id, tier, multiplier }
+]]
+function Pets.fuse(player: Player, petId: any, tier: any, requestId: any)
+	if type(requestId) ~= "string" or #requestId == 0 or #requestId > 40 then
+		requestId = nil
+	end
+	local memory = recentRequests[player]
+	if requestId and memory and memory["fuse:" .. requestId] then
+		return memory["fuse:" .. requestId]
+	end
+	local data = deps.Data.get(player)
+	if not data then
+		return { ok = false, message = "Dein Spielstand wird noch geladen." }
+	end
+	local pet = type(petId) == "string" and PetConfig.PetsById[petId] or nil
+	if not pet or type(tier) ~= "number" or tier ~= PetConfig.clampTier(tier) then
+		return { ok = false, message = "Ungültige Anfrage." }
+	end
+	local cost = PetConfig.fuseCost(petId, tier)
+	if not cost then
+		return { ok = false, message = PetConfig.displayName(petId, tier) .. " ist schon auf der höchsten Stufe." }
+	end
+	if busy[player] then
+		return { ok = false, message = "Einen Moment …" }
+	end
+	-- passende Exemplare: zuerst nicht ausgeruestete, dann ausgeruestete
+	local free, equipped = {}, {}
+	for uid, entry in data.Pets.Inventory do
+		if entry.Id == petId and PetConfig.clampTier(entry.Tier) == tier then
+			table.insert(if table.find(data.Pets.Equipped, uid) then equipped else free, uid)
+		end
+	end
+	table.sort(free)
+	table.sort(equipped)
+	if #free + #equipped < PetConfig.FuseCount then
+		return { ok = false, message = string.format("Du brauchst %d× %s (du hast %d).", PetConfig.FuseCount, PetConfig.displayName(petId, tier), #free + #equipped) }
+	end
+	if not deps.Economy.spend(player, cost) then
+		return { ok = false, message = "Nicht genug Geld: Die Schmiede kostet " .. Config.formatMoney(cost) .. "." }
+	end
+	-- verbrauchen (kein yield zwischen Pruefen, Abbuchen und Aendern)
+	local used = {}
+	for _, uid in free do
+		if #used < PetConfig.FuseCount then
+			table.insert(used, uid)
+		end
+	end
+	local replacedSlot = nil
+	for _, uid in equipped do
+		if #used < PetConfig.FuseCount then
+			table.insert(used, uid)
+			local index = table.find(data.Pets.Equipped, uid)
+			if index then
+				table.remove(data.Pets.Equipped, index)
+				replacedSlot = replacedSlot or index
+			end
+		end
+	end
+	for _, uid in used do
+		data.Pets.Inventory[uid] = nil
+	end
+	data.Pets.NextId += 1
+	local uid = "p" .. data.Pets.NextId
+	local newTier = tier + 1
+	data.Pets.Inventory[uid] = { Id = petId, Egg = pet.egg, Rarity = pet.rarity, Multiplier = pet.multiplier, At = os.time(), Tier = newTier }
+	if replacedSlot then
+		table.insert(data.Pets.Equipped, math.min(replacedSlot, #data.Pets.Equipped + 1), uid)
+	end
+	data.Stats.Fusions = (data.Stats.Fusions or 0) + 1
+	Pets.apply(player)
+	deps.Quests.refresh(player)
+	deps.Data.requestSave(player)
+	local result = {
+		ok = true,
+		message = PetConfig.displayName(petId, newTier) .. " geschmiedet!",
+		uid = uid,
+		id = petId,
+		tier = newTier,
+		multiplier = PetConfig.petMultiplier(petId, newTier),
+		equipped = replacedSlot ~= nil,
+	}
+	if requestId then
+		remember(player, "fuse:" .. requestId, result)
+	end
+	return result
 end
 
 function Pets.buySlot(player: Player): (boolean, string)
@@ -435,7 +533,7 @@ end
 function Pets.setup(player: Player)
 	local data = deps.Data.get(player)
 	if data then
-		player:SetAttribute("EquippedPets", table.concat(equippedIds(data), ","))
+		player:SetAttribute("EquippedPets", PetConfig.encodeEquipped(equippedList(data)))
 	end
 end
 

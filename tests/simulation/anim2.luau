@@ -70,7 +70,14 @@ for _ in tasks do
 	taskCount += 1
 end
 check(taskCount >= 4, "workers have different recognizable tasks: " .. taskCount)
+-- ein arbeitender Mitarbeiter (in der Pause bewegen sich die Arme nur selten)
 local sample = workers[1]
+for _, w in workers do
+	if w:GetAttribute("Task") ~= "break" then
+		sample = w
+		break
+	end
+end
 if sample then
 	local base = sample:GetAttribute("BaseCFrame")
 	moveAlice(base.Position + V3.new(12, 3, 12))
@@ -78,7 +85,7 @@ if sample then
 	local arm = sample:FindFirstChild("RightArm")
 	local before = arm.CFrame
 	Sim.advance(0.7)
-	check((arm.CFrame.Position - before.Position).Magnitude > 0.01 or arm.CFrame.LookVector:Dot(before.LookVector) < 0.9999, "worker arm moves (animation runs)")
+	check((arm.CFrame.Position - before.Position).Magnitude > 0.01 or arm.CFrame.LookVector:Dot(before.LookVector) < 0.9999, "worker arm moves (animation runs, task " .. tostring(sample:GetAttribute("Task")) .. ")")
 	-- kein Teil im Boden oder schwebend (Ruhelage stimmt auch nach Bau-Animationen)
 	local okAll = true
 	for _, w in workers do

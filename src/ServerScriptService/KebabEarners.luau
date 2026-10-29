@@ -348,6 +348,7 @@ function Earners.buyLevels(player: Player, earnerId: any, count: number?): (bool
 	-- (jede 25. Stufe verdoppelt den Wert – ohne eigene Meldung: Hinweise zu
 	-- Stufen gibt es nur im Tutorial, die Anzeige ueber der Station zeigt den neuen Wert)
 	deps.Tutorial.onPurchase(player, "level:" .. earnerId)
+	deps.Quests.onEvent(player, "level", n)
 	deps.Quests.refresh(player)
 	deps.Economy.pushState(player)
 	deps.Data.requestSave(player)

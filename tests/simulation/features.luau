@@ -19,7 +19,7 @@ end
 -- Quests
 -------------------------------------------------------------------------------
 local q = invoke("GetQuests").quests
-check(q and #q.milestones >= 15 and #q.rounds >= 4, "quest snapshot has milestones and rounds")
+check(q and #q.milestones >= 40 and #q.session >= 6, "quest snapshot has milestones and session tasks: " .. #q.milestones .. "/" .. #(q.session or {}))
 local function findQuest(list, id)
 	for _, e in list do
 		if e.id == id then
@@ -37,40 +37,66 @@ check(r.ok, "claim milestone: " .. tostring(r.message))
 check(data.Money > money0, "milestone paid money")
 r = invoke("ClaimQuest", { id = "m_stand" })
 check(not r.ok, "milestone cannot be claimed twice")
-r = invoke("ClaimQuest", { id = "m_stage9" })
+r = invoke("ClaimQuest", { id = "m_pets20" })
 check(not r.ok, "unfinished milestone rejected")
 check(not invoke("ClaimQuest", { id = "nope" }).ok and not invoke("ClaimQuest", { id = 5 }).ok and not invoke("ClaimQuest", nil).ok, "bad quest ids rejected")
+-- Sitzungsaufgaben werden nicht gespeichert
+check(data.Quests.Rounds == nil, "session tasks are not part of the saved data")
 
--- Wiederholbare Aufgabe: Fortschritt nur durch Server-Ereignisse
-local round = data.Quests.Rounds.r_sell
-round.Progress = 0 -- nach 40 Min. Spielzeit evtl. schon erfuellt
-check(round ~= nil and round.Target > 0, "repeatable round exists")
-r = invoke("ClaimQuest", { id = "r_sell" })
-check(not r.ok, "unfinished round rejected")
-local cycle = round.Cycle
-Quests.onEvent(alice, "sale", round.Target)
-check(round.Progress == round.Target, "progress reaches target")
+-- Sitzungsaufgabe: Fortschritt nur durch Server-Ereignisse, einmal pro Sitzung
+local sell = findQuest(q.session, "s_sell")
+check(sell and sell.available and sell.target > 0, "session task s_sell available")
+local function sessionEntry(id)
+	return findQuest(invoke("GetQuests").quests.session, id)
+end
+-- (nach den vorherigen Tests kann sie schon erfuellt sein -> nur pruefen, wenn offen)
+if not sessionEntry("s_sell").done then
+	r = invoke("ClaimQuest", { id = "s_sell" })
+	check(not r.ok, "unfinished session task rejected")
+end
+Quests.onEvent(alice, "sale", 1e6)
+check(sessionEntry("s_sell").done, "progress reaches target")
 money0 = data.Money
-r = invoke("ClaimQuest", { id = "r_sell" })
-check(r.ok and data.Money > money0, "round reward paid")
+r = invoke("ClaimQuest", { id = "s_sell" })
+check(r.ok and data.Money > money0, "session reward paid")
 money0 = data.Money
-r = invoke("ClaimQuest", { id = "r_sell" })
-check(not r.ok and data.Money == money0, "round not paid twice")
+r = invoke("ClaimQuest", { id = "s_sell" })
+check(not r.ok and data.Money == money0, "session task not paid twice")
 Quests.onEvent(alice, "sale", 999)
-check(data.Quests.Rounds.r_sell.Claimed and data.Quests.Rounds.r_sell.Cycle == cycle, "claimed round does not restart early")
-local entry = findQuest(invoke("GetQuests").quests.rounds, "r_sell")
-check(entry.claimed and entry.readyIn > 0, "client sees wait time")
-Sim.advance(310, 1)
+Sim.advance(400, 1)
 Quests.refresh(alice, true)
-local newRound = data.Quests.Rounds.r_sell
-check(newRound.Cycle == cycle + 1 and not newRound.Claimed and newRound.Progress < newRound.Target, "round restarts after cooldown")
--- Stufe-5-Aufgabe gesperrt, solange die aktuelle Stufe zu niedrig ist
--- (eine einmal gestartete Runde bleibt auch nach einem Rebirth bestehen -> fuer den Test entfernen)
-data.Quests.Rounds.r_produce = nil
-Quests.refresh(alice, true)
-local produce = findQuest(invoke("GetQuests").quests.rounds, "r_produce")
-check(produce and not produce.available, "late repeatable locked by stage")
-check(not invoke("ClaimQuest", { id = "r_produce" }).ok, "locked repeatable cannot be claimed")
+local again = sessionEntry("s_sell")
+check(again.claimed and again.done, "session task stays claimed for the rest of the session (also after waiting)")
+check(not invoke("ClaimQuest", { id = "s_sell" }).ok, "still no second reward after waiting")
+-- neuer Beitritt = neue Sitzung: Aufgaben beginnen von vorne
+Quests.cleanup(alice)
+Quests.setup(alice)
+local fresh = sessionEntry("s_sell")
+check(fresh and fresh.available and not fresh.claimed and fresh.progress < fresh.target, "new session: task starts over (" .. tostring(fresh and fresh.progress) .. ")")
+local mAgain = findQuest(invoke("GetQuests").quests.milestones, "m_stand")
+check(mAgain.claimed and not invoke("ClaimQuest", { id = "m_stand" }).ok, "milestone stays claimed in a new session")
+-- Neue Ereignisarten zaehlen
+Quests.onEvent(alice, "level", 3)
+check(sessionEntry("s_levels").progress == 3, "levels count for the session task")
+Quests.onEvent(alice, "purchase", 1)
+local build = sessionEntry("s_build")
+check(build and build.progress == 1, "purchases count for the session task")
+-- ungueltige Mengen werden ignoriert
+Quests.onEvent(alice, "level", 0 / 0)
+Quests.onEvent(alice, "level", -5)
+check(sessionEntry("s_levels").progress == 3, "invalid amounts ignored")
+-- Voraussetzung: "Volle Produktion" erst mit Manager
+local produce = sessionEntry("s_produce")
+local hasManager = false
+for _, earner in Sim.Config.Earners do
+	if data.Owned[earner.managerItem] then
+		hasManager = true
+	end
+end
+check(produce.available == hasManager, "produce task depends on a manager")
+if not produce.available then
+	check(not invoke("ClaimQuest", { id = "s_produce" }).ok, "locked session task cannot be claimed")
+end
 
 -------------------------------------------------------------------------------
 -- Quiz

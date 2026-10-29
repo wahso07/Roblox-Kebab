@@ -4,7 +4,8 @@
 
 	Zeigt die ausgeruesteten Pets ALLER Spieler an und laesst sie ihrem
 	Besitzer folgen. Der Server legt nur fest, WELCHE Pets ausgeruestet sind
-	(Attribut "EquippedPets" am Spieler, z.B. "dog,cat"); die Bewegung laeuft
+	(Attribut "EquippedPets" am Spieler, z.B. "dog,cat:1" – ":1" = Gold-Stufe
+	aus der Pet-Schmiede, ":2" = Diamant); die Bewegung laeuft
 	rein lokal auf jedem Client. Dadurch:
 	  * kein Netzwerkverkehr pro Frame, kein Ruckeln durch Replikation
 	  * Pets sind verankert und ohne Kollision -> sie blockieren niemanden
@@ -18,6 +19,8 @@
 	  * Ablegen: Pet schrumpft, steigt kurz auf und verschwindet mit Funken
 	  * Verkauf (Attribut KS_PetCheer, gesetzt vom KebabClient): Freudensprung
 	  * Steht der Besitzer still, setzen sich Pets hin und schauen sich um
+	Namensschild: klein, erscheint erst aus der Naehe (eigene Pets ab
+	TAG_NEAR_OWN, fremde ab TAG_NEAR_OTHER Studs) und blendet weich ein/aus.
 ]]
 
 local Players = game:GetService("Players")
@@ -40,6 +43,9 @@ local POP_TIME = 0.4
 local LEAVE_TIME = 0.32
 local CHEER_TIME = 0.55
 local IDLE_AFTER = 4 -- Sekunden Stillstand, bis sich die Pets hinsetzen
+local TAG_NEAR_OWN = 16 -- Namensschild eigener Pets ab dieser Kamera-Entfernung voll sichtbar …
+local TAG_NEAR_OTHER = 10 -- … bei Pets anderer Spieler naeher (weniger Gedraenge)
+local TAG_FADE = 5 -- Studs zum Ein-/Ausblenden
 -- Formation hinter dem Spieler (bis zu 5 Plaetze) relativ zum Root
 local SLOT_OFFSETS = {
 	Vector3.new(3.2, 0, 3.2),
@@ -142,8 +148,37 @@ local function backOut(t: number): number
 	return 1 + c3 * (t - 1) ^ 3 + c1 * (t - 1) ^ 2
 end
 
-local function createPet(player: Player, id: string, slot: number, animate: boolean)
-	local model = PetModels.build(id)
+-- kleines Namensschild ueber dem Pet (Groesse in Studs, wird mit Abstand kleiner)
+local function makeTag(model: Model, id: string, tier: number, height: number): (BillboardGui?, TextLabel?)
+	local root = model.PrimaryPart
+	local pet = PetConfig.PetsById[id]
+	if not root or not pet then
+		return nil, nil
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "PetTag"
+	gui.Size = UDim2.fromScale(4.2, 0.62)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height + (if tier >= 2 then 1.5 elseif tier == 1 then 1.05 else 0.7), 0)
+	gui.LightInfluence = 0
+	gui.MaxDistance = TAG_NEAR_OWN + TAG_FADE
+	gui.Enabled = false
+	local text = Instance.new("TextLabel")
+	text.Name = "Name"
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(1, 1)
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.Text = PetConfig.displayName(id, tier)
+	text.TextColor3 = if tier > 0 then PetConfig.Tiers[tier].color else PetConfig.Rarities[pet.rarity].color
+	text.TextStrokeColor3 = Color3.fromRGB(20, 18, 28)
+	text.TextStrokeTransparency = 0.2
+	text.Parent = gui
+	gui.Parent = root
+	return gui, text
+end
+
+local function createPet(player: Player, id: string, tier: number, slot: number, animate: boolean)
+	local model = PetModels.build(id, { tier = tier })
 	if not model then
 		return nil
 	end
@@ -159,8 +194,14 @@ local function createPet(player: Player, id: string, slot: number, animate: bool
 	end
 	applyEffects(model)
 	model:PivotTo(CFrame.new(start))
+	local tag, tagText = makeTag(model, id, tier, type(height) == "number" and height or 2)
 	local pet = {
 		id = id,
+		tier = tier,
+		key = id .. ":" .. tier,
+		tag = tag,
+		tagText = tagText,
+		tagNear = if player == localPlayer then TAG_NEAR_OWN else TAG_NEAR_OTHER,
 		model = model,
 		slot = slot,
 		position = start,
@@ -217,29 +258,28 @@ local function rebuild(player: Player, animate: boolean?)
 		return
 	end
 	entry.key = wanted
-	local ids = {}
-	for id in string.gmatch(wanted, "[^,]+") do
-		if PetConfig.PetsById[id] and #ids < #SLOT_OFFSETS then
-			table.insert(ids, id)
-		end
+	local ids = PetConfig.decodeEquipped(wanted)
+	while #ids > #SLOT_OFFSETS do
+		table.remove(ids)
 	end
 	local root = rootOf(player)
 	local show = animate == true and root ~= nil and isNear(root.Position)
-	-- vorhandene Pets mit gleicher ID weiterverwenden
+	-- vorhandene Pets mit gleicher Art und Stufe weiterverwenden
 	local pool = {}
 	for _, pet in entry.pets do
-		pool[pet.id] = pool[pet.id] or {}
-		table.insert(pool[pet.id], pet)
+		pool[pet.key] = pool[pet.key] or {}
+		table.insert(pool[pet.key], pet)
 	end
 	local nextPets = {}
 	local added, removed = 0, 0
-	for slot, id in ids do
-		local reuse = pool[id] and table.remove(pool[id], 1)
+	for slot, info in ids do
+		local petKey = info.id .. ":" .. info.tier
+		local reuse = pool[petKey] and table.remove(pool[petKey], 1)
 		if reuse then
 			reuse.slot = slot
 			table.insert(nextPets, reuse)
 		else
-			local pet = createPet(player, id, slot, show)
+			local pet = createPet(player, info.id, info.tier, slot, show)
 			if pet then
 				table.insert(nextPets, pet)
 				added += 1
@@ -395,6 +435,9 @@ RunService.RenderStepped:Connect(function(dt)
 					end
 					if not near then
 						-- weit weg: ohne Raycast/Animation, nur 2x pro Sekunde mitziehen
+						if pet.tag then
+							pet.tag.Enabled = false
+						end
 						if clock - (pet.farUpdate or 0) > 0.5 then
 							pet.farUpdate = clock
 							pet.drawn = Vector3.new(pet.position.X, rootCf.Position.Y - 3, pet.position.Z)
@@ -446,6 +489,16 @@ RunService.RenderStepped:Connect(function(dt)
 						-- Aura pulsiert (Epic/Legendary)
 						for _, fx in pet.fx do
 							fx.part.Transparency = math.clamp(fx.base + math.sin(clock * 3 + pet.phase) * 0.15, 0, 1)
+						end
+						-- Namensschild nur aus der Naehe, weich ein- und ausgeblendet
+						if pet.tag then
+							local distance = (pet.drawn - cameraPosition).Magnitude
+							local fade = math.clamp((distance - pet.tagNear) / TAG_FADE, 0, 1)
+							pet.tag.Enabled = fade < 1 and pet.spawnAt == nil
+							if pet.tag.Enabled then
+								pet.tagText.TextTransparency = fade
+								pet.tagText.TextStrokeTransparency = 0.2 + fade * 0.8
+							end
 						end
 					end
 				end

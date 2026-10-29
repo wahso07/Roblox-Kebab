@@ -40,11 +40,6 @@ local function fmtHours(seconds: number): string
 	return string.format("%d:%02d:%02d", seconds // 3600, seconds % 3600 // 60, seconds % 60)
 end
 
-local function fmtClock(seconds: number): string
-	seconds = math.max(0, math.floor(seconds))
-	return string.format("%d:%02d", seconds // 60, seconds % 60)
-end
-
 function Panels.build(ctx)
 	local registry = {}
 
@@ -199,9 +194,9 @@ function Panels.build(ctx)
 	---------------------------------------------------------------------------
 	do
 		local panel = createPanel("Quests", "Aufgaben", "📜", T.Orange)
-		local current = "rounds"
+		local current = "session"
 		local _, highlight = tabBar(panel.body, {
-			{ name = "rounds", text = "🔁 Aufgaben", color = T.Orange },
+			{ name = "session", text = "⏱️ Diese Sitzung", color = T.Orange },
 			{ name = "milestones", text = "🏆 Meilensteine", color = T.Gold },
 		}, function(name)
 			current = name
@@ -213,7 +208,7 @@ function Panels.build(ctx)
 			local frame = new("Frame", { Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
 				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), if quest.done and not quest.claimed then Kit.stroke(T.Gold, 4) else Kit.outline(3),
 			})
-			local icon = quest.claimed and "✅" or (quest.done and "🎁" or (repeatable and "🔁" or "🏆"))
+			local icon = quest.claimed and "✅" or (quest.done and "🎁" or (repeatable and "⏱️" or "🏆"))
 			Kit.iconCircle(frame, icon, quest.claimed and T.Gray or (repeatable and T.Orange or T.Gold), 60, UDim2.new(0, 12, 0, 12))
 			label({ Text = quest.name, Font = Kit.TitleFont, TextSize = 21, Size = UDim2.new(1, -300, 0, 26), Position = UDim2.fromOffset(84, 8), Parent = frame })
 			label({ Text = quest.desc or "", TextSize = 15, TextColor3 = T.SubText, TextWrapped = true, Size = UDim2.new(1, -300, 0, 22), Position = UDim2.fromOffset(84, 36), Parent = frame })
@@ -235,11 +230,7 @@ function Panels.build(ctx)
 			if quest.available == false then
 				text = "🔒 Gesperrt"
 			elseif quest.claimed then
-				if repeatable then
-					text = "Neu in " .. fmtClock(quest.readyIn or 0)
-				else
-					text = "✓ Abgeholt"
-				end
+				text = "✓ Abgeholt"
 			elseif quest.done then
 				text, color, enabled = "🎁 Abholen", T.Green, true
 			end
@@ -262,10 +253,10 @@ function Panels.build(ctx)
 			if not quests then
 				return
 			end
-			if current == "rounds" then
+			if current == "session" then
 				local hint = new("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = T.Inset, LayoutOrder = 0, Parent = list }, { Kit.corner(12), Kit.pad(8) })
-				label({ Text = "🔁 Wiederholbare Aufgaben: Nach dem Abholen startet nach 5 Minuten eine neue Runde mit neuem Ziel.", TextWrapped = true, TextSize = 14, TextColor3 = T.SubText, Size = UDim2.fromScale(1, 1), Parent = hint })
-				for _, quest in quests.rounds do
+				label({ Text = "⏱️ Sitzungsaufgaben: jede einmal pro Spielsitzung. Wenn du das nächste Mal ins Spiel kommst, beginnen sie von vorne.", TextWrapped = true, TextSize = 14, TextColor3 = T.SubText, Size = UDim2.fromScale(1, 1), Parent = hint })
+				for _, quest in quests.session do
 					questCard(quest.order, quest, true)
 				end
 			else
@@ -521,61 +512,192 @@ function Panels.build(ctx)
 	end
 
 	---------------------------------------------------------------------------
-	-- PETS: nur eigene Pets (Eier oeffnet man am Ei-Stand am Brunnen)
+	-- PETS: Inventar (nur eigene Pets) und Pet-Schmiede (bewusste Verbesserung)
+	-- Eier oeffnet man am Ei-Stand am Brunnen – hier gibt es nichts zu kaufen
+	-- ausser zusaetzlichen Pet-Plaetzen.
 	---------------------------------------------------------------------------
+	local function petViewport(parent: Instance, petId: string, tier: number, size: number, position: UDim2, bg: Color3, name: string?)
+		local vp = new("ViewportFrame", {
+			Name = name or "View",
+			Size = UDim2.fromOffset(size, size),
+			Position = position,
+			BackgroundColor3 = bg,
+			Ambient = Color3.fromRGB(190, 190, 190),
+			LightColor = Color3.fromRGB(255, 255, 255),
+			Parent = parent,
+		}, { Kit.corner(12), Kit.stroke(Color3.new(1, 1, 1), 2, 0.5) })
+		local model = PetModels.build(petId, { effects = false })
+		if model then
+			model.Parent = vp
+			local height = model:GetAttribute("Height") or 3
+			local d = height * 1.6 + 2.5
+			local camera = new("Camera", { FieldOfView = 40, Parent = vp })
+			camera.CFrame = CFrame.lookAt(Vector3.new(d * 0.45, height * 0.8, -d), Vector3.new(0, height * 0.45, 0))
+			vp.CurrentCamera = camera
+		end
+		if tier > 0 then
+			-- Stufen-Abzeichen oben rechts
+			local badge = new("Frame", { Name = "TierBadge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 4, 0, -4), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = PetConfig.Tiers[tier].color, ZIndex = 3, Parent = vp }, { Kit.corner(15), Kit.outline(2) })
+			label({ Text = PetConfig.Tiers[tier].icon, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = badge })
+		end
+		return vp
+	end
+
+	-- Exemplare nach Art + Stufe gruppieren (staerkste zuerst)
+	local function petGroups(pets)
+		local groups, byKey = {}, {}
+		local equippedSet = {}
+		for _, uid in pets.equipped do
+			equippedSet[uid] = true
+		end
+		for _, entry in pets.inventory do
+			local tier = entry.tier or 0
+			local key = entry.id .. ":" .. tier
+			local group = byKey[key]
+			if not group then
+				group = { key = key, id = entry.id, tier = tier, multiplier = entry.multiplier, uids = {}, free = {}, equippedUids = {}, equipped = 0 }
+				byKey[key] = group
+				table.insert(groups, group)
+			end
+			table.insert(group.uids, entry.uid)
+			if equippedSet[entry.uid] then
+				group.equipped += 1
+				table.insert(group.equippedUids, entry.uid)
+			else
+				table.insert(group.free, entry.uid)
+			end
+		end
+		for _, group in groups do
+			table.sort(group.free)
+			table.sort(group.equippedUids)
+		end
+		table.sort(groups, function(a, b)
+			if a.multiplier ~= b.multiplier then
+				return a.multiplier > b.multiplier
+			end
+			if a.id ~= b.id then
+				return PetConfig.PetsById[a.id].order < PetConfig.PetsById[b.id].order
+			end
+			return a.tier > b.tier
+		end)
+		return groups, byKey
+	end
+
+	local function tileName(group): string
+		return if group.tier > 0 then "Owned_" .. group.id .. "_" .. group.tier else "Owned_" .. group.id
+	end
+
 	do
 		local panel = createPanel("Pets", "Meine Pets", "🐾", T.Pink)
 		local confirmRelease = nil -- uid, die nach erstem Klick bestaetigt werden muss
-		local summary = label({ Name = "Summary", Text = "", Font = Kit.BoldFont, TextSize = 15, TextColor3 = T.Gold, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(4, 0), Parent = panel.body })
-		local list = scrollList(panel.body, UDim2.fromOffset(0, 28), UDim2.new(1, 0, 1, -28))
+		local selected: string? = nil -- "id:tier" der gewaehlten Gruppe
+		local summary = label({ Name = "Summary", Text = "", Font = Kit.BoldFont, TextSize = 15, TextColor3 = T.Gold, TextWrapped = true, Size = UDim2.fromOffset(330, 44), Position = UDim2.fromOffset(4, 0), Parent = panel.body })
+		local topButtons = new("Frame", { Name = "Top", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(440, 46), BackgroundTransparency = 1, Parent = panel.body }, {
+			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		-- Raster links
+		local grid = new("ScrollingFrame", {
+			Name = "Grid",
+			Position = UDim2.fromOffset(0, 56),
+			Size = UDim2.new(0, 474, 1, -56),
+			BackgroundColor3 = T.Inset,
+			BackgroundTransparency = 0.3,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 8,
+			ScrollBarImageColor3 = T.Gold,
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			Parent = panel.body,
+		}, {
+			Kit.corner(14),
+			new("UIGridLayout", { CellSize = UDim2.fromOffset(104, 128), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+			new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingTop = UDim.new(0, 8), PaddingRight = UDim.new(0, 14), PaddingBottom = UDim.new(0, 8) }),
+		})
+		-- Details rechts
+		local detail = new("Frame", {
+			Name = "Detail",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 56),
+			Size = UDim2.new(0, 302, 1, -56),
+			BackgroundColor3 = T.Card,
+			Parent = panel.body,
+		}, { Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.outline(3) })
 
-		local function viewport(parent: Instance, model: Model?, size: number, position: UDim2, bg: Color3)
-			local vp = new("ViewportFrame", {
-				Size = UDim2.fromOffset(size, size),
-				Position = position,
-				BackgroundColor3 = bg,
-				Ambient = Color3.fromRGB(190, 190, 190),
-				LightColor = Color3.fromRGB(255, 255, 255),
-				Parent = parent,
-			}, { Kit.corner(12), Kit.stroke(Color3.new(1, 1, 1), 2, 0.5) })
-			if model then
-				model.Parent = vp
-				local height = model:GetAttribute("Height") or 3
-				local d = height * 1.6 + 2.5
-				local camera = new("Camera", { FieldOfView = 40, Parent = vp })
-				camera.CFrame = CFrame.lookAt(Vector3.new(d * 0.45, height * 0.8, -d), Vector3.new(0, height * 0.45, 0))
-				vp.CurrentCamera = camera
-			end
-			return vp
-		end
-
-		-- Karte einer Pet-Art (Duplikate zusammengefasst)
-		local function collectionCard(order: number, group, state)
+		local function tile(order: number, group)
 			local pet = PetConfig.PetsById[group.id]
 			local rarity = PetConfig.Rarities[pet.rarity]
-			local frame = new("Frame", { Name = "Owned_" .. pet.id, Size = UDim2.new(1, 0, 0, 132), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
-				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(if group.equipped > 0 then T.Green else rarity.color, 3.5),
+			local isSelected = group.key == selected
+			local frame = new("TextButton", {
+				Name = tileName(group),
+				Text = "",
+				AutoButtonColor = false,
+				BackgroundColor3 = Kit.darken(rarity.color, 0.5),
+				LayoutOrder = order,
+				Parent = grid,
+			}, {
+				Kit.corner(14),
+				Kit.gradient(Kit.darken(rarity.color, 0.25), Kit.darken(rarity.color, 0.6)),
+				Kit.stroke(if isSelected then Color3.new(1, 1, 1) elseif group.equipped > 0 then T.Green else Kit.Outline, if isSelected then 4 else 3),
 			})
-			viewport(frame, PetModels.build(pet.id, { effects = false }), 108, UDim2.new(0, 10, 0.5, -54), Kit.darken(rarity.color, 0.55))
-			label({ Text = pet.name, Font = Kit.TitleFont, TextSize = 21, TextColor3 = Kit.lighten(rarity.color, 0.35), TextStrokeTransparency = 0.5, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -360, 0, 26), Position = UDim2.fromOffset(130, 8), Parent = frame })
-			Kit.chip(frame, rarity.name, rarity.color, UDim2.fromOffset(130, 38))
-			Kit.chip(frame, PetConfig.multiplierText(pet.multiplier) .. " Einnahmen", T.Green, UDim2.fromOffset(255, 38))
-			label({ Text = string.format("Anzahl: %d  ·  ausgerüstet: %d", #group.uids, group.equipped), Font = Kit.BoldFont, TextSize = 14, TextColor3 = T.Gold, Size = UDim2.new(1, -360, 0, 20), Position = UDim2.fromOffset(130, 70), Parent = frame })
-			label({ Text = pet.desc, TextSize = 13, TextColor3 = T.SubText, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -360, 0, 32), Position = UDim2.fromOffset(130, 92), Parent = frame })
-			-- Knoepfe rechts: Ausruesten / Ablegen / Freilassen
-			local buttons = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(210, 120), BackgroundTransparency = 1, Parent = frame }, {
-				new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+			local vp = petViewport(frame, group.id, group.tier, 84, UDim2.fromOffset(10, 6), Kit.darken(rarity.color, 0.7))
+			vp.Active = false
+			label({ Name = "PetName", Text = pet.name, Font = Kit.BoldFont, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 92), Parent = frame })
+			label({ Name = "Mult", Text = PetConfig.multiplierText(group.multiplier), Font = Kit.BoldFont, TextSize = 13, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 108), Parent = frame })
+			if #group.uids > 1 then
+				local count = new("Frame", { Name = "Count", Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(34, 22), BackgroundColor3 = T.Inset, ZIndex = 3, Parent = frame }, { Kit.corner(11), Kit.outline(2) })
+				label({ Text = "×" .. #group.uids, Font = Kit.BoldFont, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = count })
+			end
+			if group.equipped > 0 then
+				local check = new("Frame", { Name = "EquippedMark", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 0, 90), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = T.Green, ZIndex = 3, Parent = frame }, { Kit.corner(13), Kit.outline(2) })
+				label({ Text = "✔", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = check })
+			end
+			frame.Activated:Connect(function()
+				selected = group.key
+				confirmRelease = nil
+				panel.refresh()
+			end)
+		end
+
+		local function showDetail(group, state)
+			for _, child in detail:GetChildren() do
+				if child:IsA("GuiObject") then
+					child:Destroy()
+				end
+			end
+			if not group then
+				label({ Name = "Hint", Text = "Wähle ein Pet aus.", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = detail })
+				return
+			end
+			local pet = PetConfig.PetsById[group.id]
+			local rarity = PetConfig.Rarities[pet.rarity]
+			petViewport(detail, group.id, group.tier, 108, UDim2.new(0.5, -54, 0, 8), Kit.darken(rarity.color, 0.55), "BigView")
+			label({ Name = "Title", Text = PetConfig.displayName(group.id, group.tier), Font = Kit.TitleFont, TextSize = 20, TextColor3 = if group.tier > 0 then PetConfig.Tiers[group.tier].color else Kit.lighten(rarity.color, 0.35), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Size = UDim2.new(1, -16, 0, 40), Position = UDim2.fromOffset(8, 118), Parent = detail })
+			local chips = new("Frame", { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 160), BackgroundTransparency = 1, Parent = detail }, {
+				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			local c1 = Kit.chip(chips, rarity.name, rarity.color, UDim2.new())
+			c1.LayoutOrder = 1
+			local c2 = Kit.chip(chips, PetConfig.multiplierText(group.multiplier) .. " Einnahmen", T.Green, UDim2.new())
+			c2.LayoutOrder = 2
+			label({ Name = "Counts", Text = string.format("Besitz: %d  ·  ausgerüstet: %d", #group.uids, group.equipped), Font = Kit.BoldFont, TextSize = 14, TextColor3 = T.Gold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 192), Parent = detail })
+			local buttons = new("Frame", { Name = "Buttons", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 172), BackgroundTransparency = 1, Parent = detail }, {
+				new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Bottom }),
 			})
 			local free = group.free[1]
 			local full = #state.pets.equipped >= state.pets.slots
-			Kit.button({ Name = "Equip", Text = free == nil and "Alle ausgerüstet" or full and "Plätze voll" or "Ausrüsten", TextSize = 16, Color = T.Blue, Enabled = free ~= nil and not full, Size = UDim2.fromOffset(210, 36), LayoutOrder = 1, Parent = buttons }, function()
+			Kit.button({ Name = "Equip", Text = free == nil and "Alle ausgerüstet" or full and "Plätze voll" or "Ausrüsten", TextSize = 16, Color = T.Blue, Enabled = free ~= nil and not full, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 1, Parent = buttons }, function()
 				act("PetEquip", { uid = free })
 			end)
-			Kit.button({ Name = "Unequip", Text = "Ablegen", TextSize = 16, Color = T.Orange, Enabled = group.equipped > 0, Size = UDim2.fromOffset(210, 36), LayoutOrder = 2, Parent = buttons }, function()
+			Kit.button({ Name = "Unequip", Text = "Ablegen", TextSize = 16, Color = T.Orange, Enabled = group.equipped > 0, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 2, Parent = buttons }, function()
 				act("PetUnequip", { uid = group.equippedUids[1] })
 			end)
+			local canForge = group.tier < PetConfig.MaxTier
+			Kit.button({ Name = "Forge", Text = if canForge then string.format("🔨 Schmiede (%d/%d)", math.min(#group.uids, PetConfig.FuseCount), PetConfig.FuseCount) else "💎 Höchste Stufe", TextSize = 15, Color = T.Purple, Enabled = canForge, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 3, Parent = buttons }, function()
+				ctx.openPanel("Forge", { pet = group.id, tier = group.tier })
+			end)
 			local confirming = free ~= nil and confirmRelease == free
-			Kit.button({ Name = "Release", Text = confirming and "Wirklich freilassen?" or "Freilassen", TextSize = 15, Color = confirming and T.Red or T.DarkRed, Enabled = free ~= nil, Size = UDim2.fromOffset(210, 36), LayoutOrder = 3, Parent = buttons }, function()
+			Kit.button({ Name = "Release", Text = confirming and "Wirklich freilassen?" or "Freilassen", TextSize = 15, Color = confirming and T.Red or T.DarkRed, Enabled = free ~= nil, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 4, Parent = buttons }, function()
 				if confirmRelease == free then
 					confirmRelease = nil
 					act("PetRelease", { uid = free })
@@ -587,73 +709,147 @@ function Panels.build(ctx)
 		end
 
 		function panel.refresh()
-			clear(list)
+			clear(grid)
+			clear(topButtons)
 			local state = ctx.getState()
 			if not state or not state.pets then
 				return
 			end
 			local pets = state.pets
 			local nextSlot = PetConfig.SlotUpgrades[(pets.slotUpgrades or 0) + 1]
-			summary.Text = string.format("Pet-Multiplikator: %s  ·  Plätze: %d/%d  ·  Inventar: %d/%d",
-				PetConfig.multiplierText(pets.multiplier or 1), #pets.equipped, pets.slots, pets.count or 0, pets.max or PetConfig.MaxInventory)
-			-- Kopfzeile: "Beste ausruesten" und Platz kaufen
-			local top = new("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, LayoutOrder = 0, Parent = list }, {
-				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
-			Kit.button({ Name = "EquipBest", Text = "⭐ Beste ausrüsten", TextSize = 17, Color = T.Green, Enabled = (pets.count or 0) > 0, Size = UDim2.fromOffset(230, 50), LayoutOrder = 1, Parent = top }, function()
+			summary.Text = string.format("Multiplikator %s  ·  Plätze %d/%d\nInventar %d/%d", PetConfig.multiplierText(pets.multiplier or 1), #pets.equipped, pets.slots, pets.count or 0, pets.max or PetConfig.MaxInventory)
+			Kit.button({ Name = "EquipBest", Text = "⭐ Beste ausrüsten", TextSize = 16, Color = T.Green, Enabled = (pets.count or 0) > 0, Size = UDim2.fromOffset(200, 46), LayoutOrder = 1, Parent = topButtons }, function()
 				act("PetEquipBest")
 			end)
 			if nextSlot then
 				Kit.button({
 					Name = "BuySlot",
-					Text = string.format("➕ %d. Platz  %s", nextSlot.slots, Config.formatMoney(nextSlot.price)),
-					TextSize = 16, Color = T.Blue, Enabled = money() >= nextSlot.price, Size = UDim2.fromOffset(300, 50), LayoutOrder = 2, Parent = top,
+					Text = string.format("➕ %d. Platz %s", nextSlot.slots, Config.formatMoney(nextSlot.price)),
+					TextSize = 15, Color = T.Blue, Enabled = money() >= nextSlot.price, Size = UDim2.fromOffset(220, 46), LayoutOrder = 2, Parent = topButtons,
 				}, function()
 					act("PetBuySlot")
 				end)
 			end
-			-- nach Pet-Art gruppieren, staerkste zuerst
-			local groups, byId = {}, {}
-			local equippedSet = {}
-			for _, uid in pets.equipped do
-				equippedSet[uid] = true
+			local groups, byKey = petGroups(pets)
+			if selected == nil or byKey[selected] == nil then
+				selected = groups[1] and groups[1].key or nil
 			end
-			for _, entry in pets.inventory do
-				local group = byId[entry.id]
-				if not group then
-					group = { id = entry.id, uids = {}, free = {}, equippedUids = {}, equipped = 0 }
-					byId[entry.id] = group
-					table.insert(groups, group)
-				end
-				table.insert(group.uids, entry.uid)
-				if equippedSet[entry.uid] then
-					group.equipped += 1
-					table.insert(group.equippedUids, entry.uid)
-				else
-					table.insert(group.free, entry.uid)
-				end
-			end
-			for _, group in groups do
-				table.sort(group.free)
-				table.sort(group.equippedUids)
-			end
-			table.sort(groups, function(a, b)
-				local pa, pb = PetConfig.PetsById[a.id], PetConfig.PetsById[b.id]
-				if pa.multiplier ~= pb.multiplier then
-					return pa.multiplier > pb.multiplier
-				end
-				return pa.order < pb.order
-			end)
 			for i, group in groups do
-				collectionCard(i, group, state)
+				tile(i, group)
 			end
+			showDetail(selected and byKey[selected], state)
 			if #groups == 0 then
-				local empty = new("Frame", { Name = "Empty", Size = UDim2.new(1, 0, 0, 110), BackgroundColor3 = T.Inset, LayoutOrder = 1, Parent = list }, { Kit.corner(14), Kit.pad(12) })
-				label({ Text = "Du hast noch kein Pet.\nEier öffnest du an den Ei-Ständen am Brunnen in der Stadtmitte (Optionen → 🎪 Markt).", TextWrapped = true, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = empty })
+				local empty = new("Frame", { Name = "Empty", Size = UDim2.fromOffset(440, 110), BackgroundColor3 = T.Inset, LayoutOrder = 1, Parent = grid }, { Kit.corner(14), Kit.pad(12) })
+				label({ Text = "Du hast noch kein Pet.\nEier öffnest du an den Ei-Ständen am Brunnen in der Stadtmitte (🎪 Markt).", TextWrapped = true, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = empty })
 			end
 		end
 		panel.onClose = function()
 			confirmRelease = nil
+		end
+	end
+
+	---------------------------------------------------------------------------
+	-- PET-SCHMIEDE: 5 gleiche Pets + Geld -> 1 Pet eine Stufe hoeher.
+	-- Vorher sichtbar: was verbraucht wird, Kosten, alter und neuer Wert.
+	-- Erst der zweite Klick ("Wirklich schmieden?") schickt die Anfrage.
+	---------------------------------------------------------------------------
+	do
+		local panel = createPanel("Forge", "Pet-Schmiede", "🔨", T.Purple)
+		local confirmKey: string? = nil
+		local focus: string? = nil -- aus dem Inventar gewaehlte Gruppe (oben anzeigen)
+		local requestCounter = 0
+		local info = new("Frame", { Name = "Info", Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = T.Inset, Parent = panel.body }, { Kit.corner(12), Kit.pad(8) })
+		label({ Text = string.format("Verbinde %d gleiche Pets zu einem stärkeren: Normal → ⭐ Gold (×%s Bonus) → 💎 Diamant (×%s Bonus). Art und Seltenheit bleiben gleich.", PetConfig.FuseCount, (string.gsub(tostring(PetConfig.Tiers[1].factor), "%.", ",")), (string.gsub(tostring(PetConfig.Tiers[2].factor), "%.", ","))), TextWrapped = true, TextSize = 14, TextColor3 = T.SubText, Size = UDim2.fromScale(1, 1), Parent = info })
+		local list = scrollList(panel.body, UDim2.fromOffset(0, 62), UDim2.new(1, 0, 1, -62))
+
+		local function row(order: number, group, state)
+			local pet = PetConfig.PetsById[group.id]
+			local rarity = PetConfig.Rarities[pet.rarity]
+			local have = #group.uids
+			local cost = PetConfig.fuseCost(group.id, group.tier) :: number
+			local newMult = PetConfig.petMultiplier(group.id, group.tier + 1)
+			local ready = have >= PetConfig.FuseCount
+			local affordable = money() >= cost
+			local frame = new("Frame", { Name = "Fuse_" .. group.id .. "_" .. group.tier, Size = UDim2.new(1, 0, 0, 118), BackgroundColor3 = T.Card, LayoutOrder = order, Parent = list }, {
+				Kit.corner(16), Kit.gradient(T.CardTop, T.Card), Kit.stroke(if group.key == focus then Color3.new(1, 1, 1) elseif ready then T.Gold else Kit.Outline, if ready or group.key == focus then 4 else 3),
+			})
+			petViewport(frame, group.id, group.tier, 92, UDim2.new(0, 10, 0.5, -46), Kit.darken(rarity.color, 0.55))
+			label({ Text = PetConfig.displayName(group.id, group.tier), Font = Kit.TitleFont, TextSize = 19, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -330, 0, 24), Position = UDim2.fromOffset(112, 8), Parent = frame })
+			label({
+				Name = "Values",
+				Text = string.format("%s  →  %s %s", PetConfig.multiplierText(group.multiplier), PetConfig.Tiers[group.tier + 1].icon, PetConfig.multiplierText(newMult)),
+				Font = Kit.BoldFont, TextSize = 17, TextColor3 = T.Money, Size = UDim2.new(1, -330, 0, 22), Position = UDim2.fromOffset(112, 36), Parent = frame,
+			})
+			local _, set = Kit.progressBar(frame, UDim2.fromOffset(112, 64), UDim2.new(1, -330, 0, 18), if ready then T.Gold else T.Blue)
+			set(have / PetConfig.FuseCount, string.format("%d / %d Pets", math.min(have, PetConfig.FuseCount), PetConfig.FuseCount))
+			label({ Name = "Cost", Text = "Kosten: " .. Config.formatMoney(cost), Font = Kit.BoldFont, TextSize = 14, TextColor3 = if affordable then T.Gold else Color3.fromRGB(255, 150, 120), Size = UDim2.new(1, -330, 0, 18), Position = UDim2.fromOffset(112, 88), Parent = frame })
+			local confirming = confirmKey == group.key
+			local text = if not ready then "Zu wenige Pets" elseif not affordable then "Zu wenig Geld" elseif confirming then "✔ Wirklich schmieden?" else "🔨 Schmieden"
+			Kit.button({ Name = "Fuse", Text = text, TextSize = 16, Color = if confirming then T.Red else T.Purple, Enabled = ready and affordable, Size = UDim2.fromOffset(200, 52), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Parent = frame }, function()
+				if confirmKey ~= group.key then
+					confirmKey = group.key
+					panel.refresh()
+					return
+				end
+				confirmKey = nil
+				requestCounter += 1
+				local result = act("PetFuse", { pet = group.id, tier = group.tier, requestId = string.format("fuse-%d-%d", os.clock() * 1000 // 1, requestCounter) })
+				if result.ok then
+					ctx.toast("🔨 " .. tostring(result.message), "success")
+					if ctx.onReward then
+						ctx.onReward(frame)
+					end
+					focus = result.id .. ":" .. result.tier
+				end
+				panel.refresh()
+			end)
+			if confirming then
+				label({ Name = "Warning", Text = string.format("%d Pets werden verbraucht", PetConfig.FuseCount), Font = Kit.BoldFont, TextSize = 12, TextColor3 = Color3.fromRGB(255, 170, 150), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromOffset(200, 14), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 1, -20), Parent = frame })
+			end
+		end
+
+		function panel.refresh(opts)
+			if opts and opts.pet then
+				focus = opts.pet .. ":" .. tostring(opts.tier or 0)
+				confirmKey = nil
+			end
+			clear(list)
+			local state = ctx.getState()
+			if not state or not state.pets then
+				return
+			end
+			local groups = petGroups(state.pets)
+			local shown = {}
+			for _, group in groups do
+				if group.tier < PetConfig.MaxTier then
+					table.insert(shown, group)
+				end
+			end
+			-- gewaehlte Gruppe zuerst, dann bereite, dann nach Fortschritt
+			table.sort(shown, function(a, b)
+				local fa, fb = a.key == focus, b.key == focus
+				if fa ~= fb then
+					return fa
+				end
+				local ra, rb = #a.uids >= PetConfig.FuseCount, #b.uids >= PetConfig.FuseCount
+				if ra ~= rb then
+					return ra
+				end
+				if #a.uids ~= #b.uids then
+					return #a.uids > #b.uids
+				end
+				return a.multiplier > b.multiplier
+			end)
+			for i, group in shown do
+				row(i, group, state)
+			end
+			if #shown == 0 then
+				local empty = new("Frame", { Name = "Empty", Size = UDim2.new(1, 0, 0, 90), BackgroundColor3 = T.Inset, LayoutOrder = 1, Parent = list }, { Kit.corner(14), Kit.pad(12) })
+				label({ Text = "Noch keine Pets zum Schmieden. Sammle gleiche Pets an den Ei-Ständen.", TextWrapped = true, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = empty })
+			end
+		end
+		panel.onClose = function()
+			confirmKey = nil
 		end
 	end
 

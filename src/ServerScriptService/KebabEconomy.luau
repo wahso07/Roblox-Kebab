@@ -385,6 +385,7 @@ function Economy.purchaseItem(player: Player, itemId: any, source: string?): (bo
 		})
 		deps.Pets.onProgress(player)
 	end
+	deps.Quests.onEvent(player, "purchase", 1)
 	deps.Quests.refresh(player)
 	Economy.pushState(player)
 	deps.Data.requestSave(player)

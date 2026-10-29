@@ -241,6 +241,7 @@ end
 local PAD_READY = Color3.fromRGB(60, 230, 80)
 local PAD_SHORT = Color3.fromRGB(255, 70, 60)
 local PAD_LOCKED = Color3.fromRGB(120, 40, 40)
+local PAD_PREVIEW = Color3.fromRGB(150, 154, 166)
 local PAD_DONE = Color3.fromRGB(120, 120, 130)
 
 local function updatePadModel(model: Model, money: number)
@@ -267,8 +268,9 @@ local function updatePadModel(model: Model, money: number)
 		local itemStatus, missing = Config.itemStatus(item, ownedSet)
 		if itemStatus == "owned" then
 			text, color, buttonColor = "✓ Gekauft", Color3.fromRGB(120, 255, 110), PAD_DONE
-		elseif itemStatus == "locked" then
-			text, color, buttonColor = "🔒 " .. Config.requirementText(missing), Color3.fromRGB(255, 150, 120), PAD_LOCKED
+		elseif itemStatus == "locked" or itemStatus == "preview" then
+			local first = missing[1] and Config.ItemsById[missing[1]]
+			text, color, buttonColor = "🔒 Zuerst: " .. (first and first.name or "?"), Color3.fromRGB(200, 205, 220), if itemStatus == "preview" then PAD_PREVIEW else PAD_LOCKED
 		elseif money >= item.price then
 			text, color, buttonColor = if item.id == "stand" then "Jetzt bauen!" else "Jetzt kaufbar!", Color3.fromRGB(255, 230, 70), PAD_READY
 		else

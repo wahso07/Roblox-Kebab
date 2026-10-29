@@ -66,15 +66,16 @@ function Data.defaultData()
 		RunEarned = 0,
 		LastOnline = 0, -- os.time() des letzten Online-Moments (Offline-Einnahmen)
 		Receipts = {},
-		Stats = { Sales = 0, PlayTime = 0, Joins = 0, ManualServes = 0, Produced = 0, QuizCorrect = 0, QuizAnswered = 0, MoneyMark = 0 },
+		Stats = { Sales = 0, PlayTime = 0, Joins = 0, ManualServes = 0, Produced = 0, QuizCorrect = 0, QuizAnswered = 0, MoneyMark = 0, Fusions = 0 },
 		Settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, ReduceFX = false, Sounds = true, RareAnnounce = true, UIScale = 1 },
 		XP = 0,
 		StaffCounter = -1, -- -1 = automatisch (so viele Mitarbeiter an die Theke wie moeglich)
-		-- Quests: Claimed = abgeholte Meilensteine, Rounds = laufende wiederholbare Aufgaben
-		Quests = { Claimed = {}, Rounds = {} },
+		-- Quests: Claimed = abgeholte dauerhafte Meilensteine
+		-- (Sitzungsaufgaben werden absichtlich NICHT gespeichert)
+		Quests = { Claimed = {} },
 		-- Quiz: Rewarded = Fragen, fuer die es schon eine Belohnung gab; NextAt = Cooldown (os.time)
 		Quiz = { Rewarded = {}, NextAt = 0 },
-		-- Pets: Inventory = Exemplare { [uid] = { Id, Egg, Rarity, Multiplier, At } },
+		-- Pets: Inventory = Exemplare { [uid] = { Id, Egg, Rarity, Multiplier, At, Tier } },
 		-- Equipped = Liste ausgeruesteter uids (siehe KebabPets)
 		-- AutoDelete = { [Seltenheit] = true } (am Ei-Stand einstellbar)
 		Pets = { Inventory = {}, Equipped = {}, NextId = 0, SlotUpgrades = 0, Hatched = 0, Opened = {}, Unlocked = {}, Discovered = {}, AutoDelete = {} },
@@ -174,22 +175,6 @@ function Data.sanitize(raw: any)
 				end
 			end
 		end
-		if type(raw.Quests.Rounds) == "table" then
-			for id, round in raw.Quests.Rounds do
-				if QuestConfig.RepeatablesById[id] and type(round) == "table"
-					and isFiniteNumber(round.Progress) and isFiniteNumber(round.Target) and isFiniteNumber(round.Reward)
-				then
-					data.Quests.Rounds[id] = {
-						Progress = math.max(0, math.floor(round.Progress)),
-						Target = math.max(1, math.floor(round.Target)),
-						Reward = math.max(0, math.floor(round.Reward)),
-						ReadyAt = isFiniteNumber(round.ReadyAt) and math.floor(round.ReadyAt) or 0,
-						Claimed = round.Claimed == true,
-						Cycle = isFiniteNumber(round.Cycle) and math.floor(round.Cycle) or 1,
-					}
-				end
-			end
-		end
 	end
 	if type(raw.Quiz) == "table" then
 		if type(raw.Quiz.Rewarded) == "table" then
@@ -234,6 +219,7 @@ function Data.sanitize(raw: any)
 						Rarity = pet.rarity,
 						Multiplier = pet.multiplier,
 						At = isFiniteNumber(entry.At) and math.floor(entry.At) or 0,
+						Tier = PetConfig.clampTier(entry.Tier),
 					}
 					count += 1
 					-- NextId muss groesser als jede vorhandene Nummer sein
@@ -252,7 +238,7 @@ function Data.sanitize(raw: any)
 				if value == true and pet and count < PetConfig.MaxInventory then
 					pets.NextId += 1
 					local uid = "p" .. pets.NextId
-					pets.Inventory[uid] = { Id = pet.id, Egg = pet.egg, Rarity = pet.rarity, Multiplier = pet.multiplier, At = 0 }
+					pets.Inventory[uid] = { Id = pet.id, Egg = pet.egg, Rarity = pet.rarity, Multiplier = pet.multiplier, At = 0, Tier = 0 }
 					legacyEquipped[id] = uid
 					count += 1
 				end

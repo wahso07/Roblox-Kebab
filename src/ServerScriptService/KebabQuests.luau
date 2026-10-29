@@ -3,11 +3,12 @@
 	Ort: ServerScriptService > KebabQuests
 
 	Quest-System (serverseitig):
-	  * Meilensteine: Fortschritt aus vom Server gezaehlten Werten, Belohnung
-	    genau einmal (data.Quests.Claimed).
-	  * Wiederholbare Aufgaben: der Server zaehlt Ereignisse (Verkauf, Bedienen,
-	    Einnahmen, Produktion, Quiz). Nach dem Abholen gibt es eine Wartezeit,
-	    dann startet eine neue Runde mit neuem Ziel (data.Quests.Rounds).
+	  * Dauerhafte Meilensteine: Fortschritt aus vom Server gezaehlten Werten,
+	    Belohnung genau einmal fuer immer (data.Quests.Claimed, gespeichert).
+	  * Sitzungsaufgaben: nur im Speicher des Servers (session[player]), nie
+	    gespeichert. Der Server zaehlt Ereignisse ab dem Beitritt; jede Aufgabe
+	    kann pro Sitzung genau einmal abgeholt werden. Beim naechsten Beitritt
+	    beginnt alles neu.
 	Der Client kann nur "abholen" anfragen – ob das erlaubt ist, prueft der Server.
 ]]
 
@@ -15,19 +16,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
 local QuestConfig = require(ReplicatedStorage:WaitForChild("KebabQuestConfig"))
+local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
 
 local Quests = {}
 
 local deps -- { Data, Economy, Remotes }
 local dirty = {} -- [Player] = true -> Status wird beim naechsten Takt gesendet
-local announced = {} -- [Player] = { [questId .. cycle] = true } (nur Meldungen)
+local announced = {} -- [Player] = { [questId] = true } (nur Meldungen)
+-- Sitzungsaufgaben: [Player] = { [taskId] = { Progress, Target, Reward, Claimed } }
+local session = {}
 
 function Quests.init(dependencies)
 	deps = dependencies
-end
-
-local function now(): number
-	return os.time()
 end
 
 -------------------------------------------------------------------------------
@@ -72,6 +72,45 @@ local function milestoneProgress(quest, data, stats): number
 		return count
 	elseif kind == "rebirths" then
 		return data.Rebirths or 0
+	elseif kind == "items" then
+		local count = 0
+		for id in data.Owned do
+			if Config.ItemsById[id] then
+				count += 1
+			end
+		end
+		return count
+	elseif kind == "complete" then
+		-- Geschaefte, deren Kauf-Felder alle gekauft sind
+		local open = {}
+		for _, item in Config.Items do
+			local earnerId = item.earner
+			if earnerId and not data.Owned[item.id] then
+				open[earnerId] = true
+			end
+		end
+		local count = 0
+		for _, earner in Config.Earners do
+			if data.Owned[earner.unlockItem] and not open[earner.id] then
+				count += 1
+			end
+		end
+		return count
+	elseif kind == "level" then
+		local best = 0
+		for _, level in data.Earners do
+			best = math.max(best, level)
+		end
+		return best
+	elseif kind == "rarity" then
+		local need = PetConfig.Rarities[quest.key].order
+		for petId in data.Pets.Discovered do
+			local pet = PetConfig.PetsById[petId]
+			if pet and PetConfig.Rarities[pet.rarity].order >= need then
+				return 1
+			end
+		end
+		return 0
 	elseif kind == "hatched" then
 		return data.Pets.Hatched
 	elseif kind == "upgrades" then
@@ -92,48 +131,68 @@ local function milestoneMoney(quest, stats): number
 end
 
 -------------------------------------------------------------------------------
--- Wiederholbare Aufgaben: Runden anlegen / neu starten
+-- Sitzungsaufgaben
 -------------------------------------------------------------------------------
-local function newRound(quest, stats, cycle: number)
-	local saleValue = (stats and stats.tier > 0) and Config.saleValue(stats) or 10
-	local target, reward = QuestConfig.roundFor(quest, stats and stats.stage or 1, stats and stats.estimatedIncome or 0, saleValue, stats and stats.passivePerSec or 0)
-	return { Progress = 0, Target = target, Reward = reward, ReadyAt = 0, Claimed = false, Cycle = cycle }
+local function itemsLeft(data): number
+	local left = 0
+	for _, item in Config.Items do
+		if not data.Owned[item.id] then
+			left += 1
+		end
+	end
+	return left
 end
 
-local function ensureRounds(player: Player)
+local function requirementMet(quest, data): boolean
+	local need = quest.requires
+	if need == "manager" then
+		for _, earner in Config.Earners do
+			if data.Owned[earner.managerItem] then
+				return true
+			end
+		end
+		return false
+	elseif need == "items" then
+		return itemsLeft(data) > 0
+	elseif need == "eggs" then
+		local cheapest = PetConfig.Eggs[1].price
+		return data.Pets.Hatched > 0 or data.Money >= cheapest * 3
+	end
+	return true
+end
+
+-- Aufgaben erscheinen, sobald ihre Voraussetzung erfuellt ist; Ziel und
+-- Belohnung werden dann fuer den Rest der Sitzung festgelegt.
+local function ensureSession(player: Player)
+	local tasks = session[player]
 	local data = deps.Data.get(player)
 	local stats = deps.Economy.getStats(player)
-	if not data or not stats then
+	if not tasks or not data or not stats then
 		return
 	end
-	for _, quest in QuestConfig.Repeatables do
-		local round = data.Quests.Rounds[quest.id]
-		if stats.stage >= quest.minStage then
-			if not round then
-				data.Quests.Rounds[quest.id] = newRound(quest, stats, 1)
-				dirty[player] = true
-			elseif round.Claimed and now() >= round.ReadyAt then
-				-- gueltiger Neustart: erst nach Abholen UND Ablauf der Wartezeit
-				data.Quests.Rounds[quest.id] = newRound(quest, stats, round.Cycle + 1)
-				dirty[player] = true
-			end
+	for _, quest in QuestConfig.SessionTasks do
+		if not tasks[quest.id] and requirementMet(quest, data) then
+			local saleValue = stats.tier > 0 and Config.saleValue(stats) or 10
+			local target, reward = QuestConfig.sessionGoal(quest, stats.stage, stats.estimatedIncome or 0, saleValue, stats.passivePerSec or 0, itemsLeft(data))
+			tasks[quest.id] = { Progress = 0, Target = target, Reward = reward, Claimed = false }
+			dirty[player] = true
 		end
 	end
 end
 
--- Server-Ereignis (Verkauf, Einnahmen, Quiz ...). Wird nur von Server-Modulen aufgerufen.
+-- Server-Ereignis (Verkauf, Einnahmen, Kauf, Ei ...). Wird nur von Server-Modulen aufgerufen.
 function Quests.onEvent(player: Player, event: string, amount: number)
-	local data = deps.Data.get(player)
-	if not data or type(amount) ~= "number" or amount <= 0 then
+	local tasks = session[player]
+	if not tasks or type(amount) ~= "number" or amount <= 0 or amount ~= amount then
 		return
 	end
-	for _, quest in QuestConfig.Repeatables do
+	for _, quest in QuestConfig.SessionTasks do
 		if quest.event == event then
-			local round = data.Quests.Rounds[quest.id]
-			if round and not round.Claimed and round.Progress < round.Target then
-				round.Progress = math.min(round.Target, round.Progress + math.floor(amount))
+			local task = tasks[quest.id]
+			if task and not task.Claimed and task.Progress < task.Target then
+				task.Progress = math.min(task.Target, task.Progress + math.floor(amount))
 				dirty[player] = true
-				if round.Progress >= round.Target then
+				if task.Progress >= task.Target then
 					deps.Economy.notify(player, "📜 Aufgabe erledigt: " .. quest.name .. " – hol dir deine Belohnung!", "quest")
 				end
 			end
@@ -156,7 +215,7 @@ function Quests.refresh(player: Player, quiet: boolean?)
 			dirty[player] = true
 		end
 	end
-	ensureRounds(player)
+	ensureSession(player)
 	if not quiet then
 		dirty[player] = true
 	end
@@ -192,21 +251,20 @@ function Quests.claim(player: Player, questId: any): (boolean, string)
 		return true, "Belohnung erhalten!"
 	end
 
-	local repeatable = QuestConfig.RepeatablesById[questId]
-	if repeatable then
-		local round = data.Quests.Rounds[questId]
-		if not round then
-			return false, "Diese Aufgabe ist noch nicht verfügbar."
+	local sessionTask = QuestConfig.SessionTasksById[questId]
+	if sessionTask then
+		local task = session[player] and session[player][questId]
+		if not task then
+			return false, "Diese Aufgabe ist in dieser Sitzung noch nicht verfügbar."
 		end
-		if round.Claimed then
-			return false, "Belohnung schon abgeholt – die nächste Runde startet bald."
+		if task.Claimed then
+			return false, "Diese Aufgabe hast du in dieser Sitzung schon abgeholt."
 		end
-		if round.Progress < round.Target then
+		if task.Progress < task.Target then
 			return false, "Diese Aufgabe ist noch nicht erledigt."
 		end
-		round.Claimed = true
-		round.ReadyAt = now() + QuestConfig.RepeatCooldown
-		deps.Economy.reward(player, math.floor(round.Reward * multiplier), repeatable.xp, repeatable.name)
+		task.Claimed = true -- zuerst markieren, dann belohnen
+		deps.Economy.reward(player, math.floor(task.Reward * multiplier), sessionTask.xp, sessionTask.name)
 		dirty[player] = true
 		deps.Data.requestSave(player)
 		return true, "Belohnung erhalten!"
@@ -217,8 +275,8 @@ end
 -------------------------------------------------------------------------------
 -- Status fuer den Client
 -------------------------------------------------------------------------------
-local function describe(quest, round): string
-	local value = round.Target
+local function describe(quest, task): string
+	local value = task.Target
 	if quest.event == "earn" or quest.event == "produce" then
 		return string.format(quest.desc, Config.formatMoney(value))
 	end
@@ -229,7 +287,7 @@ function Quests.snapshot(player: Player)
 	local data = deps.Data.get(player)
 	local stats = deps.Economy.getStats(player)
 	if not data then
-		return { milestones = {}, rounds = {}, claimable = 0 }
+		return { milestones = {}, session = {}, claimable = 0 }
 	end
 	local bonus = deps.Economy.bonusFor(player)
 	local multiplier = 1 + bonus.questPct / 100
@@ -255,35 +313,34 @@ function Quests.snapshot(player: Player)
 			done = done,
 		})
 	end
-	local rounds = {}
-	for index, quest in QuestConfig.Repeatables do
-		local round = data.Quests.Rounds[quest.id]
+	local sessionList = {}
+	local tasks = session[player] or {}
+	for index, quest in QuestConfig.SessionTasks do
+		local task = tasks[quest.id]
 		local entry = {
 			id = quest.id,
 			order = index,
 			name = quest.name,
 			xp = quest.xp,
-			minStage = quest.minStage,
-			available = round ~= nil,
+			available = task ~= nil,
 		}
-		if round then
-			entry.desc = describe(quest, round)
-			entry.progress = round.Progress
-			entry.target = round.Target
-			entry.money = math.floor(round.Reward * multiplier)
-			entry.claimed = round.Claimed
-			entry.done = round.Progress >= round.Target
-			entry.readyIn = round.Claimed and math.max(0, round.ReadyAt - now()) or 0
-			if entry.done and not round.Claimed then
+		if task then
+			entry.desc = describe(quest, task)
+			entry.progress = task.Progress
+			entry.target = task.Target
+			entry.money = math.floor(task.Reward * multiplier)
+			entry.claimed = task.Claimed
+			entry.done = task.Progress >= task.Target
+			if entry.done and not task.Claimed then
 				claimable += 1
 			end
 		else
-			entry.desc = "Wird ab Stufe " .. quest.minStage .. " freigeschaltet."
+			entry.desc = QuestConfig.RequirementText[quest.requires] or ""
 		end
-		table.insert(rounds, entry)
+		table.insert(sessionList, entry)
 	end
 	player:SetAttribute("QuestsClaimable", claimable)
-	return { milestones = milestones, rounds = rounds, claimable = claimable }
+	return { milestones = milestones, session = sessionList, claimable = claimable }
 end
 
 function Quests.push(player: Player)
@@ -295,6 +352,7 @@ end
 
 function Quests.setup(player: Player)
 	announced[player] = {}
+	session[player] = {} -- neue Sitzung: alle Sitzungsaufgaben beginnen von vorne
 	-- bereits erreichte, aber nicht abgeholte Meilensteine nicht erneut "melden"
 	local data = deps.Data.get(player)
 	local stats = deps.Economy.getStats(player)
@@ -305,16 +363,17 @@ function Quests.setup(player: Player)
 			end
 		end
 	end
-	ensureRounds(player)
+	ensureSession(player)
 	Quests.push(player)
 end
 
 function Quests.cleanup(player: Player)
 	dirty[player] = nil
 	announced[player] = nil
+	session[player] = nil
 end
 
--- Takt: Status hoechstens einmal pro Sekunde senden, Runden neu starten
+-- Takt: Status hoechstens einmal pro Sekunde senden, neue Aufgaben freischalten
 function Quests.start()
 	task.spawn(function()
 		local tick = 0

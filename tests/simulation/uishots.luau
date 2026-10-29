@@ -40,9 +40,9 @@ data.Rebirths = 2
 data.RunEarned = 7.5e12 -- Rebirth bereit (Voraussetzung nach 2 Rebirths: $7,2 Bio.)
 -- ein paar eigene Pets fuer das Menue "Meine Pets"
 local PetConfig = req(Sim.getService("ReplicatedStorage").KebabPetConfig)
-for i, petId in { "dog", "dog", "cat", "bunny", "fries", "fox" } do
+for i, petId in { "dog", "dog", "cat", "bunny", "fries", "fox", "dog", "dog", "dog", "cat", "ayran", "penguin" } do
 	local pet = PetConfig.PetsById[petId]
-	data.Pets.Inventory["shot" .. i] = { Id = petId, Egg = pet.egg, Rarity = pet.rarity, Multiplier = pet.multiplier, At = 0 }
+	data.Pets.Inventory["shot" .. i] = { Id = petId, Egg = pet.egg, Rarity = pet.rarity, Multiplier = pet.multiplier, At = 0, Tier = if i == 4 then 1 else 0 }
 	data.Pets.Discovered[petId] = true
 end
 data.Pets.Equipped = { "shot6", "shot4", "shot5" }
@@ -62,6 +62,16 @@ for _, entry in { { "MenuLeft", "Shop", "ui_shop.json" }, { "MenuLeft", "Pets", 
 		print("menu button missing", entry[2])
 	end
 end
+-- Pet-Schmiede aus dem Inventar oeffnen (Bello ist 5x vorhanden)
+click(ui.MenuLeft.Pets.Face)
+local dogTile = ui.PetsPanel:FindFirstChild("Owned_dog", true)
+if dogTile then
+	click(dogTile)
+	exportGui(alice, "ui_pets_detail.json")
+	click(ui.PetsPanel:FindFirstChild("Forge", true).Face)
+	exportGui(alice, "ui_forge.json")
+end
+closeAll()
 -- Offline-Einnahmen beim Wiederkommen
 data.LastOnline = 1700000000 + math.floor(Sim.now) - 2 * 3600
 Earners.setup(alice)

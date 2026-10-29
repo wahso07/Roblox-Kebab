@@ -9,9 +9,24 @@
 	Wichtige Roblox-Eigenheit: Ein Zylinder-Part liegt standardmaessig entlang
 	der X-Achse. cylinderV() dreht ihn deshalb so, dass er senkrecht steht.
 	Size.X ist danach die HOEHE.
+
+	Baeume, Blumen und Laternen nehmen echte 3D-Modelle aus der Asset-
+	Bibliothek (ReplicatedStorage > KebabAssetOverrides > Nature / Props),
+	wenn sie vorhanden ist; sonst werden sie wie bisher aus Parts gebaut.
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Parts = {}
+
+-- Asset-Bibliothek erst bei Bedarf laden
+local Assets
+local function assets()
+	if not Assets then
+		Assets = require(ReplicatedStorage:WaitForChild("KebabAssets"))
+	end
+	return Assets
+end
 
 local DEFAULT_MATERIAL = Enum.Material.SmoothPlastic
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
@@ -240,8 +255,22 @@ end
 -- Natur und Strassenmoebel
 -------------------------------------------------------------------------------
 
--- Laubbaum: brauner Stamm steht AUF dem Boden (Unterkante = groundY)
+-- Laubbaum: brauner Stamm steht AUF dem Boden (Unterkante = groundY).
+-- Mit Asset-Bibliothek: ein zufaelliges Baum-Modell, dazu manchmal Pflanzen am Fuss.
 function Parts.tree(parent: Instance, position: Vector3, scale: number, rng: Random): Model
+	local template = assets().pick("Nature", "Trees", rng)
+	if template then
+		local placed = assets().place(template, parent, position, { height = rng:NextNumber(17, 24) * scale, yaw = rng:NextNumber(0, math.pi * 2), collide = true, name = "Tree" })
+		if placed then
+			local plant = rng:NextInteger(1, 3) == 1 and assets().pick("Nature", "Plants", rng)
+			if plant then
+				local angle = rng:NextNumber(0, math.pi * 2)
+				local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * 3.2 * scale
+				assets().place(plant, placed, position + offset, { height = rng:NextNumber(1.2, 2.2), yaw = angle, name = "Plant" })
+			end
+			return placed
+		end
+	end
 	local model = Parts.model(parent, "Tree")
 	local trunkHeight = 11 * scale
 	local trunkWidth = 1.8 * scale
@@ -279,8 +308,29 @@ function Parts.pine(parent: Instance, position: Vector3, scale: number, rng: Ran
 	return model
 end
 
--- Strassenlaterne. "facing" = Richtung, in die der Lampenarm zeigt
+-- Strassenlaterne. "facing" = Richtung, in die der Lampenarm zeigt.
+-- Mit Asset-Bibliothek: Modell "LampPost" (Teil "Light" leuchtet nachts).
 function Parts.lamp(parent: Instance, position: Vector3, facing: Vector3, withLight: boolean): Model
+	local template = assets().templates("Props")[1]
+	if template and template.Name == "LampPost" then
+		local placed = assets().place(template, parent, position, { height = 15, yaw = math.atan2(-facing.X, -facing.Z), collide = true, name = "StreetLamp" })
+		local bulb = placed and placed:FindFirstChild("Light", true)
+		if placed and bulb and bulb:IsA("BasePart") then
+			bulb.CanCollide = false
+			bulb:AddTag("KebabLampBulb")
+			local light = bulb:FindFirstChildWhichIsA("Light")
+			if withLight then
+				light = light or Parts.light(bulb, Color3.fromRGB(255, 225, 170), 36, 1.6, "spot")
+				light.Enabled = false -- wird nachts vom Client eingeschaltet
+				light:AddTag("KebabLampLight")
+			elseif light then
+				light:Destroy()
+			end
+			return placed
+		elseif placed then
+			placed:Destroy()
+		end
+	end
 	local model = Parts.model(parent, "StreetLamp")
 	local base = CFrame.lookAt(position, position + facing)
 	Parts.column(model, "Foot", base, 0, 0, 0, 1, 1.6, Parts.Colors.DarkMetal, Enum.Material.Metal)
@@ -348,8 +398,11 @@ function Parts.flowerBed(parent: Instance, cf: CFrame, length: number, width: nu
 		local x = -length / 2 + 1.2 + (i - 1) * ((length - 2.4) / math.max(1, count - 1))
 		local z = rng:NextNumber(-width / 2 + 1, width / 2 - 1)
 		local flowerCf = cf * CFrame.new(x, 1.6, z)
-		Parts.block(model, "Stem", flowerCf * CFrame.new(0, -0.2, 0), Vector3.new(0.2, 0.8, 0.2), Parts.Colors.Green, nil, { CanCollide = false, CastShadow = false })
-		Parts.ball(model, "Bloom", flowerCf.Position + Vector3.new(0, 0.4, 0), 0.9, palette[rng:NextInteger(1, #palette)], nil, { CanCollide = false, CastShadow = false })
+		local flower = assets().pick("Nature", "Flowers", rng)
+		if not (flower and assets().place(flower, model, (cf * CFrame.new(x, 1.1, z)).Position, { height = rng:NextNumber(1.2, 1.8), yaw = rng:NextNumber(0, math.pi * 2), name = "Bloom" })) then
+			Parts.block(model, "Stem", flowerCf * CFrame.new(0, -0.2, 0), Vector3.new(0.2, 0.8, 0.2), Parts.Colors.Green, nil, { CanCollide = false, CastShadow = false })
+			Parts.ball(model, "Bloom", flowerCf.Position + Vector3.new(0, 0.4, 0), 0.9, palette[rng:NextInteger(1, #palette)], nil, { CanCollide = false, CastShadow = false })
+		end
 	end
 	return model
 end

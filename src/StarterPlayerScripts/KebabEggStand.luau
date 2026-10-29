@@ -150,7 +150,11 @@ local function trackPreview(model: Instance)
 	local colors = {}
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
-			colors[part] = { part.Color, part.Material }
+			-- 3D-Modelle aus der Bibliothek haben Texturen: fuer die Silhouette
+			-- wird die Textur ausgeblendet (und spaeter wiederhergestellt)
+			colors[part] = { part.Color, part.Material, if part:IsA("MeshPart") then part.TextureID else nil }
+		elseif part:IsA("Decal") or part:IsA("Texture") or part:IsA("SurfaceAppearance") then
+			colors[part] = { part.Parent }
 		end
 	end
 	previews[model] = { petId = petId, colors = colors, dark = false }
@@ -170,9 +174,17 @@ function EggStand.refresh()
 		if dark ~= info.dark then
 			info.dark = dark
 			for part, original in info.colors do
-				if part.Parent then
-					part.Color = if dark then Color3.fromRGB(12, 12, 16) else original[1]
-					part.Material = if dark then Enum.Material.SmoothPlastic else original[2]
+				if part:IsA("BasePart") then
+					if part.Parent then
+						part.Color = if dark then Color3.fromRGB(12, 12, 16) else original[1]
+						part.Material = if dark then Enum.Material.SmoothPlastic else original[2]
+						if original[3] ~= nil then
+							(part :: MeshPart).TextureID = if dark then "" else original[3]
+						end
+					end
+				else
+					-- Decals/Texturen/SurfaceAppearance: ab- und wieder anhaengen
+					part.Parent = if dark then nil else original[1]
 				end
 			end
 		end

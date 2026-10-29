@@ -373,19 +373,31 @@ local function buyPrompt(base: BasePart, actionText: string, objectText: string,
 	return prompt
 end
 
--- Erzeugt ein Kauf-Pad (Platte, Knopf, Schild, ProximityPrompt)
-function Plots.makePad(parent: Instance, position: Vector3, item, ownerUserId: number?, actionText: string)
+local PAD_PREVIEW_RIM = Color3.fromRGB(120, 124, 138)
+local PAD_PREVIEW_BUTTON = Color3.fromRGB(150, 154, 166)
+
+-- Erzeugt ein Kauf-Pad (Platte, Knopf, Schild, ProximityPrompt).
+-- preview = gesperrtes Vorschau-Feld: grau, kleiner, ohne Kauf-Prompt
+function Plots.makePad(parent: Instance, position: Vector3, item, ownerUserId: number?, actionText: string, preview: boolean?)
 	local model = Instance.new("Model")
 	model.Name = "Pad_" .. item.id
 	model:SetAttribute("ItemId", item.id)
+	model:SetAttribute("Preview", preview == true)
 	if ownerUserId then
 		model:SetAttribute("OwnerUserId", ownerUserId)
 	end
-	local rim = Config.CategoryColors[item.category] or Color3.fromRGB(255, 205, 60)
-	local base, button = padBody(model, position, rim, Config.ItemIcons[item.id] or "🛒", 1)
-	Plots.makePadBillboard(base, item.name, Config.formatMoney(item.price), Config.itemRoleText(item), item.category)
-	local prompt = buyPrompt(base, actionText, item.name .. " – " .. Config.formatMoney(item.price), ownerUserId)
-	prompt:SetAttribute("ItemId", item.id)
+	local rim = if preview then PAD_PREVIEW_RIM else (Config.CategoryColors[item.category] or Color3.fromRGB(255, 205, 60))
+	local base, button = padBody(model, position, rim, if preview then "🔒" else (Config.ItemIcons[item.id] or "🛒"), if preview then 0.8 else 1)
+	local prompt
+	if preview then
+		button.Color = PAD_PREVIEW_BUTTON
+		button.Material = Enum.Material.SmoothPlastic
+		Plots.makePadBillboard(base, item.name, Config.formatMoney(item.price), Config.itemRoleText(item), "🔒 Gesperrt", { small = true, height = 5.4 })
+	else
+		Plots.makePadBillboard(base, item.name, Config.formatMoney(item.price), Config.itemRoleText(item), item.category)
+		prompt = buyPrompt(base, actionText, item.name .. " – " .. Config.formatMoney(item.price), ownerUserId)
+		prompt:SetAttribute("ItemId", item.id)
+	end
 	model.PrimaryPart = base
 	model.Parent = parent
 	return model, prompt, button
@@ -518,7 +530,7 @@ function Plots.addBlueprint(player: Player, item, padModel: Model)
 	end
 end
 
--- Zeigt fuer den Besitzer genau die Pads, die jetzt kaufbar sind
+-- Zeigt fuer den Besitzer das kaufbare Pad und die gesperrten Vorschau-Pads
 function Plots.refreshPads(player: Player)
 	local index = playerPlot[player]
 	local folder = index and Plots.getFolder(index)
@@ -531,7 +543,13 @@ function Plots.refreshPads(player: Player)
 	for _, item in Config.Items do
 		local existing = padsFolder:FindFirstChild("Pad_" .. item.id)
 		local status = Config.itemStatus(item, data.Owned)
-		local wanted = item.location == "plot" and status == "available" and Layout.PadPositions[item.id] ~= nil
+		local wanted = item.location == "plot" and (status == "available" or status == "preview") and Layout.PadPositions[item.id] ~= nil
+		local preview = status == "preview"
+		-- Vorschau -> kaufbar: Pad neu aufbauen (bekommt Farbe und Kauf-Prompt)
+		if wanted and existing and existing:GetAttribute("Preview") ~= preview then
+			existing:Destroy()
+			existing = nil
+		end
 		if not wanted then
 			if existing then
 				-- gekauft: Bauplan bleibt kurz stehen und wird im Client ausgeblendet
@@ -546,10 +564,10 @@ function Plots.refreshPads(player: Player)
 		elseif not existing then
 			local position = Plots.padWorldPosition(index, item.id) :: Vector3
 			local action = if item.id == "stand" then "Bauen" else "Kaufen"
-			local padModel, prompt, button = Plots.makePad(padsFolder, position, item, player.UserId, action)
+			local padModel, prompt, button = Plots.makePad(padsFolder, position, item, player.UserId, action, preview)
 			-- Bauplan-Hologramm nur beim allerersten Kauf (Tutorial) – sonst wuerden
-			-- vier grosse Hologramme gleichzeitig das Grundstueck zustellen
-			if item.id == "stand" then
+			-- mehrere grosse Hologramme gleichzeitig das Grundstueck zustellen
+			if item.id == "stand" and not preview then
 				Plots.addBlueprint(player, item, padModel)
 			end
 			local itemId = item.id
@@ -566,10 +584,13 @@ function Plots.refreshPads(player: Player)
 					deps.Remotes.Effect:FireClient(player, { kind = "padDenied", itemId = itemId, plotIndex = index, message = message })
 				end
 			end
-			prompt.Triggered:Connect(function(who)
-				tryBuy(who, true)
-			end)
-			-- Klassischer Tycoon: Draufsteigen kauft ebenfalls
+			if prompt then
+				prompt.Triggered:Connect(function(who)
+					tryBuy(who, true)
+				end)
+			end
+			-- Klassischer Tycoon: Draufsteigen kauft ebenfalls (Vorschau-Pad:
+			-- der Server lehnt ab und sagt, was zuerst gekauft werden muss)
 			button.Touched:Connect(function(hit)
 				local character = hit.Parent
 				local who = character and Players:GetPlayerFromCharacter(character)

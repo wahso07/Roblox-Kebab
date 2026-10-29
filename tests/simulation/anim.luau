@@ -226,10 +226,16 @@ for _, b in Config.Items do
 		table.insert(open, b)
 	end
 end
--- das erste offene Feld kaufen -> das (VisiblePads+1)-te erscheint neu
-unlockA, unlockB = open[1], open[Config.VisiblePads + 1]
-check(unlockB ~= nil and status(unlockB.id) == "locked" and status(unlockA.id) == "available", "next field is hidden until a purchase")
+-- das naechste Feld kaufen -> das zweite wird kaufbar (NEU-Hinweis), das
+-- (VisiblePads+1)-te erscheint als gesperrte Vorschau
+local unlockNext = open[Config.VisiblePads + 1]
+unlockA, unlockB = open[1], open[2]
+check(unlockNext ~= nil and status(unlockNext.id) == "locked" and status(unlockA.id) == "available" and status(unlockB.id) == "preview", "only the next field is buyable, the next ones are previews")
 check(unlockA ~= nil, "found a purchase that unlocks something new")
+local previewPad = plot.Pads:FindFirstChild("Pad_" .. unlockB.id)
+check(previewPad ~= nil and previewPad:GetAttribute("Preview") == true and previewPad:FindFirstChild("BuyPrompt", true) == nil, "preview pad is shown without a buy prompt")
+local denied = invoke("BuyItem", { id = unlockB.id })
+check(not denied.ok and string.find(denied.message, unlockA.name, 1, true) ~= nil, "preview item cannot be bought before the next one: " .. tostring(denied.message))
 -- Der UI-Test hat vorher alle Optionen umgeschaltet: Wegweiser wieder an
 invoke("SaveSettings", { Arrow = true, Popups = true, ReduceFX = false })
 Economy.pushState(alice)
@@ -330,6 +336,10 @@ for _ = 1, 30 do
 	Sim.advance(0.3)
 end
 check(building and Config.itemStatus(building, data.Owned) == "available", "building field is visible")
+-- Vorbedingung: Geld deutlich unter dem Preis (eine fruehere Meldung fuer dieses
+-- Gebaeude gilt dann als "verbraucht", die naechste darf wieder kommen)
+data.Money = 0
+Economy.addMoney(alice, 1, "reward")
 Sim.advance(4.5)
 check(string.find(toastTexts(), "Neues Gebäude", 1, true) == nil, "no building message before it is affordable")
 if building then

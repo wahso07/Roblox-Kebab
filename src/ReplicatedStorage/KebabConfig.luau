@@ -401,9 +401,10 @@ Config.ItemRoles = {
 	empire_monument = { role = "global", factor = 2, price = 2.3e11 },
 }
 
--- Reihenfolge der Kauf-Felder (sichtbar sind immer die naechsten Config.VisiblePads)
+-- Reihenfolge der Kauf-Felder: kaufbar ist immer nur das naechste, die zwei
+-- danach sind als gesperrte Vorschau sichtbar (Config.itemStatus)
 Config.PurchaseOrder = { "stand", "sign_pylon", "second_spit", "employee_1", "sauce_bar", "seating", "shop", "drinks_fridge", "employee_2", "flower_beds", "flags", "kitchen", "fryer", "employee_3", "veggie_station", "string_lights", "restaurant", "drive_thru", "parking", "employee_4", "cold_storage", "meat_line", "employee_5", "bread_oven", "factory", "conveyor", "employee_6", "packaging", "warehouse", "loading_dock", "truck_1", "truck_2", "delivery_hub", "hq", "employee_7", "helipad", "branch_1", "branch_2", "mega_factory", "empire_monument" }
-Config.VisiblePads = 4
+Config.VisiblePads = 3 -- 1 kaufbares Feld + 2 gesperrte Vorschau-Felder
 
 -- Rebirth: jeder Rebirth verdoppelt den Verdienst aller Geschaefte (x2, x4, x8 ...).
 -- Voraussetzung: in diesem Durchgang mit Geschaeften verdient (baseCost x costGrowth^Rebirths).
@@ -683,9 +684,15 @@ function Config.requirementText(missing: { string }): string
 	return "Benötigt: " .. table.concat(names, ", ")
 end
 
--- Status eines Items fuer die Anzeige: "owned" | "locked" | "available"
--- Status eines Kaufobjekts: Kaufbar sind die naechsten Config.VisiblePads
--- noch nicht gekauften Objekte der Kaufreihenfolge (wie die Knoepfe in einem Tycoon).
+--[[
+	Status eines Kaufobjekts – streng der Reihe nach:
+	  "owned"      schon gekauft (kann nie ein zweites Mal gekauft werden)
+	  "available"  das NAECHSTE Objekt der Kaufreihenfolge – nur das ist kaufbar
+	  "preview"    eines der folgenden (Config.VisiblePads - 1) Objekte: als graues,
+	               gesperrtes Feld sichtbar, damit man sieht, was als Naechstes kommt
+	  "locked"     spaeter; noch nicht sichtbar
+	missing = noch offene Objekte davor (das erste davon muss zuerst gekauft werden)
+]]
 function Config.itemStatus(item, owned: { [string]: boolean }): (string, { string })
 	if owned[item.id] then
 		return "owned", {}
@@ -703,6 +710,8 @@ function Config.itemStatus(item, owned: { [string]: boolean }): (string, { strin
 	end
 	if open >= Config.VisiblePads then
 		return "locked", { before[1] }
+	elseif open > 0 then
+		return "preview", { before[1] }
 	end
 	return "available", {}
 end

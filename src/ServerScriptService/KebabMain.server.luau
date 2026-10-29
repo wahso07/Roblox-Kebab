@@ -286,6 +286,10 @@ handlers.EggHatch = function(player: Player, payload)
 	return Pets.hatch(player, payload and payload.egg, payload and payload.requestId, payload and payload.count)
 end
 
+handlers.PetFuse = function(player: Player, payload)
+	return Pets.fuse(player, payload and payload.pet, payload and payload.tier, payload and payload.requestId)
+end
+
 handlers.PetAutoDelete = function(player: Player, payload)
 	local ok, message = Pets.setAutoDelete(player, payload and payload.rarity, payload and payload.enabled)
 	return { ok = ok, message = message }

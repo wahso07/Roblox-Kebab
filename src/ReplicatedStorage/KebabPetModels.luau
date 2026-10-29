@@ -574,6 +574,38 @@ local function addEffects(m: Model, root: BasePart, rarity: string, color: Color
 	end
 end
 
+-- Stufe aus der Pet-Schmiede sichtbar machen, ohne das Pet umzufaerben:
+-- Gold = kleine goldene Krone + Goldfunken, Diamant = schwebender Diamant + Glitzern
+local function addTier(m: Model, root: BasePart, tier: number, height: number)
+	if tier == 1 then
+		local gold = Color3.fromRGB(255, 200, 40)
+		local y = height + 0.22
+		local band = part(m, "TierCrown", Vector3.new(0.28, 0.9, 0.9), CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90)), gold, Enum.Material.Metal, Enum.PartType.Cylinder)
+		band:SetAttribute("FX", "bob")
+		for i = 0, 2 do
+			local angle = math.rad(i * 120)
+			local spike = part(m, "TierCrownSpike", Vector3.new(0.2, 0.32, 0.2), CFrame.new(math.cos(angle) * 0.36, y + 0.28, math.sin(angle) * 0.36) * CFrame.Angles(0, angle, math.rad(45)), gold, Enum.Material.Metal)
+			spike:SetAttribute("FX", "bob")
+		end
+		local e = emitter(root, gold, 3, 0.22)
+		e.Name = "TierParticles"
+	elseif tier >= 2 then
+		local cyan = Color3.fromRGB(120, 235, 255)
+		local gem = part(m, "TierGem", Vector3.new(0.55, 0.55, 0.55), CFrame.new(0, height + 0.75, 0) * CFrame.Angles(math.rad(45), 0, math.rad(45)), cyan, Enum.Material.Neon)
+		gem.Transparency = 0.15
+		gem:SetAttribute("FX", "bob")
+		local e = emitter(root, cyan, 6, 0.26)
+		e.Name = "TierParticles"
+		local light = Instance.new("PointLight")
+		light.Name = "TierLight"
+		light.Color = cyan
+		light.Range = 7
+		light.Brightness = 1.2
+		light.Shadows = false
+		light.Parent = root
+	end
+end
+
 -- PetConfig wird erst beim Bauen gelesen (vermeidet Lade-Reihenfolgeprobleme)
 local PetConfig
 local function config()
@@ -626,10 +658,13 @@ function PetModels.build(petId: string, options: { [string]: any }?): Model?
 	model.Name = "Pet_" .. petId
 	local pet = config().PetsById[petId]
 	local rarity = pet and pet.rarity or "Common"
+	local tier = config().clampTier(options and options.tier)
 	if not (options and options.effects == false) then
 		addEffects(model, root, rarity, config().Rarities[rarity].color, height)
+		addTier(model, root, tier, height)
 	end
 	model:SetAttribute("Height", height)
+	model:SetAttribute("Tier", tier)
 	model:SetAttribute("PetId", petId)
 	model:SetAttribute("Rarity", rarity)
 	return model
