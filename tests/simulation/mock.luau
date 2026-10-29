@@ -473,6 +473,10 @@ CFrame.fromEulerAnglesXYZ = CFrame.Angles
 function CFrame.lookAt(at, target, up)
 	return lookAtRaw(at, target, up)
 end
+function CFrame.fromMatrix(pos, vX, vY, vZ)
+	vZ = vZ or Vector3.Cross(vX, vY).Unit
+	return cf(pos.X, pos.Y, pos.Z, vX.X, vY.X, vZ.X, vX.Y, vY.Y, vZ.Y, vX.Z, vY.Z, vZ.Z)
+end
 function CFrame.fromAxisAngle(axis, angle)
 	axis = axis.Unit
 	local c, s, t = math.cos(angle), math.sin(angle), 1 - math.cos(angle)
