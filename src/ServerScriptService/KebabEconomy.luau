@@ -265,6 +265,7 @@ function Economy.snapshot(player: Player)
 		},
 		pets = deps.Pets.snapshot(player),
 		quiz = deps.Quiz.snapshot(player),
+		daily = deps.Daily and deps.Daily.snapshot(player) or nil,
 		stats = {
 			stage = stats.stage,
 			tier = stats.tier,

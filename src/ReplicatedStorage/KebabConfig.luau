@@ -664,4 +664,27 @@ function Config.stageProgress(owned: { [string]: boolean }, stage: number): (num
 	return have, total
 end
 
+-------------------------------------------------------------------------------
+-- Taeglicher Bonus (KebabDaily): 7-Tage-Reihe
+-- money = max(min, Einkommen pro Sekunde x 60 x minutes), auf runde Werte
+-------------------------------------------------------------------------------
+Config.DailyRewards = {
+	{ minutes = 2, min = 150, xp = 20 },
+	{ minutes = 3, min = 250, xp = 25 },
+	{ minutes = 4, min = 400, xp = 30 },
+	{ minutes = 5, min = 600, xp = 40 },
+	{ minutes = 6, min = 800, xp = 50 },
+	{ minutes = 8, min = 1200, xp = 60 },
+	{ minutes = 15, min = 2500, xp = 120 },
+}
+
+function Config.dailyReward(day: number, incomePerSec: number): (number, number)
+	local entry = Config.DailyRewards[day] or Config.DailyRewards[1]
+	local income = if type(incomePerSec) == "number" and incomePerSec == incomePerSec and incomePerSec < math.huge then math.max(0, incomePerSec) else 0
+	local money = math.max(entry.min, income * 60 * entry.minutes)
+	-- auf zwei fuehrende Stellen runden (12.345 -> 12.000)
+	local step = 10 ^ math.max(0, math.floor(math.log10(money)) - 1)
+	return math.floor(money / step) * step, entry.xp
+end
+
 return Config

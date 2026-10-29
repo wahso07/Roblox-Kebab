@@ -48,6 +48,8 @@ local owned = {}
 local passSet = {}
 local settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, ReduceFX = false, Sounds = true, RareAnnounce = true, UIScale = 1 }
 local tutorialStep: number? = nil
+local dailyReadyAt = math.huge -- os.clock(), ab dem der naechste Tagesbonus frei ist
+local dailyReminded = false
 local tutorialTarget: Vector3? = nil
 local lastTutorialTarget: Vector3? = nil
 local navTarget: { position: Vector3, itemId: string?, started: number }? = nil
@@ -320,6 +322,14 @@ local ctx = {
 	tutorialStep = function()
 		return tutorialStep
 	end,
+	-- Tagesbonus: verfuegbar laut Server oder Countdown abgelaufen (Server prueft beim Abholen)
+	dailyAvailable = function()
+		local daily = state and state.daily
+		return daily ~= nil and (daily.available or os.clock() >= dailyReadyAt)
+	end,
+	dailyNextIn = function()
+		return math.max(0, dailyReadyAt - os.clock())
+	end,
 	recommended = recommendedItem,
 	-- Belohnung abgeholt: Muenzen fliegen von der Karte zur Geldanzeige
 	onReward = function(fromObject: GuiObject?)
@@ -402,7 +412,7 @@ local function menuColumn(name: string, anchorX: number, positionX: UDim, count:
 	Kit.addScale(column)
 	return column
 end
-local leftMenu = menuColumn("MenuLeft", 0, UDim.new(0, 10), 5)
+local leftMenu = menuColumn("MenuLeft", 0, UDim.new(0, 10), 6)
 local rightMenu = menuColumn("MenuRight", 1, UDim.new(1, -10), 6)
 
 local badges = {}
@@ -443,6 +453,9 @@ menuButton(leftMenu, 4, "🐾", "Pets", T.Pink, function()
 end)
 menuButton(leftMenu, 5, "📜", "Aufgaben", T.Orange, function()
 	openPanel("Quests")
+end)
+menuButton(leftMenu, 6, "🎁", "Bonus", T.Pink, function()
+	openPanel("Daily")
 end)
 menuButton(rightMenu, 1, "❓", "Quiz", T.Purple, function()
 	openPanel("Quiz")
@@ -1059,6 +1072,17 @@ end
 
 local availableBefore: { [string]: boolean }? = nil
 
+local function updateDailyBadge()
+	badges.Bonus(if ctx.dailyAvailable() then 1 else 0)
+end
+-- Countdown abgelaufen -> Abzeichen zeigen (abholen prueft trotzdem der Server)
+task.spawn(function()
+	while gui.Parent do
+		task.wait(2)
+		updateDailyBadge()
+	end
+end)
+
 local function applyState(newState)
 	if type(newState) ~= "table" or not newState.ready then
 		return
@@ -1110,6 +1134,19 @@ local function applyState(newState)
 		end
 	end
 	availableBefore = availableNow
+	-- Tagesbonus: Countdown, Abzeichen und einmal pro Sitzung ein kurzer Hinweis
+	if newState.daily then
+		dailyReadyAt = if newState.daily.available then 0 else os.clock() + newState.daily.nextIn
+		updateDailyBadge()
+		if newState.daily.available and not dailyReminded and (tutorialStep == nil or tutorialStep >= 5) then
+			dailyReminded = true
+			task.delay(4, function()
+				if ctx.dailyAvailable() then
+					toast("🎁 Dein Tagesbonus wartet – links auf „Bonus“ tippen!", "info")
+				end
+			end)
+		end
+	end
 	updateGoalCard()
 	refreshOpenPanel(true)
 	StandBoard.refresh()

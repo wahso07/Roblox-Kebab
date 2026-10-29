@@ -70,6 +70,8 @@ function Data.defaultData()
 		-- Pets: Inventory = Exemplare { [uid] = { Id, Egg, Rarity, Multiplier, At } },
 		-- Equipped = Liste ausgeruesteter uids (siehe KebabPets)
 		Pets = { Inventory = {}, Equipped = {}, NextId = 0, SlotUpgrades = 0, Hatched = 0, Opened = {}, Unlocked = {}, Discovered = {} },
+		-- Tagesbonus: LastDay = UTC-Tag (os.time() // 86400) des letzten Abholens, Streak = Tag 1..7
+		Daily = { LastDay = -1, Streak = 0 },
 	}
 end
 
@@ -184,6 +186,14 @@ function Data.sanitize(raw: any)
 		end
 		if isFiniteNumber(raw.Quiz.NextAt) then
 			data.Quiz.NextAt = math.floor(raw.Quiz.NextAt)
+		end
+	end
+	if type(raw.Daily) == "table" then
+		if isFiniteNumber(raw.Daily.LastDay) then
+			data.Daily.LastDay = math.max(-1, math.floor(raw.Daily.LastDay))
+		end
+		if isFiniteNumber(raw.Daily.Streak) then
+			data.Daily.Streak = math.clamp(math.floor(raw.Daily.Streak), 0, #Config.DailyRewards)
 		end
 	end
 	if type(raw.Pets) == "table" then

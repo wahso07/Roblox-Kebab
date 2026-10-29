@@ -50,6 +50,11 @@ local function fmtSeconds(value: number): string
 	return string.format("%.1fs", value)
 end
 
+local function fmtHours(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d:%02d", seconds // 3600, seconds % 3600 // 60, seconds % 60)
+end
+
 local function fmtClock(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
 	return string.format("%d:%02d", seconds // 60, seconds % 60)
@@ -509,6 +514,92 @@ function Panels.build(ctx)
 					questCard(i, quest, false)
 				end
 			end
+		end
+	end
+
+	---------------------------------------------------------------------------
+	-- TAGESBONUS (7-Tage-Reihe, Abholen und Pruefen macht der Server)
+	---------------------------------------------------------------------------
+	do
+		local panel = createPanel("Daily", "Tagesbonus", "🎁", T.Pink)
+		local view = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = panel.body })
+		local busy = false
+
+		function panel.refresh()
+			clear(view)
+			local state = ctx.getState()
+			local daily = state and state.daily
+			if not daily then
+				label({ Text = "Wird geladen …", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 40), Parent = view })
+				return
+			end
+			local available = ctx.dailyAvailable()
+			label({ Text = "Komm jeden Tag wieder – der Bonus wächst!", Font = Kit.TitleFont, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 32), Parent = view })
+			local row = new("Frame", { Name = "Days", Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 176), BackgroundTransparency = 1, Parent = view }, {
+				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }),
+			})
+			-- Tag "current" ist heute dran (verfuegbar) bzw. zuletzt abgeholt
+			local current = daily.day
+			for i, reward in daily.rewards do
+				local claimed = if available then i < current else i <= current
+				local isToday = i == current and available
+				local color = if isToday then T.Gold elseif claimed then T.Green else T.CardTop
+				local card = new("Frame", {
+					Name = "Day" .. i,
+					Size = UDim2.fromOffset(104, 170),
+					BackgroundColor3 = T.Card,
+					LayoutOrder = i,
+					Parent = row,
+				}, { Kit.corner(14), Kit.gradient(Kit.lighten(color, 0.05), T.Card), Kit.stroke(isToday and T.Gold or Color3.new(0, 0, 0), isToday and 3 or 1.5, isToday and 0 or 0.6) })
+				label({ Text = "Tag " .. i, Font = Kit.TitleFont, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 6), Parent = card })
+				label({ Text = if claimed then "✅" elseif i == #daily.rewards then "👑" else "💰", TextSize = 38, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 52), Position = UDim2.fromOffset(0, 34), Parent = card })
+				label({ Name = "Money", Text = Config.formatMoney(reward.money), Font = Kit.TitleFont, TextSize = 18, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -8, 0, 24), Position = UDim2.fromOffset(4, 94), Parent = card })
+				label({ Text = "⭐ " .. reward.xp .. " XP", Font = Kit.BoldFont, TextSize = 14, TextColor3 = T.Gold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 122), Parent = card })
+				if isToday then
+					label({ Text = "HEUTE", Font = Kit.BoldFont, TextSize = 13, TextColor3 = T.Gold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 146), Parent = card })
+				end
+			end
+			local status = label({ Name = "Status", Text = "", Font = Kit.BoldFont, TextSize = 18, TextColor3 = T.Gold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 236), Parent = view })
+			local _, claimApi = Kit.button({
+				Name = "Claim",
+				Text = "🎁 Abholen",
+				TextSize = 24,
+				Color = T.Green,
+				Enabled = available,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Size = UDim2.fromOffset(280, 66),
+				Position = UDim2.new(0.5, 0, 0, 274),
+				Parent = view,
+			}, function()
+				if busy or not ctx.dailyAvailable() then
+					return
+				end
+				busy = true
+				local result = ctx.request("DailyClaim")
+				busy = false
+				if result.ok then
+					ctx.toast(string.format("🎁 Tag %d: +%s · +%d XP", result.reward.day, Config.formatMoney(result.reward.money), result.reward.xp), "success")
+					local dayCard = row:FindFirstChild("Day" .. result.reward.day)
+					ctx.onReward(dayCard or view)
+				elseif result.message then
+					ctx.toast(result.message, "warning")
+				end
+			end)
+			label({ Text = "Verpasst du einen Tag, beginnt die Reihe wieder bei Tag 1. Nach Tag 7 geht es von vorn los.", TextSize = 14, TextColor3 = T.SubText, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -40, 0, 40), Position = UDim2.new(0, 20, 1, -46), Parent = view })
+			-- Status und Countdown bis zum naechsten Bonus (UTC-Mitternacht)
+			task.spawn(function()
+				while status.Parent do
+					local ready = ctx.dailyAvailable()
+					claimApi.SetEnabled(ready)
+					claimApi.Holder.Visible = ready
+					if ready then
+						status.Text = string.format("Tag %d ist bereit – hol dir deinen Bonus!", if available then current else current % #daily.rewards + 1)
+					else
+						status.Text = "✅ Heute abgeholt · nächster Bonus in " .. fmtHours(ctx.dailyNextIn())
+					end
+					task.wait(0.5)
+				end
+			end)
 		end
 	end
 

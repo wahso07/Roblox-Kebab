@@ -9,7 +9,8 @@
 	  1. In ReplicatedStorage einen Ordner "KebabAssetOverrides" anlegen,
 	     darin die Unterordner "Pets", "Eggs" und/oder "Vehicles".
 	  2. Ein Model aus der Toolbox einfuegen und in den passenden Unterordner
-	     ziehen. Es muss GENAU so heissen wie der Schluessel:
+	     ziehen. Es muss so heissen wie der Schluessel (Gross-/Kleinschreibung
+	     egal; fuer octopus passt auch "Squid"):
 	       Pets:     dog, cat, bunny, fox, luckycat, fries, ayran, kebab, panda,
 	                 octopus, hedgehog, penguin, owl, unicorn, whale, turtle,
 	                 robodog, phoenix, dragon, lion
@@ -18,6 +19,11 @@
 	  3. Schaut das Modell in die falsche Richtung, am Model das Attribut
 	     "YawOffset" (Zahl, Grad, z. B. 90 oder 180) setzen.
 	  4. Fertig: Groesse und Position werden automatisch angepasst.
+	  Tipp: Aus dem "$40 Pet System" kann der ganze Ordner
+	  ServerScriptService > Data > PlayerData > Manager > Pets in
+	  KebabAssetOverrides kopiert werden. Passende Namen (Dog, Cat, Fox,
+	  Penguin, Unicorn, Whale, Turtle, Phoenix, Dragon, Lion, Squid) werden
+	  dann automatisch verwendet, alle anderen Pets bleiben eingebaut.
 
 	Sicherheit: Aus jedem eingesetzten Modell werden ALLE Scripts entfernt
 	(Script, LocalScript, ModuleScript). Fremder Code laeuft also nie.
@@ -31,12 +37,45 @@ local Assets = {}
 
 Assets.FOLDER = "KebabAssetOverrides"
 
+-- Andere Namen, unter denen ein passendes Modell gefunden wird. Gross-/Klein-
+-- schreibung ist egal ("Dog" passt zu dog). So kann man z. B. den kompletten
+-- Pets-Ordner eines gekauften Pet-Pakets einfach hineinziehen.
+Assets.ALIASES = {
+	Pets = {
+		octopus = { "Squid", "Octopus" },
+	},
+}
+
+local function findNamed(folder: Instance, name: string): Model?
+	local exact = folder:FindFirstChild(name)
+	if exact and exact:IsA("Model") then
+		return exact
+	end
+	local lower = string.lower(name)
+	for _, child in folder:GetChildren() do
+		if child:IsA("Model") and string.lower(child.Name) == lower then
+			return child
+		end
+	end
+	return nil
+end
+
 function Assets.find(category: string, key: string): Model?
 	local root = ReplicatedStorage:FindFirstChild(Assets.FOLDER)
 	local folder = root and root:FindFirstChild(category)
-	local model = folder and folder:FindFirstChild(key)
-	if model and model:IsA("Model") then
+	if not folder then
+		return nil
+	end
+	local model = findNamed(folder, key)
+	if model then
 		return model
+	end
+	local aliases = Assets.ALIASES[category]
+	for _, name in (aliases and aliases[key]) or {} do
+		model = findNamed(folder, name)
+		if model then
+			return model
+		end
 	end
 	return nil
 end

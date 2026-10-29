@@ -101,6 +101,22 @@ Impl.Terrain = {
 	end,
 }
 
+-- MaterialService: Basis-Material-Ersetzungen merken (fuer Tests)
+Sim.materialOverrides = {}
+Impl.MaterialService = {
+	SetBaseMaterialOverride = function(_, material, name)
+		checkMaterial(material)
+		if type(name) ~= "string" then
+			fail("SetBaseMaterialOverride expects string name", 2)
+		end
+		Sim.materialOverrides[material.Name] = name
+	end,
+	GetBaseMaterialOverride = function(_, material)
+		checkMaterial(material)
+		return Sim.materialOverrides[material.Name] or ""
+	end,
+}
+
 local RunService = getService("RunService")
 Impl.Workspace = {
 	GetServerTimeNow = function()

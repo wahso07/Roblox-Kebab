@@ -43,6 +43,7 @@ du musst in Studio nichts von Hand bauen, sondern nur die Scripts an die richtig
 13. [Anpassen & erweitern](#13-anpassen--erweitern)
 14. [Fehlersuche](#14-fehlersuche)
 15. [Anhang: Einrichtung auf dem iPad (Studio Lite)](#15-anhang-einrichtung-auf-dem-ipad-studio-lite)
+16. [🆕 Angehängte Dateien: geprüft, übernommen, abgelehnt](#16--angehängte-dateien-geprüft-übernommen-abgelehnt)
 
 ---
 
@@ -62,6 +63,8 @@ du musst in Studio nichts von Hand bauen, sondern nur die Scripts an die richtig
 | **Ziel-Karte (neu)** | Oben im HUD immer sichtbar: **nächster Meilenstein** aus dem bestehenden Quest-System (mit „🎁 Abholen“ direkt dort) und **nächster Kauf** mit Fortschrittsbalken und 📍-Wegweiser zum Pad. Drei neue frühe Meilensteine für schnelle Erfolgserlebnisse. Kein Quiz als Ziel. |
 | **Lebendige Welt (neu)** | Mitarbeiter mit erkennbaren Tätigkeiten (bedienen, schneiden, Maschine, packen, tragen, Büro, Pause), Kunden jubeln/winken mit Döner in der Hand und werden sichtbar ungeduldig, **Marktbesucher** schlendern um den Brunnen und schauen sich Ei-Stationen und Quiz an, **Stufen-Laternen** entlang der Einfahrt (jede Stufe verändert sichtbar die Welt), Produktionsanzeige über der Fabrik, Pets springen bei Verkäufen vor Freude und setzen sich hin, wenn du stehst. |
 | **Sounds & eigene Modelle (neu)** | Alle Soundeffekte zentral in `KebabSounds` (**leer – keine erfundenen IDs**, einfach eintragen). Pets, Eier und Autos lassen sich **ohne Code-Änderung** durch Modelle aus dem Creator Store ersetzen (`KebabAssetOverrides`, fremde Scripts werden automatisch entfernt). Abschnitt 10. |
+| **🆕 Tagesbonus** | Knopf **🎁 Bonus** links (rotes Abzeichen, wenn etwas wartet): **7-Tage-Reihe** mit wachsender Belohnung (Geld nach deinem Einkommen + XP, Tag 7 am größten), Countdown bis zum nächsten Bonus. Einmal pro Kalendertag (UTC), Lücke = zurück auf Tag 1. Idee aus der angehängten Datei *DailyReward1.0*, aber **sicher neu programmiert** (dort war doppeltes Abholen möglich). Abschnitt 8. |
+| **🆕 Pet-Paket & PBR-Texturen (optional)** | Die **Pet-Modelle aus dem „$40 Pet System“** lassen sich durch einfaches Hineinziehen des Pets-Ordners verwenden (11 passende Pets, z. B. Dog, Cat, Fox, Dragon, Phoenix; „Squid“ für die Krake). Das **Texturpaket „Stylized PBR Textures“** ersetzt – wenn es in *MaterialService* liegt – Gras, Fels, Erde, Sand, Pflaster und Baumrinde. Beides ist optional, ohne die Dateien sieht alles aus wie bisher. Abschnitt 10 und 16. |
 | **Kunden & Verkauf** | NPC-Kunden kommen über den Gehweg, stellen sich an, bestellen, bezahlen, gehen. Verkauf per gehaltenem Knopf mit **Server-Cooldown und Entfernungsprüfung**. Mitarbeiter bedienen automatisch. |
 | **Wirtschaft** | Geld nur serverseitig; 40 Kaufobjekte in 9 Stufen + 6 Upgrade-Linien; passives Einkommen; Lieferwagen-Touren. **Neu:** Erfahrungspunkte & Level (+1 % Einnahmen pro Level, max. +20 %) und **Pet-Multiplikator** (additiv, max. ×12) – siehe Abschnitt 8. |
 | **Mitarbeiter (neu)** | Team-Menü: jede Person mit ihrer **Aufgabe** (Schalter X oder Küche/Produktion/Fabrik …). Du kannst einstellen, wie viele an der **Theke** stehen und wie viele in der **Produktion** helfen (+8 % Produktion je Person) – oder „Automatisch“. Die Figuren auf dem Grundstück werden entsprechend umgestellt. |
@@ -86,8 +89,8 @@ ReplicatedStorage
 ├── KebabQuestConfig       (ModuleScript)  Meilensteine + wiederholbare Aufgaben
 ├── KebabPetModels         (ModuleScript)  baut 20 Pet- und 4 Ei-Modelle aus Parts (Server + Client)
 ├── KebabVehicleModels     (ModuleScript)  baut die Fahrzeuge aus Parts (Server + Client)
-├── KebabSounds 🆕         (ModuleScript)  alle Sound-IDs an einer Stelle (leer = stumm), Abspielen
-└── KebabAssets 🆕         (ModuleScript)  eigene Modelle (Creator Store) statt Part-Modellen einsetzen
+├── KebabSounds            (ModuleScript)  alle Sound-IDs an einer Stelle (leer = stumm), Abspielen
+└── KebabAssets            (ModuleScript)  eigene Modelle (Creator Store) statt Part-Modellen einsetzen
 ServerScriptService
 ├── KebabMain              (Script)        Startpunkt, RemoteEvents, Spieler, Anfragen
 ├── KebabLayout            (ModuleScript)  zentrales Koordinatensystem
@@ -98,7 +101,9 @@ ServerScriptService
 ├── KebabEconomy           (ModuleScript)  Geld, XP, Käufe, Upgrades, Boni, Team-Einteilung
 ├── KebabCustomers         (ModuleScript)  Kunden-NPCs, Schalter, Verkauf, Lieferwagen
 ├── KebabTutorial          (ModuleScript)  Tutorial-Schritte, Start am Baupunkt, Startbonus
-├── KebabAmbient 🆕        (ModuleScript)  Marktbesucher rund um den Brunnen
+├── KebabAmbient           (ModuleScript)  Marktbesucher rund um den Brunnen
+├── KebabDaily 🆕          (ModuleScript)  Tagesbonus (7-Tage-Reihe), sicher serverseitig
+├── KebabMaterials 🆕      (ModuleScript)  optionale PBR-Texturen aus MaterialService
 ├── KebabShop              (ModuleScript)  Kauf-Pads im Kaufzentrum
 ├── KebabMonetization      (ModuleScript)  Game Passes, Developer Products
 ├── KebabQuests            (ModuleScript)  Quest-Fortschritt und Abholen
@@ -111,8 +116,8 @@ StarterPlayer
     ├── KebabUIKit         (ModuleScript)  UI-Bausteine (Panels, Knöpfe, Balken, Skalierung)
     ├── KebabPanels        (ModuleScript)  alle Menüs (Shop, Team, Pets & Eier, Aufgaben, Quiz …)
     ├── KebabHatch         (ModuleScript)  Ei-Öffnung: Bestätigung, Animation, Ergebnis
-    ├── KebabFX 🆕         (ModuleScript)  Animations-Baukasten: Bau-Animation, Partikel, Banner, Münzflug, Blende, NEU-Hinweise
-    ├── KebabStandBoard 🆕 (ModuleScript)  Anzeige über der eigenen Theke: Verkaufswert, Preis-/Tempo-Upgrade
+    ├── KebabFX            (ModuleScript)  Animations-Baukasten: Bau-Animation, Partikel, Banner, Münzflug, Blende, NEU-Hinweise
+    ├── KebabStandBoard    (ModuleScript)  Anzeige über der eigenen Theke: Verkaufswert, Preis-/Tempo-Upgrade
     ├── KebabClient        (LocalScript)   HUD, Ziel-Karte, Menüleisten, Tutorial, Meldungen, Banner
     ├── KebabWorldFX       (LocalScript)   Welt-Effekte: Bau-Animationen, Pads, Mitarbeiter, Türen, Spieße, Verkehr, Tag/Nacht
     └── KebabPetFollow     (LocalScript)   Pets folgen ihren Besitzern, Aus-/Abrüst-Animation, Freudensprung
@@ -134,36 +139,38 @@ Mit der fertigen Place-Datei oder Rojo (Abschnitt 4) liegt alles automatisch ric
 
 | Name in Studio | Typ | Ort | Datei im Repository | Zeilen |
 |---|---|---|---|---|
-| `KebabConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabConfig.luau`](src/ReplicatedStorage/KebabConfig.luau) | 667 |
+| `KebabConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabConfig.luau`](src/ReplicatedStorage/KebabConfig.luau) | 690 |
 | `KebabPetConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabPetConfig.luau`](src/ReplicatedStorage/KebabPetConfig.luau) | 184 |
 | `KebabQuestConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabQuestConfig.luau`](src/ReplicatedStorage/KebabQuestConfig.luau) | 110 |
 | `KebabPetModels` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabPetModels.luau`](src/ReplicatedStorage/KebabPetModels.luau) | 778 |
 | `KebabVehicleModels` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabVehicleModels.luau`](src/ReplicatedStorage/KebabVehicleModels.luau) | 163 |
-| `KebabSounds` 🆕 | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabSounds.luau`](src/ReplicatedStorage/KebabSounds.luau) | 108 |
-| `KebabAssets` 🆕 | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabAssets.luau`](src/ReplicatedStorage/KebabAssets.luau) | 124 |
-| `KebabMain` | **Script** | ServerScriptService | [`src/ServerScriptService/KebabMain.server.luau`](src/ServerScriptService/KebabMain.server.luau) | 350 |
+| `KebabSounds` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabSounds.luau`](src/ReplicatedStorage/KebabSounds.luau) | 108 |
+| `KebabAssets` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabAssets.luau`](src/ReplicatedStorage/KebabAssets.luau) | 163 |
+| `KebabMain` | **Script** | ServerScriptService | [`src/ServerScriptService/KebabMain.server.luau`](src/ServerScriptService/KebabMain.server.luau) | 359 |
 | `KebabLayout` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabLayout.luau`](src/ServerScriptService/KebabLayout.luau) | 223 |
 | `KebabParts` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabParts.luau`](src/ServerScriptService/KebabParts.luau) | 352 |
 | `KebabWorld` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabWorld.luau`](src/ServerScriptService/KebabWorld.luau) | 1158 |
 | `KebabStructures` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabStructures.luau`](src/ServerScriptService/KebabStructures.luau) | 1342 |
 | `KebabPlots` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabPlots.luau`](src/ServerScriptService/KebabPlots.luau) | 552 |
-| `KebabEconomy` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabEconomy.luau`](src/ServerScriptService/KebabEconomy.luau) | 537 |
+| `KebabEconomy` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabEconomy.luau`](src/ServerScriptService/KebabEconomy.luau) | 538 |
 | `KebabCustomers` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabCustomers.luau`](src/ServerScriptService/KebabCustomers.luau) | 1019 |
 | `KebabTutorial` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabTutorial.luau`](src/ServerScriptService/KebabTutorial.luau) | 248 |
-| `KebabAmbient` 🆕 | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabAmbient.luau`](src/ServerScriptService/KebabAmbient.luau) | 224 |
+| `KebabAmbient` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabAmbient.luau`](src/ServerScriptService/KebabAmbient.luau) | 224 |
 | `KebabShop` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabShop.luau`](src/ServerScriptService/KebabShop.luau) | 81 |
 | `KebabMonetization` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabMonetization.luau`](src/ServerScriptService/KebabMonetization.luau) | 156 |
 | `KebabQuests` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabQuests.luau`](src/ServerScriptService/KebabQuests.luau) | 319 |
 | `KebabQuiz` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabQuiz.luau`](src/ServerScriptService/KebabQuiz.luau) | 207 |
 | `KebabQuizData` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabQuizData.luau`](src/ServerScriptService/KebabQuizData.luau) | 127 |
 | `KebabPets` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabPets.luau`](src/ServerScriptService/KebabPets.luau) | 414 |
-| `KebabData` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabData.luau`](src/ServerScriptService/KebabData.luau) | 553 |
+| `KebabDaily` 🆕 | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabDaily.luau`](src/ServerScriptService/KebabDaily.luau) | 94 |
+| `KebabMaterials` 🆕 | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabMaterials.luau`](src/ServerScriptService/KebabMaterials.luau) | 114 |
+| `KebabData` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabData.luau`](src/ServerScriptService/KebabData.luau) | 563 |
 | `KebabUIKit` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabUIKit.luau`](src/StarterPlayerScripts/KebabUIKit.luau) | 337 |
-| `KebabPanels` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabPanels.luau`](src/StarterPlayerScripts/KebabPanels.luau) | 1070 |
+| `KebabPanels` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabPanels.luau`](src/StarterPlayerScripts/KebabPanels.luau) | 1161 |
 | `KebabHatch` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabHatch.luau`](src/StarterPlayerScripts/KebabHatch.luau) | 569 |
-| `KebabFX` 🆕 | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabFX.luau`](src/StarterPlayerScripts/KebabFX.luau) | 1215 |
-| `KebabStandBoard` 🆕 | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabStandBoard.luau`](src/StarterPlayerScripts/KebabStandBoard.luau) | 245 |
-| `KebabClient` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabClient.client.luau`](src/StarterPlayerScripts/KebabClient.client.luau) | 1315 |
+| `KebabFX` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabFX.luau`](src/StarterPlayerScripts/KebabFX.luau) | 1215 |
+| `KebabStandBoard` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabStandBoard.luau`](src/StarterPlayerScripts/KebabStandBoard.luau) | 245 |
+| `KebabClient` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabClient.client.luau`](src/StarterPlayerScripts/KebabClient.client.luau) | 1352 |
 | `KebabWorldFX` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabWorldFX.client.luau`](src/StarterPlayerScripts/KebabWorldFX.client.luau) | 1080 |
 | `KebabPetFollow` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabPetFollow.client.luau`](src/StarterPlayerScripts/KebabPetFollow.client.luau) | 463 |
 
@@ -177,7 +184,7 @@ Sonst brauchst du **keine** Objekte von Hand anzulegen: Welt, Remotes, NPC-Vorla
 
 **Variante A – fertige Place-Datei (empfohlen):**
 1. [`build/KebabEmpire.rbxlx`](build/KebabEmpire.rbxlx) herunterladen (auf GitHub: Datei öffnen → „Download raw file“).
-2. Roblox Studio → *Datei → Öffnen* (bzw. *Open from File*) → `KebabEmpire.rbxlx`. Alle **32 Scripts** liegen am richtigen Ort.
+2. Roblox Studio → *Datei → Öffnen* (bzw. *Open from File*) → `KebabEmpire.rbxlx`. Alle **34 Scripts** liegen am richtigen Ort.
 3. Einmal **Play** (F5) drücken und prüfen, dass im *Output*-Fenster keine roten Fehler stehen (Warnungen zum Speichern sind in Studio normal, siehe Abschnitt 5).
 4. *Datei → Publish to Roblox* → neue Experience anlegen. Erst danach funktionieren DataStores und Robux-Produkte.
 5. Nach eigenen Code-Änderungen im Repository die Datei neu erzeugen: `python3 tools/build_place.py`.
@@ -349,8 +356,14 @@ Alle Werte stehen in `src/ReplicatedStorage/KebabConfig.luau` und können dort a
 
 Eier lohnen sich spürbar, machen Käufe und Upgrades aber nicht bedeutungslos. Die Vorlagewerte aus der Aufgabe (bis ×50, Eier bis 1 Mrd.) hätten die Stufen 7–9 übersprungen; deshalb sind Preise und Multiplikatoren an die vorhandene Wirtschaft angepasst – Reihenfolge und Abstufung bleiben wie gewünscht. Alle Werte stehen zentral in `KebabPetConfig`.
 
+### 🎁 Tagesbonus (🆕)
+* Knopf **🎁 Bonus** in der linken Menüleiste. Ein rotes Abzeichen zeigt, dass ein Bonus wartet; nach dem Tutorial erscheint einmal pro Sitzung ein kurzer Hinweis.
+* **7-Tage-Reihe:** Tag 1 … Tag 7 (👑). Wer an aufeinanderfolgenden Tagen abholt, steigt auf; nach Tag 7 beginnt die Reihe von vorn. Eine **Lücke** (ein Tag ohne Abholen) setzt auf Tag 1 zurück. Ein „Tag“ ist ein Kalendertag in **UTC** (in Deutschland wechselt der Bonus also um 1 bzw. 2 Uhr nachts).
+* **Belohnung** = Geld + XP: `max(Mindestbetrag, Einnahmen pro Sekunde × 60 × Minuten)`, gerundet. Minuten/Mindestbeträge/XP: Tag 1 = 2 min/$150/20 XP … Tag 7 = 15 min/$2.500/120 XP (`Config.DailyRewards` in `KebabConfig`). Das Fenster zeigt alle 7 Beträge vorher an.
+* **Sicherheit:** Prüfen und Gutschreiben passieren in `KebabDaily` **ohne Unterbrechung** im normalen Spielstand (kein zweiter DataStore) – zwei schnelle Klicks oder Anfragen ergeben genau **eine** Belohnung. Erst wird der Tag als abgeholt markiert, dann bezahlt. Die Uhrzeit kommt nur vom Server (`os.time()`), der Client kann sie nicht verstellen. Läuft die Serveruhr rückwärts, gibt es nichts.
+
 ### Level / XP
-XP gibt es für Verkäufe, Quiz und Quests. Jedes Level bringt +1 % Einnahmen (max. +20 %). Level und Balken stehen unter der Geldanzeige.
+XP gibt es für Verkäufe, Quiz, Quests und den Tagesbonus. Jedes Level bringt +1 % Einnahmen (max. +20 %). Level und Balken stehen unter der Geldanzeige.
 
 ---
 
@@ -448,11 +461,30 @@ Lautstärken stehen darunter in `Sounds.Volume`. Spieler können Sounds in *Opti
 ### Eigene Modelle statt Part-Modellen (Pets, Eier, Autos)
 
 1. In `ReplicatedStorage` einen Ordner **`KebabAssetOverrides`** anlegen, darin **`Pets`**, **`Eggs`** und/oder **`Vehicles`**.
-2. Modell aus der Toolbox einfügen, in den passenden Ordner ziehen und **genau** wie der Schlüssel benennen:
+2. Modell aus der Toolbox einfügen, in den passenden Ordner ziehen und wie der Schlüssel benennen (🆕 Groß-/Kleinschreibung egal, für `octopus` passt auch `Squid`):
    * Pets: `dog, cat, bunny, fox, luckycat, fries, ayran, kebab, panda, octopus, hedgehog, penguin, owl, unicorn, whale, turtle, robodog, phoenix, dragon, lion`
    * Eggs: `basic, premium, elite, legendary` · Vehicles: `sedan, hatchback, van, taxi, pickup`
 3. Schaut es in die falsche Richtung: am Modell das Attribut **`YawOffset`** (Zahl, z. B. `90` oder `180`) setzen.
 4. Größe, Pivot und Ausrichtung passt das Spiel automatisch an. **Alle Scripts im Modell werden entfernt** (kein fremder Code), alle Teile verankert, Pets/Eier ohne Kollision. Ohne Ordner bleiben die eingebauten Modelle.
+
+### 🆕 Pet-Modelle aus dem „$40 Pet System“ verwenden
+
+Die angehängte Place-Datei enthält 40 Pet-Modelle (je ein MeshPart mit Textur). **Ich habe sie nicht ins Repository kopiert** (kostenpflichtiges Paket, keine Lizenz in der Datei – siehe Abschnitt 16), aber du kannst sie mit deiner eigenen Kopie in 1 Minute einsetzen:
+
+1. In Studio: *Datei → Öffnen* → `$40 Pet System.rbxl`. Im Explorer zu **ServerScriptService › Data › PlayerData › Manager › Pets** gehen, den Ordner **`Pets`** kopieren (Strg+C).
+2. Dein Kebab-Spiel öffnen, in **ReplicatedStorage** einen Ordner **`KebabAssetOverrides`** anlegen (falls noch nicht da) und den kopierten `Pets`-Ordner hineinlegen (Strg+V auf den Ordner).
+3. Fertig. Automatisch verwendet werden die 11 Modelle mit passendem Namen: **Dog** (Bello), **Cat** (Mimi), **Fox** (Flammenfuchs), **Squid** (Soßen-Krake), **Penguin** (Frost-Pinguin), **Unicorn** (Kristall-Einhorn), **Whale** (Sternenwal), **Turtle** (Lava-Schildkröte), **Phoenix**, **Dragon** (Döner-Drache), **Lion** (Sonnenkaiser Leo). Die anderen 9 unserer Pets (Hoppel, Glückskatze, Pommi, Ayri, Döni, Panda, Igel, Eule, Robo-Hund) gibt es im Paket nicht – sie bleiben eingebaut. Die übrigen 29 Paket-Modelle (Bear, Chicken, Shark …) werden ignoriert; du kannst sie löschen.
+4. Prüfen: Schauen die Pets in Laufrichtung? Wenn nicht, am jeweiligen Modell das Attribut `YawOffset` = `180` (oder `90`) setzen. Größe und Bodenhöhe passt das Spiel an.
+
+Seltenheit, Chancen, Multiplikator und Name bleiben unsere – nur das Aussehen kommt aus dem Paket. Glanz-/Void-Varianten, „Huge“-Größen und Crafting des Pakets werden **nicht** übernommen.
+
+### 🆕 PBR-Texturen („Stylized PBR Textures“)
+
+1. In Studio *Datei → Einfügen aus Datei* (bzw. Rechtsklick auf **MaterialService** → *Insert from File…*) → `Stylized_PBR_Textures.rbxm`. Der Ordner **`Textures`** muss in **MaterialService** liegen.
+2. Beim nächsten Start (Play) verwendet `KebabMaterials` automatisch: **Gras** (`Grass_`), **Laubgras** (`Grass2`), **Fels** (`Rock`, auch für die Berge), **Erde** (`Ground`), **Sand** (`SandyGround_01`), **Kopfsteinpflaster** (`Cobblestone_01`), **Schlamm** (`GroundMud`) als Ersatz des Standard-Materials (Terrain und Parts) und **Rinde** (`Bark`) für alle Baumstämme. In der Ausgabe steht „[KebabMaterials] N PBR-Texturen aktiv.“
+3. Gefällt es dir nicht: an **MaterialService** das Attribut **`KebabPBR`** (Boolean) = `false` setzen, oder den Ordner löschen.
+
+Ehrlich: Wie die Texturen in deinem Spiel aussehen (Kachelgröße, Einfärbung durch unsere Teilfarben), konnte ich **nicht sehen** – die Bilder liegen auf den Roblox-Servern. Deshalb werden nur Natur-Materialien ersetzt; Wände, Dächer und Straßen bleiben bewusst unverändert. Weitere Zuordnungen kannst du in `KebabMaterials.OVERRIDES` eintragen.
 
 ### Referenz „Sell Lemons“ (ehrlich)
 
@@ -479,7 +511,7 @@ Ich konnte weder Roblox Studio noch die Toolbox öffnen – **es sind keine Crea
 Ich konnte **nicht in echtem Roblox** spielen. Stattdessen:
 
 1. **Typprüfung** aller Dateien mit dem offiziellen Luau-Analyzer gegen Roblox-API-Definitionen (luau-lsp) – keine echten Typfehler (nur Hinweise wie ungenutzte Variablen).
-2. **Laufzeit-Simulation** (`tests/simulation`): eine nachgebaute Roblox-Umgebung mit virtueller Zeit, die die **echten** Spieldateien ausführt (Server, alle drei LocalScripts und die Client-Module) und **jede gesetzte Eigenschaft, Klasse und jeden Enum-Wert gegen die Roblox-API prüft**. Tweens laufen dort wie in Roblox schrittweise (mit Easing). Aktueller Stand: **0 Laufzeitfehler, 0 fehlgeschlagene Prüfungen (13.388 Einzelprüfungen)**. Geprüft u. a.:
+2. **Laufzeit-Simulation** (`tests/simulation`): eine nachgebaute Roblox-Umgebung mit virtueller Zeit, die die **echten** Spieldateien ausführt (Server, alle drei LocalScripts und die Client-Module) und **jede gesetzte Eigenschaft, Klasse und jeden Enum-Wert gegen die Roblox-API prüft**. Tweens laufen dort wie in Roblox schrittweise (mit Easing). Aktueller Stand: **0 Laufzeitfehler, 0 fehlgeschlagene Prüfungen (13.441 Einzelprüfungen)**. Geprüft u. a.:
    - 🆕 **Spielstart:** Begrüßung mit „Los geht's“ sichtbar; vorher steht der Spieler noch nicht auf dem Grundstück; danach direkt neben dem ersten Pad (Schritt 2), „continue“ nur einmal; Pfeil, Zielring und Banner vorhanden; Bauplan-Hologramm am Pad.
    - 🆕 **Bau-Animation:** neue Teile sind markiert (`Built`, `BuildSeq`, `BuildTime`), die Animation läuft im Client (Teile im Flug, nur lokal ausgeblendet, unsichtbare Kollisions-Kopien vorhanden), und **danach steht jedes Teil exakt an der Server-Position** mit unveränderter Transparenz und Kollision (Vergleich mit einem frischen Server-Neubau); die Kollisions-Kopien sind wieder weg; ein normaler Neubau (z. B. beim Beitritt) wird nicht animiert.
    - 🆕 **NEU-Hinweise:** Ein Kauf, der etwas Neues freischaltet, erzeugt Umriss und Zeiger mit dem Namen des neuen Objekts; geht man hin, verschwindet beides. **Kaufkraft-Erinnerung** nach 12 s; Ziel-Karte zeigt „Jetzt kaufbar“.
@@ -491,6 +523,9 @@ Ich konnte **nicht in echtem Roblox** spielen. Stattdessen:
    - 🆕 **Teleport:** Markt (am Brunnen) und Heim (eigenes Grundstück), Abklingzeit gegen Spam, Menüknopf „Markt“ mit Blende (Blende danach wieder weg).
    - 🆕 **Geld-Meilenstein** wird genau einmal gefeiert.
    - 🆕 **Lebendige Welt:** Schiebetüren sind zu, öffnen sich genau um ihre Schiebestrecke, wenn jemand davorsteht, und schließen wieder; Mitarbeiter haben mindestens 4 verschiedene Tätigkeiten, ihre Arme bewegen sich und **keine Figur steckt im Boden oder schwebt**; Stufe 9 = 18 Stufen-Laternen; Marktbesucher (2–5) bleiben auf der Insel, laufen herum und stehen nie im Brunnenbecken.
+   - 🆕 **Tagesbonus:** Menüknopf mit Abzeichen, Fenster mit 7 Tagen, Abholen per Knopf (Geld genau einmal, XP), am selben Tag kein zweites Mal (auch nicht per direkter Anfrage), Folgetag = Tag 2 mit exaktem Betrag, zwei schnelle Anfragen = genau eine Belohnung, Lücke → Tag 1, nach Tag 7 → Tag 1, rückwärts laufende Uhr → nichts; kaputte gespeicherte Werte werden bereinigt.
+   - 🆕 **Pet-Paket:** Modelle „Dog“ und „Squid“ (Groß-/Kleinschreibung, Alias) werden gefunden, fremde Scripts entfernt, Teile verankert ohne Kollision, Größe 3,2 Studs, eigene Seltenheit bleibt; fehlende Pets und ohne Ordner → eingebautes Modell.
+   - 🆕 **PBR-Texturen:** ohne Paket keine Änderung; mit Paket (auch in Unterordnern) werden Gras/Fels ersetzt, Varianten mit falschem Basis-Material ignoriert, alle Baumstämme bekommen Rinde; `KebabPBR = false` schaltet ab.
    - 🆕 **Pet-Animationen:** abgelegtes Pet ist kurz noch sichtbar und verschwindet dann; ausgerüstetes Pet erscheint klein und wächst auf volle Größe; bleibende Pets werden nicht neu erzeugt; Freudensprung nach einem Verkauf und Landung.
    - Weltaufbau; Tore/Schilder zur Straße; Bänke; Bäume; kein Z-Fighting; Bergring; **Ei-Stationen und Quiz-Stand liegen auf der Insel, außerhalb des Brunnenbeckens, überschneiden keine Laternen/Bänke/Beete und blockieren den Spawn nicht**.
    - Tutorial, Kunden, Verkauf, Cooldown, Rate-Limit, Bot-Spiel über 40 Minuten, danach alle 40 Objekte und alle Upgrades.
@@ -539,6 +574,9 @@ Diese Punkte kann eine Simulation **nicht** beweisen – bitte einmal in Studio 
 | 6d | 🆕 Erste Minuten | Mit neuem Spielstand (oder `STORE_NAME` ändern): Begrüßung → „Los geht's“ → stehst du vor dem Pad? Pfeil/Ring/Hologramm sichtbar? Bau-Animation flüssig? Kommt der Kunde durchs Tor? Fliegen die Münzen nach dem Verkauf? Bonus da? Shop-Hinweis verständlich? |
 | 6e | 🆕 Bau-Animationen | Ein Gebäude, eine Maschine, einen Mitarbeiter und Deko kaufen – fliegen die Teile schön heran, steht danach alles richtig, flackern Schilder/Lichter nicht? Bei großen Gebäuden (Fabrik, Zentrale) auf die Bildrate achten. Mit zu wenig Geld aufs Pad stellen: wackelt es rot, kommt die Meldung, wird **nichts** gebaut? |
 | 6h | 🆕 Stand-Anzeige & NEU | An die eigene Theke gehen: Anzeige lesbar, hüpft bei Verkäufen, „Preis ⬆“ funktioniert (auch per Touch)? Nach einem Kauf, der etwas freischaltet: Umriss und „NEU!“-Zeiger sichtbar und verständlich? |
+| 6i | 🆕 Tagesbonus | *🎁 Bonus* öffnen, „Abholen“ → Geld/XP steigen, Knopf verschwindet, Countdown läuft. Zweites Abholen geht nicht. Den Tageswechsel (Tag 2, Lücke, Tag 7) habe ich in der Simulation mit verstellter Uhr geprüft; in echt: am nächsten Tag wieder spielen und schauen, ob Tag 2 kommt (Speichern muss aktiv sein). |
+| 6j | 🆕 Pet-Paket (optional) | Pets-Ordner wie in Abschnitt 10 einsetzen, ein Basic Egg öffnen: sieht der Hund/die Katze aus wie im Paket, läuft in die richtige Richtung, steht auf dem Boden? |
+| 6k | 🆕 PBR-Texturen (optional) | Paket in MaterialService legen, Play: Gras, Berge, Baumstämme ansehen (Tag und Nacht, verschiedene Geräte – PBR kostet etwas Leistung). |
 | 6f | 🆕 Lebendige Welt | Schiebetüren an Laden/Halle/Zentrale, Mitarbeiter-Bewegungen, Marktbesucher am Brunnen, Laternen je Stufe, Pets (Ausrüsten/Ablegen, Sprung nach Verkauf, Hinsetzen). |
 | 6g | 🆕 Effekte reduzieren | In *Optionen* einschalten: Animationen kürzer, weniger Partikel – läuft es auf schwachen Geräten flüssiger? |
 | 7 | Speichern | API-Zugriff an (Abschnitt 5), spielen, Stop, wieder Play: Geld, Gebäude, Pets, Quests, Quiz bleiben. |
@@ -555,7 +593,8 @@ Diese Punkte kann eine Simulation **nicht** beweisen – bitte einmal in Studio 
 * **Eier/Pets/Chancen/Multiplikatoren:** nur in `KebabPetConfig`. Ein Pet tauschen: Eintrag in `PetConfig.Pets` (eindeutige `id`, `egg`, `rarity`) **und** eine Bau-Funktion in `KebabPetModels.builders` mit gleicher `id`; im Ei bei `pets` eintragen. Die Startprüfung meldet Fehler (falsche Summe, Reihenfolge, Stärke) sofort in der Ausgabe. **Gespeicherte IDs nie umbenennen.**
 * **Quests:** `KebabQuestConfig` – Meilensteine (`kind` = owned / stat / stage / staff / pets / category / upgrades) oder wiederholbare Aufgaben (`event` = sale / serve / earn / quiz / produce).
 * **Animationen:** Dauer und Stil der Bau-Animation in `KebabFX.animateBuild` (`GROUP_STYLE` in `KebabWorldFX` legt fest, welche Gruppe wie aufgebaut wird); Tutorial-Texte in `KebabClient` (`tutorialText`), Startbonus in `KebabTutorial` (`START_BONUS`); Zahl der Marktbesucher in `KebabAmbient` (`MAX_VISITORS`).
-* **Sounds / eigene Modelle:** Abschnitt 10.
+* **Sounds / eigene Modelle / Texturen:** Abschnitt 10.
+* **Tagesbonus:** Beträge in `KebabConfig` (`Config.DailyRewards`).
 * **Quizfragen:** `KebabQuizData` (nur Server).
 * **Spielstand zurücksetzen (Test):** in `KebabData` den `STORE_NAME` ändern (z. B. `_v2`).
 
@@ -570,6 +609,9 @@ Diese Punkte kann eine Simulation **nicht** beweisen – bitte einmal in Studio 
 | „Dein Spielstand konnte nicht geladen werden …“ | Roblox-DataStores gerade gestört. Später neu beitreten – der alte Spielstand bleibt unangetastet. |
 | Keine UI sichtbar | `KebabClient` muss ein **LocalScript** in `StarterPlayerScripts` sein. |
 | Robux-Shop zeigt „Noch nicht eingerichtet“ | IDs in `KebabConfig` sind noch `0` (Abschnitt 6). |
+| Pets aus dem Pet-Paket erscheinen nicht | Ordner muss `ReplicatedStorage › KebabAssetOverrides › Pets` heißen und **Models** enthalten (nicht nur MeshParts). Nur die 11 passenden Namen werden verwendet (Abschnitt 10). |
+| Pet aus dem Paket läuft rückwärts/seitwärts | Am Modell Attribut `YawOffset` = `180` bzw. `90` setzen. |
+| PBR-Texturen wirken nicht | Ordner `Textures` muss in **MaterialService** liegen; Ausgabe zeigt „[KebabMaterials] N PBR-Texturen aktiv“. Abschalten mit Attribut `KebabPBR = false` an MaterialService. |
 | Quiz: „Nächste Frage in … Sekunden“ | Gewollter Cooldown (20 s). |
 | Pets anderer Spieler fehlen | *Optionen → Pets anderer Spieler anzeigen* einschalten. |
 | „Dein Pet-Inventar ist voll (150)“ | Im Menü *Pets → Meine Pets* doppelte Pets freilassen. |
@@ -584,3 +626,45 @@ Diese Punkte kann eine Simulation **nicht** beweisen – bitte einmal in Studio 
 ## 15. Anhang: Einrichtung auf dem iPad (Studio Lite)
 
 Wie Variante C in Abschnitt 4: jede Datei als passendes Objekt anlegen, exakt benennen, Inhalt einfügen (auf GitHub „Raw“ → alles kopieren; prüfen, dass die letzte Zeile mitkopiert wurde – bei Modulen `return …`). Falls `StarterPlayerScripts` fehlt, die drei LocalScripts **und** die fünf Client-ModuleScripts (`KebabUIKit`, `KebabPanels`, `KebabHatch`, `KebabFX`, `KebabStandBoard`) gemeinsam in `StarterGui` legen. Game Settings, die in Studio Lite fehlen, lassen sich im Creator Dashboard im Browser einstellen.
+
+---
+
+## 16. 🆕 Angehängte Dateien: geprüft, übernommen, abgelehnt
+
+Ich habe alle sieben Dateien mit einem eigenen Leser für das Roblox-Binärformat vollständig ausgelesen (Objektbaum, Eigenschaften, **alle Script-Quelltexte**). Nichts davon wurde ausgeführt. Alle Scripts waren lesbar (nichts verschlüsselt; der Kommentar `[CODE HIDDEN]` in DailyReward ist nur Leerraum). **Nicht prüfen konnte ich**, wie die Bilder, Meshes, Texturen und Sounds hinter den Asset-IDs aussehen bzw. klingen – die liegen auf den Roblox-Servern und lassen sich nur in Studio ansehen.
+
+**Nutzungsrechte:** Keine der Dateien enthält eine Lizenz für das Paket selbst. Ausnahmen innerhalb des Pet-Systems: die Open-Source-Bibliothek *ProfileService* (MadStudio) und der Zahlenformatierer *DoubleConversion* (BSD-2-Clause, Blockzez). Das „$40 Pet System“ ist dem Namen nach ein Kaufprodukt. Weil dieses Repository öffentlich sein kann, habe ich **keinen Code, keine Modelldaten und keine Asset-IDs aus den Dateien ins Repository kopiert**. Was sich lohnt, setzt du in Studio mit deiner eigenen Kopie ein (Anleitungen in Abschnitt 10) – oder es wurde als Idee **neu programmiert**.
+
+| Datei | Was drin ist (ausgelesen) | Ergebnis |
+|---|---|---|
+| **$40 Pet System.rbxl** | 808 Objekte, 46 Scripts: Datenspeicherung mit ProfileService, `Manager` (673 Zeilen), Event-/Boost-/Market-Service, Client-Module für Eier, Inventar, Schaukasten-Animation; **2 Eier** (Basic, Jelly) mit je 5 Pets, Seltenheiten Common–Mythic, Größen Baby/Big/Huge, Shiny/Void, Crafting, limitierte Pets, Robux-Eier; **40 Pet-Modelle** (je ein MeshPart mit Textur, 6 mit `Flying`-Markierung); 28 Sounds; Hauptmenü und Schaukasten-GUI. | **Pet-Modelle: nutzbar** über `KebabAssetOverrides` (11 passen zu unseren Pets, Abschnitt 10). **Code: nicht übernommen** – unser Pet-System (Abschnitt 8) deckt Eier, Inventar, Ausrüsten, Folgen, Seltenheiten, Multiplikatoren und Speichern bereits ab, und das Paket hat schwere Sicherheitslücken (unten). Eine zweite Speicherbibliothek neben `KebabData` (das schon Sitzungssperre hat) würde nur doppelte Systeme erzeugen. |
+| **DailyReward1.0.rbxm** | 32 Objekte, 5 Scripts (Server 160 Zeilen, ein Leaderstats-Script, 3 LocalScripts), RemoteEvent, kleine GUI mit Geschenk-Bild; Hinweis auf YouTube/Discord „Venex“. | **Idee übernommen, Code nicht:** neuer, sicherer Tagesbonus `KebabDaily` mit 7-Tage-Reihe (Abschnitt 8). Probleme im Original: Zwischen Prüfen (`GetAsync`) und Speichern (`SetAsync`) wartet der Server – **zwei schnelle Klicks = doppelte Belohnung**; eigener DataStore ohne Wiederholung; das mitgelieferte Leaderstats-Script speichert **bei jeder Geldänderung** (`SetAsync` → Drosselung/Datenverlust) und lädt ohne Fehlerbehandlung; wer zu früh klickt, wird **gekickt**; Countdown-Schleife pro Spieler auf dem Server. |
+| **Stylized_PBR_Textures.rbxm** | 83 Objekte: **73 MaterialVariants** in 9 Unterordnern (Gras, Erde, Fels, Pflaster, Wände, Dächer, Holz, Rinde, Metall …), keine Scripts. Einige Namen doppelt (`MaterialVariant` ×5, `Ground_06` ×3, `Wood`/`wood`). | **Übernommen (optional):** `KebabMaterials` nutzt die Varianten, wenn du den Ordner in *MaterialService* legst (Abschnitt 10). Verwendet werden nur eindeutige Namen mit passendem Basis-Material. Wände/Dächer/Straßen bleiben unverändert, weil ich das Aussehen nicht prüfen konnte. |
+| **YourUpgradesUI.rbxm** | 210 Objekte, **keine Scripts**: Upgrade-Fenster mit den Kategorien Power/Magic/Defense, „Buy“/„Switch To“, 13 Bild-IDs. | **Nicht übernommen:** reine Optik ohne Logik, für ein anderes Spielprinzip. Unsere Upgrades gibt es im Shop (Vorher → Nachher) und direkt an der Theke (`KebabStandBoard`). |
+| **MoreGUI.rbxm** | 407 Objekte, **keine Scripts**: Fenster „Index“ (Normal/Golden/Diamond/Ruby/Neon), „Offline“ („While offline you earned!“ mit ×2), „Rebirth“, Shop mit Starter/Pro Pack, Hinweiszeile. | **Nicht übernommen:** nur Layouts. Offline-Einnahmen mit ×2 und Rebirth wären neue Spielmechaniken (×2 bräuchte zudem ein echtes Developer Product) – das sollst du entscheiden. Eine Pet-Sammlung (Index) haben wir schon. |
+| **Shop_gui.rbxm** | 229 Objekte, **keine Scripts**: Shop mit „Cash only“, „Items only“, „Pro Pack“ (+$100K, +$10M …). | **Nicht übernommen:** Layout ohne Kauf-Logik und ohne Produkte. Unser Robux-Shop funktioniert mit echten IDs (Abschnitt 6) und zeigt ehrlich „Noch nicht eingerichtet“, solange keine eingetragen sind. |
+| **store.rbxm** | 487 Objekte, **keine Scripts**: Laden mit Codes („Redeem Code“), Game Passes (V.I.P, Premium Pass, Shiny Hunter …), Gold-Paketen; Texte verweisen auf ein anderes Spiel („Follow @Yobest BYTR …“). | **Nicht übernommen:** fremde Texte/Bilder eines anderen Spiels, keine Logik. |
+
+**Sicherheitslücken im „$40 Pet System“** (im Quelltext nachgesehen – deshalb kein Code übernommen):
+* **Der Client würfelt das Pet selbst** und schickt es an den Server (`AddValueToTable:FireServer(NewPet, "Pets")`); der Server speichert ungeprüft, was kommt → jeder Exploiter kann sich jedes Pet in jeder Größe geben.
+* `AddValue` (RemoteEvent) addiert **beliebige Werte**, die der Client schickt, zum Spielstand.
+* `CanOpenEgg` rechnet `Anzahl × Preis` mit der Anzahl vom Client – eine **negative Anzahl ergibt Geld statt Kosten**; ein unbekannter Ei-Name lässt den Server-Aufruf abstürzen.
+* Beim Laden wird jedem Spieler `Wins = 250000000000` gesetzt (Test-Wert vergessen).
+* Robux-Käufe über `PromptProductPurchaseFinished` statt `ProcessReceipt` (keine sichere Kaufbestätigung); ein benötigtes Modul `LimitedPets` fehlt in der Datei (Laufzeitfehler beim Kauf).
+* Die Drop-Chancen der Eier ergeben nicht 100 % (Basic 99,1 %, Jelly 99,95 %).
+* Pets folgen über einen Tween **pro Frame** mit Versatz in Weltkoordinaten (dreht nicht mit dem Spieler).
+
+Unser System macht all das serverseitig: Ziehung nur auf dem Server, ganzzahlige Gewichte mit exakt 100 %, Anfrage-IDs gegen Doppelkäufe, nie negatives Geld, Rate-Limit (Abschnitt 8 und 11).
+
+**Was nach dieser Runde neu bzw. geändert ist:**
+
+| Komponente | Art | Änderung |
+|---|---|---|
+| `KebabDaily` | neu (Server) | Tagesbonus mit 7-Tage-Reihe, sicher und gespeichert |
+| `KebabMaterials` | neu (Server) | optionale PBR-Texturen aus MaterialService |
+| `KebabAssets` | geändert | Modellnamen ohne Groß-/Kleinschreibung, Alias `Squid` → Krake, Anleitung für das Pet-Paket |
+| `KebabConfig` | geändert | `Config.DailyRewards`, `Config.dailyReward` |
+| `KebabData` | geändert | Spielstand-Feld `Daily` (mit Bereinigung, alte Spielstände bekommen Standardwerte) |
+| `KebabEconomy` / `KebabMain` | geändert | Tagesbonus im Status, Anfrage `DailyClaim`, Texturen beim Start |
+| `KebabPanels` / `KebabClient` | geändert | Fenster „Tagesbonus“, Knopf 🎁 Bonus mit Abzeichen, einmaliger Hinweis |
+| `tests/simulation/attachments.luau` | neu | Tests für Pet-Paket, Tagesbonus und Texturen |

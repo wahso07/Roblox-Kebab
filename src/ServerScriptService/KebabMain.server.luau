@@ -31,6 +31,8 @@ local Quests = require(modules:WaitForChild("KebabQuests"))
 local Quiz = require(modules:WaitForChild("KebabQuiz"))
 local Pets = require(modules:WaitForChild("KebabPets"))
 local Ambient = require(modules:WaitForChild("KebabAmbient"))
+local Daily = require(modules:WaitForChild("KebabDaily"))
+local Materials = require(modules:WaitForChild("KebabMaterials"))
 
 -------------------------------------------------------------------------------
 -- RemoteEvents (werden automatisch erzeugt)
@@ -76,9 +78,10 @@ local dependencies = {
 	Quiz = Quiz,
 	Pets = Pets,
 	Ambient = Ambient,
+	Daily = Daily,
 	Remotes = Remotes,
 }
-for _, module in { Economy, Plots, Customers, Tutorial, Shop, Monetization, Quests, Quiz, Pets, Ambient } do
+for _, module in { Economy, Plots, Customers, Tutorial, Shop, Monetization, Quests, Quiz, Pets, Ambient, Daily } do
 	module.init(dependencies)
 end
 
@@ -86,6 +89,7 @@ end
 StarterPlayer.CameraMaxZoomDistance = 260
 
 World.build()
+Materials.apply() -- optionale PBR-Texturen (nur wenn in MaterialService vorhanden)
 Shop.build()
 Data.start()
 Economy.start()
@@ -297,6 +301,11 @@ end
 handlers.PetBuySlot = function(player: Player)
 	local ok, message = Pets.buySlot(player)
 	return { ok = ok, message = message }
+end
+
+handlers.DailyClaim = function(player: Player)
+	local ok, message, reward = Daily.claim(player)
+	return { ok = ok, message = message, reward = reward }
 end
 
 handlers.SetStaffCounter = function(player: Player, payload)
