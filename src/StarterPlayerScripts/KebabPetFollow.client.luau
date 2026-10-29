@@ -17,8 +17,14 @@
 	Animationen (rein lokal):
 	  * Ausruesten: Pet "ploppt" mit Funken auf (Skalierung 0,15 -> 1)
 	  * Ablegen: Pet schrumpft, steigt kurz auf und verschwindet mit Funken
-	  * Verkauf (Attribut KS_PetCheer, gesetzt vom KebabClient): Freudensprung
+	  * Verkauf, Kauf, Stufe, Rebirth (Attribut KS_PetCheer, gesetzt vom
+	    KebabClient): Freudensprung mit wedelndem Schwanz und schlagenden Fluegeln
 	  * Steht der Besitzer still, setzen sich Pets hin und schauen sich um
+	Teil-Animationen (eigene 3D-Pets und, soweit die Namen passen, die
+	eingebauten): Ohren wackeln und zucken, Schwanz wedelt (schneller beim
+	Laufen und Freuen), Fluegel/Flossen schlagen (fliegende Pets dauernd),
+	die Glueckskatze winkt, Augen blinzeln, nach laengerem Stillstand
+	schlafen die Pets ("Zzz"), Flammen/Lava/Kristalle pulsieren.
 	Namensschild: klein, erscheint erst aus der Naehe (eigene Pets ab
 	TAG_NEAR_OWN, fremde ab TAG_NEAR_OTHER Studs) und blendet weich ein/aus.
 ]]
@@ -43,6 +49,7 @@ local POP_TIME = 0.4
 local LEAVE_TIME = 0.32
 local CHEER_TIME = 0.55
 local IDLE_AFTER = 4 -- Sekunden Stillstand, bis sich die Pets hinsetzen
+local SLEEP_AFTER = 18 -- ... bis sie einschlafen
 local TAG_NEAR_OWN = 16 -- Namensschild eigener Pets ab dieser Kamera-Entfernung voll sichtbar …
 local TAG_NEAR_OTHER = 10 -- … bei Pets anderer Spieler naeher (weniger Gedraenge)
 local TAG_FADE = 5 -- Studs zum Ein-/Ausblenden
@@ -177,6 +184,212 @@ local function makeTag(model: Model, id: string, tier: number, height: number): 
 	return gui, text
 end
 
+-------------------------------------------------------------------------------
+-- Rig: bewegliche Teile anhand ihrer Namen finden, Gelenkpunkte schaetzen
+-------------------------------------------------------------------------------
+local GLOW_WORDS = { "Flame", "Lava", "Crystal", "Stars", "AntennaTip", "Snowflake", "Lights" }
+
+local function classify(name: string): string?
+	if string.find(name, "Shine") then
+		return "shine"
+	elseif string.match(name, "^Eye") then
+		return "eye"
+	elseif string.match(name, "^Ear") then
+		return "ear"
+	elseif string.match(name, "^Tail") then
+		return "tail"
+	elseif string.match(name, "^Wing") or string.match(name, "^Fin") then
+		return "wing"
+	elseif name == "ArmR" then
+		return "wave"
+	end
+	return nil
+end
+
+local function vmin(a: Vector3, b: Vector3): Vector3
+	return Vector3.new(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z))
+end
+local function vmax(a: Vector3, b: Vector3): Vector3
+	return Vector3.new(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z))
+end
+
+-- Begrenzungsbox eines Teils im Raum des Wurzelteils
+local function boxIn(root: BasePart, part: BasePart): (CFrame, Vector3, Vector3)
+	local rel = root.CFrame:ToObjectSpace(part.CFrame)
+	local h = part.Size / 2
+	local lo = Vector3.new(math.huge, math.huge, math.huge)
+	local hi = -lo
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local c = rel:PointToWorldSpace(Vector3.new(sx * h.X, sy * h.Y, sz * h.Z))
+				lo = vmin(lo, c)
+				hi = vmax(hi, c)
+			end
+		end
+	end
+	return rel, lo, hi
+end
+
+local function buildRig(model: Model)
+	local root = model.PrimaryPart
+	if not root then
+		return nil
+	end
+	local groups = {} -- key -> { kind, side, parts = { {part, rel} }, lo, hi }
+	local eyes, glow = {}, {}
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part ~= root then
+			local kind = classify(part.Name)
+			local rel, lo, hi = boxIn(root, part)
+			if kind == "eye" or kind == "shine" then
+				-- Blinzeln nur bei MeshParts (Kugel-Parts lassen sich nicht flach drücken)
+				if part:IsA("MeshPart") or kind == "shine" then
+					table.insert(eyes, { part = part, kind = kind, size = part.Size, transparency = part.Transparency })
+				end
+			elseif kind then
+				local side = if (lo.X + hi.X) / 2 < -0.05 then -1 elseif (lo.X + hi.X) / 2 > 0.05 then 1 else 0
+				local key = kind .. side
+				local group = groups[key]
+				if not group then
+					group = { kind = kind, side = side, parts = {}, lo = lo, hi = hi }
+					groups[key] = group
+				end
+				table.insert(group.parts, { part = part, rel = rel })
+				group.lo = vmin(group.lo, lo)
+				group.hi = vmax(group.hi, hi)
+			end
+			for _, word in GLOW_WORDS do
+				if string.find(part.Name, word) and part.Material == Enum.Material.Neon then
+					table.insert(glow, { part = part, base = part.Transparency })
+					break
+				end
+			end
+		end
+	end
+	local list = {}
+	for _, g in groups do
+		local c = (g.lo + g.hi) / 2
+		if g.kind == "ear" or g.kind == "wave" then
+			g.pivot = Vector3.new(c.X, g.lo.Y, c.Z)
+		elseif g.kind == "tail" then
+			g.pivot = Vector3.new(c.X, c.Y, g.lo.Z) -- Ansatz am Koerper (vorne)
+		elseif g.kind == "wing" then
+			g.pivot = Vector3.new(if g.side >= 0 then g.lo.X else g.hi.X, c.Y, c.Z)
+		end
+		g.phase = math.random() * 6
+		table.insert(list, g)
+	end
+	return { root = root, groups = list, eyes = eyes, glow = glow, nextBlink = clock + 1 + math.random() * 3 }
+end
+
+-- Drehung eines Teils um seinen Gelenkpunkt (im Raum des Wurzelteils)
+local function around(pivot: Vector3, rotation: CFrame): CFrame
+	return CFrame.new(pivot) * rotation * CFrame.new(-pivot)
+end
+
+local function setEyes(rig, openness: number)
+	for _, e in rig.eyes do
+		if e.part.Parent then
+			if e.kind == "eye" then
+				e.part.Size = Vector3.new(e.size.X, math.max(e.size.Y * openness, 0.02), e.size.Z)
+			else
+				e.part.Transparency = if openness < 0.5 then 1 else e.transparency
+			end
+		end
+	end
+end
+
+-- "Zzz" ueber schlafenden Pets
+local function sleepTag(pet, on: boolean)
+	if on and not pet.zzz and pet.model and pet.model.PrimaryPart then
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "Zzz"
+		gui.Size = UDim2.fromScale(1.6, 1.6)
+		gui.StudsOffsetWorldSpace = Vector3.new(0.9, pet.height + 0.6, 0)
+		gui.MaxDistance = 40
+		gui.LightInfluence = 0
+		local text = Instance.new("TextLabel")
+		text.BackgroundTransparency = 1
+		text.Size = UDim2.fromScale(1, 1)
+		text.Font = Enum.Font.FredokaOne
+		text.TextScaled = true
+		text.Text = "z Z"
+		text.TextColor3 = Color3.fromRGB(220, 235, 255)
+		text.TextStrokeTransparency = 0.3
+		text.Parent = gui
+		gui.Parent = pet.model.PrimaryPart
+		pet.zzz = gui
+	elseif not on and pet.zzz then
+		pet.zzz:Destroy()
+		pet.zzz = nil
+	end
+end
+
+local function animateRig(pet, moving: boolean, sleeping: boolean, cheering: boolean)
+	local rig = pet.rig
+	if not rig or pet.spawnAt or not rig.root.Parent then
+		return
+	end
+	local base = rig.root.CFrame
+	local t = clock + pet.phase
+	for _, g in rig.groups do
+		local rotation
+		local side = if g.side == 0 then 1 else g.side
+		if g.kind == "ear" then
+			local twitch = math.max(0, math.sin(t * 0.9 + g.phase) - 0.92) * 6
+			local a = if sleeping then -0.25 else math.sin(t * 2.4 + g.phase) * 0.07 + twitch * 0.35
+			rotation = CFrame.Angles(0, 0, side * a)
+		elseif g.kind == "tail" then
+			local speed = if cheering then 16 elseif moving then 11 elseif sleeping then 1.2 else 4
+			local amp = if cheering then 0.65 elseif moving then 0.45 elseif sleeping then 0.08 else 0.25
+			rotation = CFrame.Angles(0, math.sin(t * speed) * amp, 0)
+		elseif g.kind == "wing" then
+			local a
+			if pet.fly then
+				a = math.sin(t * (if moving then 12 else 7)) * 0.55
+			elseif cheering then
+				a = math.sin(t * 18) * 0.6
+			else
+				a = math.sin(t * 1.6) * 0.06
+			end
+			rotation = CFrame.Angles(0, 0, side * a)
+		elseif g.kind == "wave" then
+			rotation = CFrame.Angles(math.sin(t * 5) * 0.45, 0, 0)
+		end
+		if rotation then
+			local offset = around(g.pivot, rotation)
+			for _, item in g.parts do
+				if item.part.Parent then
+					item.part.CFrame = base * offset * item.rel
+				end
+			end
+		end
+	end
+	-- Blinzeln / Schlafen
+	if #rig.eyes > 0 then
+		if sleeping then
+			setEyes(rig, 0.12)
+		elseif clock >= rig.nextBlink then
+			local k = (clock - rig.nextBlink) / 0.16
+			if k >= 1 then
+				setEyes(rig, 1)
+				rig.nextBlink = clock + 2.5 + math.random() * 3.5
+			else
+				setEyes(rig, 0.15 + math.abs(k * 2 - 1) * 0.85)
+			end
+		elseif rig.closed ~= false then
+			setEyes(rig, 1)
+		end
+		rig.closed = sleeping
+	end
+	sleepTag(pet, sleeping)
+	-- Leuchtende Teile pulsieren
+	for _, item in rig.glow do
+		item.part.Transparency = math.clamp(item.base + (math.sin(t * 4) * 0.5 + 0.5) * 0.3, 0, 1)
+	end
+end
+
 local function createPet(player: Player, id: string, tier: number, slot: number, animate: boolean)
 	local model = PetModels.build(id, { tier = tier })
 	if not model then
@@ -193,6 +406,7 @@ local function createPet(player: Player, id: string, tier: number, slot: number,
 		end
 	end
 	applyEffects(model)
+	local rig = buildRig(model) -- vor dem Verkleinern (Plopp) messen
 	model:PivotTo(CFrame.new(start))
 	local tag, tagText = makeTag(model, id, tier, type(height) == "number" and height or 2)
 	local pet = {
@@ -211,6 +425,7 @@ local function createPet(player: Player, id: string, tier: number, slot: number,
 		placed = root ~= nil,
 		fly = PetConfig.PetsById[id].fly == true,
 		fx = fx,
+		rig = rig,
 	}
 	if animate and setScale(model, POP_START) then
 		pet.spawnAt = clock
@@ -486,6 +701,7 @@ RunService.RenderStepped:Connect(function(dt)
 						end
 						pet.drawn = Vector3.new(pet.position.X, floor + hover, pet.position.Z)
 						model:PivotTo(CFrame.new(pet.drawn) * CFrame.Angles(0, pet.yaw + spin, 0) * CFrame.Angles(tilt, 0, 0))
+						animateRig(pet, moving, clock - entry.lastMove > SLEEP_AFTER, pet.cheerAt ~= nil and clock >= pet.cheerAt)
 						-- Aura pulsiert (Epic/Legendary)
 						for _, fx in pet.fx do
 							fx.part.Transparency = math.clamp(fx.base + math.sin(clock * 3 + pet.phase) * 0.15, 0, 1)

@@ -624,6 +624,49 @@ local function assets()
 	return Assets
 end
 
+-- Farben der eigenen 3D-Pets (erzeugt von tools/petgen)
+local Palette
+local function palette()
+	if Palette == nil then
+		local module = script.Parent:FindFirstChild("KebabPetPalette")
+		Palette = module and require(module) or false
+	end
+	return Palette
+end
+
+-- Eigenes 3D-Pet einfaerben: Teilnamen vereinheitlichen ("dog_Body" -> "Body"),
+-- Farbe/Material aus der Palette, Texturen/SurfaceAppearance entfernen
+local function applyPalette(model: Model, petId: string)
+	local colors = palette() and palette()[petId]
+	if not colors then
+		return
+	end
+	local prefix = string.lower(petId) .. "_"
+	for _, d in model:GetDescendants() do
+		if d:IsA("SurfaceAppearance") or d:IsA("Decal") or d:IsA("Texture") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			if string.sub(string.lower(d.Name), 1, #prefix) == prefix then
+				d.Name = string.sub(d.Name, #prefix + 1)
+			end
+			local entry = colors[d.Name]
+			if entry then
+				d.Color = entry.color
+				if entry.material == "Neon" then
+					d.Material = Enum.Material.Neon
+				else
+					d.Material = Enum.Material.SmoothPlastic
+					d.Reflectance = if entry.material == "Metal" then 0.3 else 0
+				end
+				if d:IsA("MeshPart") then
+					d.TextureID = ""
+				end
+			end
+		end
+	end
+	model:SetAttribute("OwnPet", true)
+end
+
 function PetModels.build(petId: string, options: { [string]: any }?): Model?
 	local builder = builders[petId]
 	if not builder then
@@ -632,8 +675,13 @@ function PetModels.build(petId: string, options: { [string]: any }?): Model?
 	local model: Model
 	local root: BasePart
 	local height = 0
-	local override = assets().find("Pets", petId)
-	local prepared = override and assets().prepare(override, { height = 3.2 })
+	-- Reihenfolge: eigenes 3D-Pet > Pet-Paket > eingebautes Part-Modell
+	local own = assets().findOwnPet(petId)
+	local override = own or assets().find("Pets", petId)
+	local prepared = override and assets().prepare(override :: Model, { height = 3.2 })
+	if prepared and own then
+		applyPalette(prepared, petId)
+	end
 	if prepared then
 		model = prepared
 		root = model.PrimaryPart :: BasePart

@@ -1,0 +1,2660 @@
+{
+ "dog": {
+  "Body": {
+   "color": [
+    214,
+    156,
+    96
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4708
+  },
+  "Muzzle": {
+   "color": [
+    250,
+    228,
+    190
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3816
+  },
+  "Nose": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.25,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1108
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1284
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 196
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 396
+  },
+  "EarL": {
+   "color": [
+    140,
+    92,
+    52
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3024
+  },
+  "EarR": {
+   "color": [
+    140,
+    92,
+    52
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3032
+  },
+  "Tail": {
+   "color": [
+    140,
+    92,
+    52
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1368
+  },
+  "Collar": {
+   "color": [
+    220,
+    50,
+    55
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3436
+  },
+  "Tag": {
+   "color": [
+    255,
+    196,
+    46
+   ],
+   "rough": 0.25,
+   "metal": 0.8,
+   "neon": false,
+   "tris": 672
+  }
+ },
+ "cat": {
+  "Body": {
+   "color": [
+    246,
+    160,
+    70
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4592
+  },
+  "Stripes": {
+   "color": [
+    214,
+    112,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4204
+  },
+  "Muzzle": {
+   "color": [
+    255,
+    240,
+    220
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1328
+  },
+  "Nose": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.3,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 540
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1316
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 208
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 412
+  },
+  "EarL": {
+   "color": [
+    246,
+    160,
+    70
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1600
+  },
+  "EarLInner": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1392
+  },
+  "EarR": {
+   "color": [
+    246,
+    160,
+    70
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1592
+  },
+  "EarRInner": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1384
+  },
+  "Tail": {
+   "color": [
+    246,
+    160,
+    70
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1948
+  },
+  "Scarf": {
+   "color": [
+    70,
+    160,
+    230
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3476
+  }
+ },
+ "bunny": {
+  "Body": {
+   "color": [
+    250,
+    250,
+    250
+   ],
+   "rough": 0.75,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4604
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1252
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 196
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 408
+  },
+  "Muzzle": {
+   "color": [
+    255,
+    225,
+    230
+   ],
+   "rough": 0.75,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1508
+  },
+  "Nose": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.3,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 440
+  },
+  "EarL": {
+   "color": [
+    250,
+    250,
+    250
+   ],
+   "rough": 0.75,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1956
+  },
+  "EarLInner": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 732
+  },
+  "EarR": {
+   "color": [
+    250,
+    250,
+    250
+   ],
+   "rough": 0.75,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1948
+  },
+  "EarRInner": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 732
+  },
+  "Tail": {
+   "color": [
+    250,
+    250,
+    250
+   ],
+   "rough": 0.9,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1448
+  },
+  "Hat": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.8,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3684
+  },
+  "Spoon": {
+   "color": [
+    196,
+    140,
+    80
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 976
+  }
+ },
+ "fox": {
+  "Body": {
+   "color": [
+    245,
+    120,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4424
+  },
+  "Muzzle": {
+   "color": [
+    255,
+    245,
+    232
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4184
+  },
+  "Nose": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.25,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 736
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1176
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 168
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 400
+  },
+  "EarL": {
+   "color": [
+    245,
+    120,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 2232
+  },
+  "EarLInner": {
+   "color": [
+    90,
+    50,
+    40
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 880
+  },
+  "EarR": {
+   "color": [
+    245,
+    120,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 2200
+  },
+  "EarRInner": {
+   "color": [
+    90,
+    50,
+    40
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 864
+  },
+  "Socks": {
+   "color": [
+    90,
+    50,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3492
+  },
+  "Tail": {
+   "color": [
+    245,
+    120,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4180
+  },
+  "TailFlame": {
+   "color": [
+    255,
+    200,
+    60
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 2572
+  }
+ },
+ "luckycat": {
+  "Body": {
+   "color": [
+    255,
+    200,
+    60
+   ],
+   "rough": 0.25,
+   "metal": 0.85,
+   "neon": false,
+   "tris": 4656
+  },
+  "Belly": {
+   "color": [
+    255,
+    250,
+    240
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3720
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 628
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 200
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 408
+  },
+  "Mouth": {
+   "color": [
+    120,
+    40,
+    50
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 424
+  },
+  "Muzzle": {
+   "color": [
+    255,
+    250,
+    240
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1340
+  },
+  "Nose": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.25,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 356
+  },
+  "EarL": {
+   "color": [
+    255,
+    200,
+    60
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1600
+  },
+  "EarLInner": {
+   "color": [
+    220,
+    40,
+    50
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1392
+  },
+  "EarR": {
+   "color": [
+    255,
+    200,
+    60
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1592
+  },
+  "EarRInner": {
+   "color": [
+    220,
+    40,
+    50
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1384
+  },
+  "ArmR": {
+   "color": [
+    255,
+    200,
+    60
+   ],
+   "rough": 0.25,
+   "metal": 0.85,
+   "neon": false,
+   "tris": 3860
+  },
+  "ArmL": {
+   "color": [
+    255,
+    200,
+    60
+   ],
+   "rough": 0.25,
+   "metal": 0.85,
+   "neon": false,
+   "tris": 2104
+  },
+  "Coin": {
+   "color": [
+    255,
+    220,
+    90
+   ],
+   "rough": 0.2,
+   "metal": 1.0,
+   "neon": false,
+   "tris": 1800
+  },
+  "Collar": {
+   "color": [
+    220,
+    40,
+    50
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4212
+  },
+  "Bell": {
+   "color": [
+    255,
+    220,
+    90
+   ],
+   "rough": 0.2,
+   "metal": 1.0,
+   "neon": false,
+   "tris": 1376
+  },
+  "Tail": {
+   "color": [
+    255,
+    200,
+    60
+   ],
+   "rough": 0.25,
+   "metal": 0.85,
+   "neon": false,
+   "tris": 1584
+  }
+ },
+ "fries": {
+  "Body": {
+   "color": [
+    225,
+    45,
+    45
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3920
+  },
+  "Label": {
+   "color": [
+    255,
+    210,
+    60
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4272
+  },
+  "Fries": {
+   "color": [
+    255,
+    205,
+    70
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3406
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1056
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 152
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 344
+  },
+  "Mouth": {
+   "color": [
+    120,
+    40,
+    50
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 388
+  },
+  "ArmL": {
+   "color": [
+    225,
+    45,
+    45
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1240
+  },
+  "ArmR": {
+   "color": [
+    225,
+    45,
+    45
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1224
+  },
+  "Feet": {
+   "color": [
+    60,
+    40,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1432
+  }
+ },
+ "ayran": {
+  "Body": {
+   "color": [
+    250,
+    252,
+    255
+   ],
+   "rough": 0.3,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4048
+  },
+  "Label": {
+   "color": [
+    40,
+    140,
+    230
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4464
+  },
+  "Cap": {
+   "color": [
+    30,
+    90,
+    200
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1860
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 960
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 104
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 420
+  },
+  "Mouth": {
+   "color": [
+    120,
+    40,
+    50
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 388
+  },
+  "Drop": {
+   "color": [
+    200,
+    235,
+    255
+   ],
+   "rough": 0.05,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1256
+  },
+  "ArmL": {
+   "color": [
+    250,
+    252,
+    255
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1276
+  },
+  "ArmR": {
+   "color": [
+    250,
+    252,
+    255
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1260
+  }
+ },
+ "kebab": {
+  "Body": {
+   "color": [
+    176,
+    96,
+    50
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4448
+  },
+  "Grill": {
+   "color": [
+    126,
+    62,
+    30
+   ],
+   "rough": 0.8,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4180
+  },
+  "Skewer": {
+   "color": [
+    200,
+    205,
+    215
+   ],
+   "rough": 0.25,
+   "metal": 0.9,
+   "neon": false,
+   "tris": 4164
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1084
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 148
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 416
+  },
+  "Mouth": {
+   "color": [
+    120,
+    40,
+    50
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 388
+  },
+  "Lettuce": {
+   "color": [
+    110,
+    200,
+    70
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 2832
+  },
+  "Tomato": {
+   "color": [
+    230,
+    50,
+    50
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1316
+  }
+ },
+ "panda": {
+  "Body": {
+   "color": [
+    250,
+    250,
+    250
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4884
+  },
+  "Limbs": {
+   "color": [
+    40,
+    40,
+    48
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3520
+  },
+  "PatchL": {
+   "color": [
+    40,
+    40,
+    48
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1084
+  },
+  "PatchR": {
+   "color": [
+    40,
+    40,
+    48
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1084
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 844
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 116
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 416
+  },
+  "Muzzle": {
+   "color": [
+    250,
+    250,
+    250
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1512
+  },
+  "Nose": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.25,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 648
+  },
+  "EarL": {
+   "color": [
+    40,
+    40,
+    48
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1424
+  },
+  "EarR": {
+   "color": [
+    40,
+    40,
+    48
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1424
+  },
+  "Hat": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.8,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3468
+  },
+  "Wok": {
+   "color": [
+    60,
+    60,
+    70
+   ],
+   "rough": 0.35,
+   "metal": 0.7,
+   "neon": false,
+   "tris": 4022
+  },
+  "WokFlame": {
+   "color": [
+    255,
+    150,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 2148
+  }
+ },
+ "octopus": {
+  "Body": {
+   "color": [
+    175,
+    90,
+    220
+   ],
+   "rough": 0.45,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 5876
+  },
+  "Spots": {
+   "color": [
+    225,
+    180,
+    250
+   ],
+   "rough": 0.45,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1752
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1368
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 256
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 420
+  },
+  "Mouth": {
+   "color": [
+    120,
+    40,
+    50
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 416
+  },
+  "Crown": {
+   "color": [
+    255,
+    196,
+    46
+   ],
+   "rough": 0.25,
+   "metal": 0.9,
+   "neon": false,
+   "tris": 3692
+  },
+  "Gem": {
+   "color": [
+    230,
+    40,
+    70
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 672
+  }
+ },
+ "hedgehog": {
+  "Body": {
+   "color": [
+    150,
+    110,
+    80
+   ],
+   "rough": 0.75,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4708
+  },
+  "Belly": {
+   "color": [
+    245,
+    220,
+    190
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3720
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1024
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 144
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 420
+  },
+  "Muzzle": {
+   "color": [
+    245,
+    220,
+    190
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1352
+  },
+  "Nose": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.25,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 680
+  },
+  "Crystals": {
+   "color": [
+    120,
+    230,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 4138
+  }
+ },
+ "penguin": {
+  "Body": {
+   "color": [
+    40,
+    52,
+    80
+   ],
+   "rough": 0.45,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4340
+  },
+  "Belly": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3836
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 968
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 88
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 412
+  },
+  "Beak": {
+   "color": [
+    255,
+    160,
+    40
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 816
+  },
+  "Feet": {
+   "color": [
+    255,
+    160,
+    40
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1840
+  },
+  "WingL": {
+   "color": [
+    40,
+    52,
+    80
+   ],
+   "rough": 0.45,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3036
+  },
+  "WingR": {
+   "color": [
+    40,
+    52,
+    80
+   ],
+   "rough": 0.45,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3032
+  },
+  "Scarf": {
+   "color": [
+    230,
+    50,
+    60
+   ],
+   "rough": 0.75,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3960
+  },
+  "Snowflake": {
+   "color": [
+    200,
+    240,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 1128
+  }
+ },
+ "owl": {
+  "Body": {
+   "color": [
+    150,
+    105,
+    70
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3884
+  },
+  "Belly": {
+   "color": [
+    240,
+    215,
+    175
+   ],
+   "rough": 0.75,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4060
+  },
+  "RingL": {
+   "color": [
+    255,
+    200,
+    60
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1308
+  },
+  "RingR": {
+   "color": [
+    255,
+    200,
+    60
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1280
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1012
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 200
+  },
+  "Beak": {
+   "color": [
+    255,
+    170,
+    40
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1144
+  },
+  "WingL": {
+   "color": [
+    150,
+    105,
+    70
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 2204
+  },
+  "WingLInner": {
+   "color": [
+    240,
+    215,
+    175
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1428
+  },
+  "WingR": {
+   "color": [
+    150,
+    105,
+    70
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 2200
+  },
+  "WingRInner": {
+   "color": [
+    240,
+    215,
+    175
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1424
+  },
+  "Hat": {
+   "color": [
+    110,
+    70,
+    200
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3916
+  },
+  "Stars": {
+   "color": [
+    255,
+    220,
+    80
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 1288
+  },
+  "Feet": {
+   "color": [
+    255,
+    170,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1016
+  }
+ },
+ "unicorn": {
+  "Body": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4548
+  },
+  "Muzzle": {
+   "color": [
+    255,
+    225,
+    235
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3084
+  },
+  "Nose": {
+   "color": [
+    230,
+    150,
+    180
+   ],
+   "rough": 0.25,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 492
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1212
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 120
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 440
+  },
+  "Hooves": {
+   "color": [
+    200,
+    170,
+    230
+   ],
+   "rough": 0.3,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4032
+  },
+  "Horn": {
+   "color": [
+    255,
+    215,
+    90
+   ],
+   "rough": 0.25,
+   "metal": 0.6,
+   "neon": false,
+   "tris": 1284
+  },
+  "Mane0": {
+   "color": [
+    255,
+    110,
+    140
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1356
+  },
+  "Mane1": {
+   "color": [
+    255,
+    190,
+    80
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1356
+  },
+  "Mane2": {
+   "color": [
+    120,
+    220,
+    140
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1356
+  },
+  "Mane3": {
+   "color": [
+    110,
+    180,
+    255
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1356
+  },
+  "Mane4": {
+   "color": [
+    190,
+    120,
+    255
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1356
+  },
+  "Tail": {
+   "color": [
+    190,
+    120,
+    255
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1972
+  },
+  "EarL": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1124
+  },
+  "EarLInner": {
+   "color": [
+    255,
+    190,
+    210
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1260
+  },
+  "EarR": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1112
+  },
+  "EarRInner": {
+   "color": [
+    255,
+    190,
+    210
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1252
+  }
+ },
+ "whale": {
+  "Body": {
+   "color": [
+    70,
+    130,
+    230
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 5224
+  },
+  "Belly": {
+   "color": [
+    225,
+    240,
+    255
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3412
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1056
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 172
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 428
+  },
+  "Mouth": {
+   "color": [
+    120,
+    40,
+    50
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 412
+  },
+  "Tail": {
+   "color": [
+    70,
+    130,
+    230
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4364
+  },
+  "WingL": {
+   "color": [
+    70,
+    130,
+    230
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1888
+  },
+  "WingR": {
+   "color": [
+    70,
+    130,
+    230
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1896
+  },
+  "Stars": {
+   "color": [
+    255,
+    240,
+    150
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 608
+  }
+ },
+ "turtle": {
+  "Body": {
+   "color": [
+    120,
+    200,
+    90
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3696
+  },
+  "Shell": {
+   "color": [
+    70,
+    50,
+    50
+   ],
+   "rough": 0.85,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4036
+  },
+  "Lava": {
+   "color": [
+    255,
+    110,
+    30
+   ],
+   "rough": 0.3,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 4064
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 932
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 108
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 420
+  },
+  "Mouth": {
+   "color": [
+    120,
+    40,
+    50
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 412
+  },
+  "Tail": {
+   "color": [
+    120,
+    200,
+    90
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 672
+  }
+ },
+ "robodog": {
+  "Body": {
+   "color": [
+    200,
+    210,
+    225
+   ],
+   "rough": 0.2,
+   "metal": 0.9,
+   "neon": false,
+   "tris": 4640
+  },
+  "Joints": {
+   "color": [
+    60,
+    66,
+    80
+   ],
+   "rough": 0.4,
+   "metal": 0.5,
+   "neon": false,
+   "tris": 4188
+  },
+  "Visor": {
+   "color": [
+    20,
+    30,
+    40
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1608
+  },
+  "Eyes": {
+   "color": [
+    60,
+    255,
+    230
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 216
+  },
+  "Snout": {
+   "color": [
+    60,
+    66,
+    80
+   ],
+   "rough": 0.4,
+   "metal": 0.5,
+   "neon": false,
+   "tris": 1272
+  },
+  "EarL": {
+   "color": [
+    60,
+    66,
+    80
+   ],
+   "rough": 0.4,
+   "metal": 0.5,
+   "neon": false,
+   "tris": 1456
+  },
+  "EarR": {
+   "color": [
+    60,
+    66,
+    80
+   ],
+   "rough": 0.4,
+   "metal": 0.5,
+   "neon": false,
+   "tris": 1462
+  },
+  "Antenna": {
+   "color": [
+    60,
+    66,
+    80
+   ],
+   "rough": 0.55,
+   "metal": 0.7,
+   "neon": false,
+   "tris": 860
+  },
+  "AntennaTip": {
+   "color": [
+    255,
+    60,
+    60
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 968
+  },
+  "Tail": {
+   "color": [
+    200,
+    210,
+    225
+   ],
+   "rough": 0.2,
+   "metal": 0.9,
+   "neon": false,
+   "tris": 1404
+  },
+  "Lights": {
+   "color": [
+    60,
+    255,
+    230
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 1036
+  }
+ },
+ "phoenix": {
+  "Body": {
+   "color": [
+    235,
+    70,
+    40
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4240
+  },
+  "Belly": {
+   "color": [
+    255,
+    150,
+    40
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3972
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 876
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 96
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    190,
+    120
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 420
+  },
+  "Beak": {
+   "color": [
+    255,
+    225,
+    90
+   ],
+   "rough": 0.35,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1260
+  },
+  "Crest": {
+   "color": [
+    255,
+    225,
+    90
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 1804
+  },
+  "WingL": {
+   "color": [
+    255,
+    150,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 2688
+  },
+  "WingLInner": {
+   "color": [
+    255,
+    225,
+    90
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 552
+  },
+  "WingR": {
+   "color": [
+    255,
+    150,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 2668
+  },
+  "WingRInner": {
+   "color": [
+    255,
+    225,
+    90
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 548
+  },
+  "Tail": {
+   "color": [
+    235,
+    70,
+    40
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3252
+  },
+  "TailFlame": {
+   "color": [
+    255,
+    225,
+    90
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 852
+  }
+ },
+ "dragon": {
+  "Body": {
+   "color": [
+    255,
+    190,
+    50
+   ],
+   "rough": 0.3,
+   "metal": 0.6,
+   "neon": false,
+   "tris": 4452
+  },
+  "Belly": {
+   "color": [
+    255,
+    235,
+    170
+   ],
+   "rough": 0.5,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4196
+  },
+  "Muzzle": {
+   "color": [
+    255,
+    235,
+    170
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 2848
+  },
+  "Nose": {
+   "color": [
+    150,
+    90,
+    30
+   ],
+   "rough": 0.25,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 232
+  },
+  "Eyes": {
+   "color": [
+    30,
+    30,
+    40
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1136
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 168
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 420
+  },
+  "Horns": {
+   "color": [
+    240,
+    240,
+    230
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1456
+  },
+  "Spikes": {
+   "color": [
+    230,
+    90,
+    40
+   ],
+   "rough": 0.4,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1764
+  },
+  "WingL": {
+   "color": [
+    230,
+    90,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3240
+  },
+  "WingR": {
+   "color": [
+    230,
+    90,
+    40
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3248
+  },
+  "Tail": {
+   "color": [
+    255,
+    190,
+    50
+   ],
+   "rough": 0.3,
+   "metal": 0.6,
+   "neon": false,
+   "tris": 2172
+  },
+  "SpitStick": {
+   "color": [
+    220,
+    220,
+    230
+   ],
+   "rough": 0.2,
+   "metal": 0.9,
+   "neon": false,
+   "tris": 192
+  },
+  "Spit": {
+   "color": [
+    176,
+    96,
+    50
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1536
+  }
+ },
+ "lion": {
+  "Body": {
+   "color": [
+    240,
+    185,
+    80
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4416
+  },
+  "Mane": {
+   "color": [
+    230,
+    120,
+    40
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 4368
+  },
+  "Muzzle": {
+   "color": [
+    255,
+    235,
+    190
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 2408
+  },
+  "Nose": {
+   "color": [
+    120,
+    60,
+    50
+   ],
+   "rough": 0.25,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1172
+  },
+  "Eyes": {
+   "color": [
+    28,
+    24,
+    30
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1176
+  },
+  "Shine": {
+   "color": [
+    255,
+    255,
+    255
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 160
+  },
+  "Cheeks": {
+   "color": [
+    255,
+    150,
+    170
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 416
+  },
+  "Crown": {
+   "color": [
+    255,
+    196,
+    46
+   ],
+   "rough": 0.25,
+   "metal": 0.9,
+   "neon": false,
+   "tris": 3204
+  },
+  "Gem": {
+   "color": [
+    230,
+    40,
+    70
+   ],
+   "rough": 0.1,
+   "metal": 0.0,
+   "neon": true,
+   "tris": 672
+  },
+  "Cape": {
+   "color": [
+    210,
+    40,
+    60
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 3972
+  },
+  "Tail": {
+   "color": [
+    240,
+    185,
+    80
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1520
+  },
+  "TailTip": {
+   "color": [
+    230,
+    120,
+    40
+   ],
+   "rough": 0.7,
+   "metal": 0.0,
+   "neon": false,
+   "tris": 1280
+  }
+ }
+}

@@ -1120,6 +1120,12 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 		return
 	end
 	local mine = payload.ownerUserId == player.UserId
+	-- Pets freuen sich mit: bei Kauf, Stufe, Unternehmensstufe und Rebirth
+	if (mine and (payload.kind == "build" or payload.kind == "stage" or payload.kind == "rebirth"))
+		or (payload.kind == "earnerLevel" and payload.plotIndex == player:GetAttribute("PlotIndex"))
+	then
+		player:SetAttribute("KS_PetCheer", os.clock())
+	end
 	if payload.kind == "build" and mine then
 		local item = Config.ItemsById[payload.itemId]
 		if item then

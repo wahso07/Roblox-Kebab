@@ -45,6 +45,14 @@ du musst in Studio nichts von Hand bauen, sondern nur die Scripts an die richtig
 | **🆕 Sitzungsaufgaben & Meilensteine** | | |
 | ![](docs/bilder/38_aufgaben_sitzung.png) | | |
 
+### 🆕 Eigene 3D-Pets (selbst modelliert) und Autos (Kenney, CC0)
+
+![Eigene Pets 1](docs/bilder/39_eigene_pets_1.png)
+![Eigene Pets 2](docs/bilder/40_eigene_pets_2.png)
+![Autos](docs/bilder/41_autos_kenney.png)
+
+> Die Bilder sind **aus den echten Modelldateien** gerendert (three.js), die du in Studio importierst. In Roblox sehen Licht und Materialien etwas anders aus; Farben und Formen sind dieselben. Anleitung: Abschnitt 10, „Eigene 3D-Pets und Autos importieren“.
+
 > **🆕 Zu den UI-Bildern:** Sie sind **keine Roblox-Screenshots**. Der Hintergrund ist ein 3D-Bild aus der Simulation (die schwebenden Stations-Anzeigen sind dort nicht zu sehen, deshalb sind sie als eigenes Bild gerendert). Ein eigenes Werkzeug (`tests/simulation/guiexport.luau` + `uirender.html`) liest die **echten** UI-Objekte aus der Simulation aus (Positionen, Größen, Farben, Verläufe, Konturen, Texte) und baut sie im Browser nach – inklusive der Roblox-Regel, dass ein Farbverlauf die Hintergrund- und Textfarbe **multipliziert**. 3D-Vorschauen (ViewportFrames) erscheinen dort nur als „3D“-Platzhalter, Schriften sind Fredoka One/Montserrat statt der Roblox-Originale.
 
 ---
@@ -94,6 +102,8 @@ du musst in Studio nichts von Hand bauen, sondern nur die Scripts an die richtig
 | **🆕 Echte Eingänge** | Alle Gebäude mit Wänden haben jetzt eine **echte Öffnung in der Wand** (vorher hingen die Schiebetüren vor einer geschlossenen Wand bzw. Glasfront): Küche, Drive-In, Kühlhaus, Produktion, Fabrik, Verpackung, Lagerhalle, Laderampe, Lieferzentrale, Filialen, Großfabrik, Laden/Restaurant (Seiteneingang) und der Kiosk (Personaleingang). Die **Zentrale** hat im Erdgeschoss eine **begehbare Lobby** mit Empfangstresen, Logo-Wand, Sofas und Pflanzen. Die Glas-Schiebetüren gehen auf, wenn jemand davorsteht, und haben keine Kollision; Rahmen aus zwei Pfosten und Sturz, Sockel und Fensterbank sind an der Tür unterbrochen. Ein Test prüft für jeden Eingang einen freien Laufweg von draußen bis 6 Studs ins Innere. |
 | **🆕 Einrichtung (innen & außen)** | Gebäude sind nicht mehr leer: je nach Art **Kisten-Stapel, Fässer, Regale mit Gläsern, Topfpflanzen, Schreibtische, Hochregale**, in Industriehallen **Paletten und ein Gabelstapler**, **Hängelampen** unter der Decke und **Bodenmarkierungen**. Vor den Eingängen stehen **Pflanzkübel, eine Bank und ein Mülleimer**. Die Möbel werden automatisch nur auf freie Flächen gestellt: Eingänge, Laufwege, Stationen und Kauf-Felder bleiben frei (per Test geprüft). |
 | **🆕 Asset-Bibliothek (3D-Modelle aus deinen Dateien)** | Die Place-Datei enthält jetzt echte Modelle aus den angehängten Dateien (ohne Skripte): **5 Low-Poly-Laubbäume, Pflanzen, Blumen, Steine, Gras und Laternen** aus *Dino Tycoon* sowie **11 Pet-Modelle** aus dem *$40 Pet System*. Alle Bäume, Blumenbeete und Straßenlaternen der Welt werden daraus gebaut; ohne Bibliothek gibt es die eingebauten Modelle. Analyse aller Dateien (was übernommen wurde, was nicht und warum): [`docs/ANALYSE.md`](docs/ANALYSE.md). |
+| **🆕 Eigene 3D-Pets & Animationen** | **Alle 20 Pets selbst modelliert** (weiche, runde Formen, große glänzende Augen, Wangen und typische Extras wie Kochmütze, Krone, Zauberhut, Lava-Panzer und Kristallstacheln), erzeugt mit `tools/petgen` als eine Datei `assets/pets/KebabPets.glb` zum **einmaligen Import** in Studio. **Animationen** (für eigene und eingebaute Pets): Ohren wackeln und zucken, Schwanz wedelt (beim Laufen und Freuen schneller), Flügel und Flossen schlagen (fliegende Pets dauernd), die Glückskatze winkt, Augen blinzeln, nach 18 s Stillstand **schlafen** die Pets mit „z Z“, Flammen, Lava und Kristalle **pulsieren**. Die Pets freuen sich bei jedem Verkauf, Kauf, Stufenaufstieg und Rebirth. |
+| **🆕 Autos (Kenney Car Kit, CC0)** | Limousine, Kleinwagen, Transporter, Taxi und Pickup aus dem frei nutzbaren *Car Kit* von Kenney (Lizenz CC0, liegt bei), als eine Datei `assets/vehicles/KebabCars.glb`. Nach dem Import fahren sie im Straßenverkehr, stehen auf dem Parkplatz und kommen zum Drive-In. |
 | **Mitarbeiter** | Mitarbeiter-Felder sind jetzt **Manager**: sie lassen ein Geschäft automatisch laufen. Die Figuren arbeiten sichtbar auf dem Grundstück weiter (Theke, Küche, Fabrik …). Das Team-Menü wurde entfernt, um die UI schlank zu halten. |
 | **🆕 Aufgaben** | **⏱️ Sitzungsaufgaben** (8, jede genau einmal pro Spielsitzung, beim nächsten Beitritt wieder neu) und **🏆 dauerhafte Meilensteine** (52, jeder genau einmal für immer), getrennt in zwei Reitern. Fortschrittsbalken, „Abholen“-Knopf, Abzeichen am Menüknopf. Siehe Abschnitt 8. |
 | **Quiz (neu)** | 36 Fragen (leicht/mittel/schwer) zu Döner, Kochen, Wirtschaft und Allgemeinwissen, Multiple Choice, sofortige Rückmeldung mit Erklärung, Belohnung Geld + XP, Cooldown. Siehe Abschnitt 8. |
@@ -107,7 +117,9 @@ du musst in Studio nichts von Hand bauen, sondern nur die Scripts an die richtig
 
 **🆕 Bewusst noch offen (Master-Runde, ehrlich):**
 * **Komplette Neugestaltung aller Fenster:** Diese Runde hat die obere Leiste, das Pet-Inventar, die neue Pet-Schmiede und das Aufgaben-Fenster neu aufgebaut. Shop, Rebirth, Tagesbonus und Optionen haben weiter das bisherige Cartoon-Design. Sobald deine angekündigten Referenzbilder da sind, baue ich sie danach um.
-* **Charaktere, NPCs und Autos:** Die Modelle aus *Dino Tycoon* (R15-Gäste, Jeep) brauchen eigene Animationen bzw. Fahrzeug-Skripte. Animationen fremder Konten spielt Roblox in deinem Spiel nicht ab. Deshalb sind Kunden, Mitarbeiter und Verkehr noch die eingebauten Modelle (siehe [`docs/ANALYSE.md`](docs/ANALYSE.md)).
+* **Autos:** 🆕 erledigt mit dem *Car Kit* von Kenney (CC0), siehe „Eigene 3D-Pets und Autos importieren“.
+* **Charaktere/NPCs:** Kunden und Mitarbeiter sind noch die eingebauten Figuren. Freie, animierte Figuren (z. B. Quaternius, CC0) gibt es nur als FBX/Blend mit eigenem Skelett. Für Roblox müssten sie auf das R15-Skelett umgebaut werden, die Animationen in deinem Konto hochgeladen und das NPC-System umgestellt werden. Das ist ein eigener größerer Schritt, den ich ohne Studio nicht prüfen kann.
+* **UI-Grafiken aus dem Internet:** Freie UI-Pakete (z. B. Kenney UI Pack, CC0) bestehen aus Bildern, die man ebenfalls in deinem Konto hochladen müsste. Das UI ist deshalb weiter im Code gezeichnet. Für eine Neugestaltung nach Vorlage brauche ich weiterhin deine Referenzbilder.
 * **Bilder der neuen 3D-Modelle:** Die Meshes waren für mich nicht abrufbar, deshalb gibt es keine Bilder davon.
 
 ---
@@ -118,6 +130,7 @@ du musst in Studio nichts von Hand bauen, sondern nur die Scripts an die richtig
 ReplicatedStorage
 ├── KebabConfig            (ModuleScript)  Geschäfte, Kauf-Felder (Reihenfolge, Wirkung), Rebirth, Formeln, XP/Level, Robux-IDs
 ├── KebabPetConfig         (ModuleScript)  ZENTRALE Ei-/Pet-Konfiguration: Eier, Preise, Drop-Chancen, Multiplikatoren
+├── KebabPetPalette 🆕     (ModuleScript)  Farben/Materialien der eigenen 3D-Pets (erzeugt von tools/petgen)
 ├── KebabQuestConfig       (ModuleScript)  Meilensteine + wiederholbare Aufgaben
 ├── KebabPetModels         (ModuleScript)  baut 20 Pet- und 4 Ei-Modelle aus Parts (Server + Client)
 ├── KebabVehicleModels     (ModuleScript)  baut die Fahrzeuge aus Parts (Server + Client)
@@ -176,11 +189,12 @@ Mit der fertigen Place-Datei oder Rojo (Abschnitt 4) liegt alles automatisch ric
 |---|---|---|---|---|
 | `KebabConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabConfig.luau`](src/ReplicatedStorage/KebabConfig.luau) | 914 |
 | `KebabPetConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabPetConfig.luau`](src/ReplicatedStorage/KebabPetConfig.luau) | 271 |
+| `KebabPetPalette` 🆕 | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabPetPalette.luau`](src/ReplicatedStorage/KebabPetPalette.luau) | 291 |
 | `KebabQuestConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabQuestConfig.luau`](src/ReplicatedStorage/KebabQuestConfig.luau) | 177 |
-| `KebabPetModels` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabPetModels.luau`](src/ReplicatedStorage/KebabPetModels.luau) | 813 |
+| `KebabPetModels` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabPetModels.luau`](src/ReplicatedStorage/KebabPetModels.luau) | 861 |
 | `KebabVehicleModels` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabVehicleModels.luau`](src/ReplicatedStorage/KebabVehicleModels.luau) | 163 |
 | `KebabSounds` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabSounds.luau`](src/ReplicatedStorage/KebabSounds.luau) | 108 |
-| `KebabAssets` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabAssets.luau`](src/ReplicatedStorage/KebabAssets.luau) | 275 |
+| `KebabAssets` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabAssets.luau`](src/ReplicatedStorage/KebabAssets.luau) | 360 |
 | `KebabMain` | **Script** | ServerScriptService | [`src/ServerScriptService/KebabMain.server.luau`](src/ServerScriptService/KebabMain.server.luau) | 376 |
 | `KebabLayout` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabLayout.luau`](src/ServerScriptService/KebabLayout.luau) | 269 |
 | `KebabParts` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabParts.luau`](src/ServerScriptService/KebabParts.luau) | 410 |
@@ -207,9 +221,9 @@ Mit der fertigen Place-Datei oder Rojo (Abschnitt 4) liegt alles automatisch ric
 | `KebabFX` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabFX.luau`](src/StarterPlayerScripts/KebabFX.luau) | 1224 |
 | `KebabEarnerBoards` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabEarnerBoards.luau`](src/StarterPlayerScripts/KebabEarnerBoards.luau) | 237 |
 | `KebabEggStand` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabEggStand.luau`](src/StarterPlayerScripts/KebabEggStand.luau) | 446 |
-| `KebabClient` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabClient.client.luau`](src/StarterPlayerScripts/KebabClient.client.luau) | 1245 |
+| `KebabClient` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabClient.client.luau`](src/StarterPlayerScripts/KebabClient.client.luau) | 1251 |
 | `KebabWorldFX` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabWorldFX.client.luau`](src/StarterPlayerScripts/KebabWorldFX.client.luau) | 1065 |
-| `KebabPetFollow` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabPetFollow.client.luau`](src/StarterPlayerScripts/KebabPetFollow.client.luau) | 516 |
+| `KebabPetFollow` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabPetFollow.client.luau`](src/StarterPlayerScripts/KebabPetFollow.client.luau) | 732 |
 
 🆕 = neu in dieser Version (`KebabShop` und `KebabStandBoard` sind entfallen – in Studio löschen, falls vorhanden). **Achtung:** `KebabUIKit`, `KebabPanels`, `KebabHatch`, `KebabFX` und `KebabEarnerBoards` sind **ModuleScripts**, die direkt **neben** `KebabClient` in `StarterPlayerScripts` liegen müssen (die Client-Scripts laden sie mit `script.Parent`).
 
@@ -221,7 +235,7 @@ Sonst brauchst du **keine** Objekte von Hand anzulegen: Welt, Remotes, NPC-Vorla
 
 **Variante A – fertige Place-Datei (empfohlen):**
 1. [`build/KebabEmpire.rbxlx`](build/KebabEmpire.rbxlx) herunterladen (auf GitHub: Datei öffnen → „Download raw file“).
-2. Roblox Studio → *Datei → Öffnen* (bzw. *Open from File*) → `KebabEmpire.rbxlx`. Alle **36 Scripts** liegen am richtigen Ort.
+2. Roblox Studio → *Datei → Öffnen* (bzw. *Open from File*) → `KebabEmpire.rbxlx`. Alle **37 Scripts** liegen am richtigen Ort.
 3. Einmal **Play** (F5) drücken und prüfen, dass im *Output*-Fenster keine roten Fehler stehen (Warnungen zum Speichern sind in Studio normal, siehe Abschnitt 5).
 4. *Datei → Publish to Roblox* → neue Experience anlegen. Erst danach funktionieren DataStores und Robux-Produkte.
 5. Nach eigenen Code-Änderungen im Repository die Datei neu erzeugen: `python3 tools/build_place.py`.
@@ -536,6 +550,28 @@ Lautstärken stehen darunter in `Sounds.Volume`. Spieler können Sounds in *Opti
 3. Schaut es in die falsche Richtung: am Modell das Attribut **`YawOffset`** (Zahl, z. B. `90` oder `180`) setzen.
 4. Größe, Pivot und Ausrichtung passt das Spiel automatisch an. **Alle Scripts im Modell werden entfernt** (kein fremder Code), alle Teile verankert, Pets/Eier ohne Kollision. Ohne Ordner bleiben die eingebauten Modelle.
 
+### 🆕 Eigene 3D-Pets und Autos importieren (einmalig, ca. 3 Minuten)
+
+Meshes müssen in **deinem** Roblox-Konto hochgeladen werden, das kann nur Studio. Deshalb liegen die Modelle als Importdateien bereit:
+
+| Datei | Inhalt | Lizenz |
+|---|---|---|
+| [`assets/pets/KebabPets.glb`](assets/pets/KebabPets.glb) | alle 20 eigenen Pets (je ein Modell mit benannten Teilen) | selbst erstellt, gehört dir |
+| [`assets/vehicles/KebabCars.glb`](assets/vehicles/KebabCars.glb) | 5 Autos (sedan, hatchback, van, taxi, pickup) | CC0, Kenney ([Lizenz](assets/vehicles/LICENSE-Kenney-CarKit.txt)) |
+
+1. Studio öffnen → Reiter **Home** oder **Avatar** → **Import 3D**. `assets/pets/KebabPets.glb` wählen.
+2. Im Import-Fenster die Voreinstellungen lassen (Upload an), **Import** klicken. Im Workspace erscheint ein Modell **KebabPets** mit 20 Pets.
+3. **KebabPets** im Explorer in **ReplicatedStorage › KebabAssetOverrides** ziehen. Der Ordner ist in der Place-Datei schon da; sonst einen Ordner mit genau diesem Namen anlegen.
+4. Dasselbe mit `assets/vehicles/KebabCars.glb` → Modell **KebabCars** ebenfalls nach **KebabAssetOverrides**.
+5. **Play** drücken und ein Ei öffnen. Das Spiel nimmt automatisch die eigenen Pets: Sie haben Vorrang vor den Pets aus dem $40-Paket, und die eingebauten Pets bleiben als Rückfall. Größe, Bodenhöhe, Farben und Materialien stellt das Spiel selbst ein, über das automatisch erzeugte Modul `KebabPetPalette`.
+6. Schauen Pets oder Autos **rückwärts**, am Modell **KebabPets** bzw. **KebabCars** das Attribut `YawOffset` = `180` setzen. Das gilt dann für alle darin.
+
+**Ehrlich:** Den Import selbst konnte ich nicht ausführen. Der Code findet die Pets aber in allen üblichen Varianten: Modell je Pet, Ordner je Pet, oder Teilnamen mit Präfix wie `dog_Body`. Getestet ist das mit nachgestellten Importen (`tests/simulation/ownpets.luau`).
+
+**Leistung:** Ein Pet hat ca. 14.000–33.000 Dreiecke. Roblox reduziert Meshes in der Entfernung automatisch. Wird es auf schwachen Handys eng, in `tools/petgen/petgen.py` `max_tris` senken und die Datei neu erzeugen: `python3 tools/petgen/petgen.py`. Das erzeugt die GLB und das Farb-Modul neu.
+
+**Pets ändern oder neue bauen:** Jedes Pet ist eine Python-Funktion in `tools/petgen/petgen.py` aus Grundformen (Kugeln, Kapseln, Kegel, Ringe …), die weich verbunden werden. Benannte Teile animiert das Spiel automatisch: `EarL/EarR` (Ohren), `Tail` (Schwanz), `WingL/WingR` (Flügel/Flossen), `Eyes`/`Shine` (Blinzeln), `ArmR` (Winken). Vorschau: `node tools/petgen/render.mjs bild.png dog,cat` (braucht `three` und Playwright).
+
 ### 🆕 Pet-Modelle und Natur aus deinen Dateien (Asset-Bibliothek)
 
 **Neu: schon in der Place-Datei.** Du hast geschrieben, dass alle angehängten Dateien dir gehören und verwendet werden dürfen. Deshalb liegen die passenden Modelle jetzt fertig in `build/KebabEmpire.rbxlx` unter **ReplicatedStorage › KebabAssetOverrides**:
@@ -581,7 +617,7 @@ Ich konnte weder Roblox Studio noch die Toolbox öffnen – **es sind keine Crea
 Ich konnte **nicht in echtem Roblox** spielen. Stattdessen:
 
 1. **Typprüfung** aller Dateien mit dem offiziellen Luau-Analyzer gegen Roblox-API-Definitionen (luau-lsp) – keine echten Typfehler (nur Hinweise wie ungenutzte Variablen).
-2. **Laufzeit-Simulation** (`tests/simulation`): eine nachgebaute Roblox-Umgebung mit virtueller Zeit, die die **echten** Spieldateien ausführt (Server, alle drei LocalScripts und die Client-Module) und **jede gesetzte Eigenschaft, Klasse und jeden Enum-Wert gegen die Roblox-API prüft**. Tweens laufen dort wie in Roblox schrittweise (mit Easing). Aktueller Stand: **0 Laufzeitfehler, 0 fehlgeschlagene Prüfungen (14.066 Einzelprüfungen)**. Geprüft u. a.:
+2. **Laufzeit-Simulation** (`tests/simulation`): eine nachgebaute Roblox-Umgebung mit virtueller Zeit, die die **echten** Spieldateien ausführt (Server, alle drei LocalScripts und die Client-Module) und **jede gesetzte Eigenschaft, Klasse und jeden Enum-Wert gegen die Roblox-API prüft**. Tweens laufen dort wie in Roblox schrittweise (mit Easing). Aktueller Stand: **0 Laufzeitfehler, 0 fehlgeschlagene Prüfungen (14.081 Einzelprüfungen)**. Geprüft u. a.:
    - 🆕 **Spielstart:** Begrüßung mit „Los geht's“ sichtbar; vorher steht der Spieler noch nicht auf dem Grundstück; danach direkt neben dem ersten Pad (Schritt 2), „continue“ nur einmal; Pfeil, Zielring und Banner vorhanden; Bauplan-Hologramm am Pad.
    - 🆕 **Bau-Animation:** neue Teile sind markiert (`Built`, `BuildSeq`, `BuildTime`), die Animation läuft im Client (Teile im Flug, nur lokal ausgeblendet, unsichtbare Kollisions-Kopien vorhanden), und **danach steht jedes Teil exakt an der Server-Position** mit unveränderter Transparenz und Kollision (Vergleich mit einem frischen Server-Neubau); die Kollisions-Kopien sind wieder weg; ein normaler Neubau (z. B. beim Beitritt) wird nicht animiert.
    - 🆕 **Idle-Kern (`idle.luau`):** Reihenfolge aller 40 Felder, jedes Geschäft hat Freischalt- und Manager-Feld; **nur die nächsten 4 Felder sind sichtbar**, ein späteres Feld lässt sich auch per Remote nicht vorziehen; Leuchtreklame verdoppelt den Dönerstand exakt; mit Manager läuft der Stand automatisch (Prompt verschwindet, Anzeige „Automatisch“, Einkommen in 10 s ≈ Wert/Dauer × 10); Stufe 25 verdoppelt; unbekannte/gesperrte Geschäfte und fehlendes Geld werden abgelehnt; alles kaufen → 8 Stationen, alle automatisch, keine Felder mehr; **Rebirth** (×2 je Rebirth, Voraussetzung steigt; 1 $ zu wenig → abgelehnt; mit genug Einnahmen: Geld/Felder/Stufen zurück, Pets bleiben, Verdienst exakt ×2, kein zweiter Rebirth ohne neue Einnahmen); **Offline-Einnahmen** (1 h → genau 50 %, Fenster erscheint; 48 h → auf 4 h gedeckelt; 10 s → nichts).
@@ -596,6 +632,7 @@ Ich konnte **nicht in echtem Roblox** spielen. Stattdessen:
    - 🆕 **Kaufreihenfolge (`anim.luau`):** nur das nächste Feld ist kaufbar, die zwei folgenden sind Vorschau-Felder **ohne Kauf-Prompt**, ein Vorschau-Feld lässt sich auch per Remote nicht kaufen (Meldung nennt das Feld, das zuerst dran ist); nach dem Kauf wird das nächste Feld kaufbar und bekommt den NEU-Hinweis.
    - 🆕 **Pet-Schmiede (`pets2.luau`):** Werte und Kosten der Stufen; Stufen-Werte werden begrenzt (auch NaN/Text/zu groß); Attribut `EquippedPets` wird sicher gelesen; 4 Pets reichen nicht; ungültige Stufen/Pets abgelehnt **ohne Abbuchung**; zu wenig Geld → nichts verbraucht; Erfolg: genau 5 verbraucht, 1 Gold-Pet, exakter Preis, Zähler `Fusions`; ausgerüstetes Pet bleibt, wenn genug freie Exemplare da sind, sonst nimmt das neue seinen Platz ein; **gleiche Anfrage zweimal = einmal bezahlt**; Einkommens-Multiplikator nutzt den Stufen-Wert; Stufe übersteht das Laden, kaputte Werte werden bereinigt. Client: Gold-Pet folgt mit Krone; Namensschild aus der Nähe sichtbar (mit „Gold“), aus der Ferne aus. UI: eigene Kacheln für Gold-Pets, Anzahl, ✔-Markierung, Stufen-Abzeichen, Details per Klick, Schmiede öffnet aus dem Inventar mit dem gewählten Pet oben, alter → neuer Wert, **erster Klick fragt nur nach**, zweiter Klick schmiedet.
    - 🆕 **Asset-Bibliothek (`library.luau`):** Mit Ersatz-Vorlagen gleicher Struktur, weil die echten Meshes in der Simulation nicht ladbar sind. Baum aus der Bibliothek, auf Baumhöhe skaliert, **steht genau auf dem Boden**, ist mittig, verankert und fest. **Skripte in Vorlagen werden entfernt**, die Vorlage selbst bleibt unverändert. Ohne Bibliothek entsteht der eingebaute Baum. Laterne aus der Bibliothek mit nachts geschaltetem Licht (tagsüber aus), 15 Studs hoch. Blumenbeet mit Bibliotheks-Blumen. Zusätzlich wird die erzeugte Place-Datei geprüft: gültiges XML, eindeutige Referenzen, alle Mesh-Daten-Verweise auflösbar.
+   - 🆕 **Eigene 3D-Pets (`ownpets.luau`):** Palette für alle 20 Pets. Mit nachgestelltem Import (MeshParts mit den Namen aus der GLB): Das eigene Pet wird verwendet, aus der Palette eingefärbt (Textur und SurfaceAppearance entfernt) und auf Pet-Höhe skaliert. Präfixe wie `whale_WingL` werden entfernt. Pets ohne Modell bleiben eingebaut. Im Spiel: Das Pet folgt, **Ohren und Schwanz bewegen sich**, das Ohr dreht um seinen Ansatz (kein Wegdriften), der fliegende Wal **schlägt mit den Flossen**, **die Augen blinzeln** und gehen wieder auf, nach langem Stillstand **schläft** das Pet („z Z“, Augen zu), beim Laufen **wacht es auf**. Ohne Import wieder der eingebaute Hund.
    - 🆕 **Abgelehnter Kauf:** nichts gekauft, nichts abgebucht, genau eine Ablehnung mit Fehlbetrag, **kein Bau-Effekt, keine Bau-Markierung**; Mehrfach-Antippen begrenzt; der Pad-Knopf kehrt exakt in seine Ruhelage zurück (kein schrittweises Absinken) und bekommt seine Farbe zurück.
    - 🆕 **Erfolgreicher Kauf per Pad:** doppeltes Antippen bucht genau einmal ab, genau ein Bau-Effekt für den Besitzer, Banner mit dem Namen des Gebäudes.
    - 🆕 **Tutorial:** Startbonus wird auch bei zurückgesetztem Schritt **nie zweimal** gezahlt; nach der ersten Stufe ist das Tutorial fertig.
@@ -662,6 +699,7 @@ Diese Punkte kann eine Simulation **nicht** beweisen – bitte einmal in Studio 
 | 6h | 🆕 Stations-Anzeigen & NEU | Anzeigen über den Stationen aus der Nähe und aus ~60 Studs lesbar? Läuft der Balken flüssig (auch bei 1-s-Durchläufen)? Wird „⬆ Aufs Feld“ grün, sobald genug Geld da ist? Nach einem Kauf: erscheint das nächste Feld mit Umriss und „NEU!“-Zeiger? |
 | 6i | 🆕 Tagesbonus | *🎁 Bonus* öffnen, „Abholen“ → Geld/XP steigen, Knopf verschwindet, Countdown läuft. Zweites Abholen geht nicht. Den Tageswechsel (Tag 2, Lücke, Tag 7) habe ich in der Simulation mit verstellter Uhr geprüft; in echt: am nächsten Tag wieder spielen und schauen, ob Tag 2 kommt (Speichern muss aktiv sein). |
 | 6j | 🆕 **Asset-Bibliothek** (Bäume, Blumen, Laternen, 11 Pets) | Play und über die Map laufen: Gefallen dir die Bäume (Größe, Farbe), stehen sie auf dem Boden, blockieren sie keine Wege? Leuchten die Laternen nachts? Ein Basic Egg öffnen: Sieht Bello wie das Paket-Modell aus, läuft er in die richtige Richtung (sonst `YawOffset`)? Ist der Hund am Ei-Stand vor dem Entdecken komplett schwarz (Textur ausgeblendet)? Das Aussehen der Meshes konnte ich nicht sehen (Abschnitt 10). |
+| 6t | 🆕 **Eigene Pets & Autos importieren** | Abschnitt 10 „Eigene 3D-Pets und Autos importieren“ durchgehen. Danach: Sehen die Pets aus wie auf den Bildern, schauen sie nach vorne, stehen sie auf dem Boden? Wedeln, blinzeln, schlafen sie (18 s stillstehen)? Fahren die Autos vorwärts (sonst `YawOffset` = 180)? Bildrate mit 4 Spielern × 5 Pets prüfen. |
 | 6q | 🆕 **Pet-Schmiede** | 5 gleiche Pets sammeln → *Pets* → Pet anklicken → 🔨 Schmiede → Werte vorher/nachher lesen → zweimal klicken. Hat das neue Pet die Krone, steht „⭐ Gold …“ im Namensschild? Schild nur aus der Nähe sichtbar? |
 | 6r | 🆕 **Sitzungsaufgaben** | Eine Sitzungsaufgabe abholen, Spiel verlassen und neu beitreten: Ist sie wieder offen (von vorn)? Meilensteine bleiben abgeholt. |
 | 6s | 🆕 **Obere Leiste & Kaufreihenfolge** | Am Handy/iPad: Überdeckt die Leiste (Heim · Geld · Level · Markt) Roblox-Knöpfe? Funktionieren 🏠/🎪? Auf dem Grundstück: Ist nur ein Feld farbig und kaufbar, die zwei nächsten grau mit 🔒? |

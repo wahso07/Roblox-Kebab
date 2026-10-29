@@ -68,21 +68,38 @@ local function findNamed(folder: Instance, name: string): Model?
 	return nil
 end
 
+-- Importierte Sammeldateien (eine .glb mit mehreren Modellen), die zusaetzlich
+-- durchsucht werden: assets/vehicles/KebabCars.glb -> Model "KebabCars"
+Assets.IMPORTED = {
+	Vehicles = "KebabCars",
+}
+
 function Assets.find(category: string, key: string): Model?
 	local root = ReplicatedStorage:FindFirstChild(Assets.FOLDER)
-	local folder = root and root:FindFirstChild(category)
-	if not folder then
+	if not root then
 		return nil
 	end
-	local model = findNamed(folder, key)
-	if model then
-		return model
+	local folders = {}
+	local folder = root:FindFirstChild(category)
+	if folder then
+		table.insert(folders, folder)
 	end
-	local aliases = Assets.ALIASES[category]
-	for _, name in (aliases and aliases[key]) or {} do
-		model = findNamed(folder, name)
+	local importedName = Assets.IMPORTED[category]
+	local imported = importedName and root:FindFirstChild(importedName, true)
+	if imported then
+		table.insert(folders, imported)
+	end
+	for _, f in folders do
+		local model = findNamed(f, key)
 		if model then
 			return model
+		end
+		local aliases = Assets.ALIASES[category]
+		for _, name in (aliases and aliases[key]) or {} do
+			model = findNamed(f, name)
+			if model then
+				return model
+			end
 		end
 	end
 	return nil
@@ -147,7 +164,8 @@ function Assets.prepare(source: Model, options: { [string]: any }): Model?
 	local look = boxCf.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	local rotation = if flat.Magnitude > 0.01 then CFrame.lookAt(Vector3.zero, flat) else CFrame.new()
-	local yaw = tonumber(source:GetAttribute("YawOffset")) or 0
+	-- YawOffset am Modell selbst oder an der importierten Sammlung (z. B. KebabCars)
+	local yaw = tonumber(source:GetAttribute("YawOffset")) or (source.Parent and tonumber(source.Parent:GetAttribute("YawOffset"))) or 0
 	rotation *= CFrame.Angles(0, math.rad(yaw), 0)
 	local bottom = boxCf.Position - Vector3.new(0, size.Y / 2, 0)
 	local root = Instance.new("Part")
@@ -165,6 +183,73 @@ function Assets.prepare(source: Model, options: { [string]: any }): Model?
 	model:PivotTo(CFrame.new())
 	model:SetAttribute("Height", size.Y)
 	model:SetAttribute("Override", true)
+	return model
+end
+
+-------------------------------------------------------------------------------
+-- Eigene 3D-Pets (assets/pets/KebabPets.glb, in Studio importiert)
+-------------------------------------------------------------------------------
+--[[
+	Sucht das Modell eines eigenen Pets. Der Importer legt aus KebabPets.glb ein
+	Model "KebabPets" an; darin je Pet ein Model (z. B. "dog") mit seinen Teilen.
+	Es wird irgendwo unter KebabAssetOverrides gesucht (auch als Ordner "OwnPets").
+	Fallback fuer andere Importer-Varianten: Teile mit Namen "dog_Body" usw.
+]]
+local ownRoot: Instance? = nil
+local function ownPetsRoot(): Instance?
+	if ownRoot and ownRoot.Parent then
+		return ownRoot
+	end
+	local root = ReplicatedStorage:FindFirstChild(Assets.FOLDER)
+	if not root then
+		return nil
+	end
+	for _, name in { "KebabPets", "OwnPets" } do
+		local found = root:FindFirstChild(name, true)
+		if found then
+			ownRoot = found
+			return found
+		end
+	end
+	return nil
+end
+
+function Assets.findOwnPet(petId: string): Instance?
+	local root = ownPetsRoot()
+	if not root then
+		return nil
+	end
+	local lower = string.lower(petId)
+	for _, child in root:GetChildren() do
+		if string.lower(child.Name) == lower then
+			if child:IsA("Model") then
+				return child
+			elseif child:IsA("Folder") then
+				local wrapped = Instance.new("Model")
+				wrapped.Name = child.Name
+				for _, part in child:GetChildren() do
+					part:Clone().Parent = wrapped
+				end
+				return wrapped
+			end
+		end
+	end
+	-- Variante: lose Teile "dog_Body", "dog_Eyes" ... -> zu einem Model zusammenfassen
+	local prefix = lower .. "_"
+	local loose = {}
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and string.sub(string.lower(d.Name), 1, #prefix) == prefix then
+			table.insert(loose, d)
+		end
+	end
+	if #loose == 0 then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = petId
+	for _, part in loose do
+		part:Clone().Parent = model
+	end
 	return model
 end
 

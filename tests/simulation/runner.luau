@@ -20,7 +20,7 @@ local SSS = Sim.getService("ServerScriptService")
 local RS = Sim.getService("ReplicatedStorage")
 local SP = Sim.getService("StarterPlayer")
 local SPS = Sim.rawNew("StarterPlayerScripts"); data[SPS].props.Name = "StarterPlayerScripts"; SPS.Parent = SP
-for _, name in { "KebabConfig", "KebabPetConfig", "KebabQuestConfig", "KebabPetModels", "KebabVehicleModels", "KebabSounds", "KebabAssets" } do
+for _, name in { "KebabConfig", "KebabPetConfig", "KebabQuestConfig", "KebabPetModels", "KebabVehicleModels", "KebabSounds", "KebabAssets", "KebabPetPalette" } do
 	Sim.createScript("ModuleScript", name, RS, SRC .. "ReplicatedStorage/" .. name .. ".luau")
 end
 for _, name in { "KebabLayout", "KebabParts", "KebabWorld", "KebabStructures", "KebabData", "KebabEconomy", "KebabPlots", "KebabCustomers", "KebabTutorial", "KebabMonetization", "KebabQuests", "KebabQuiz", "KebabQuizData", "KebabPets", "KebabAmbient", "KebabDaily", "KebabMaterials", "KebabEarners", "KebabRebirth" } do
