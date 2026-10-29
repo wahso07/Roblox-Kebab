@@ -9,7 +9,7 @@ s.background = new THREE.Color(0xa8cfee);
 s.fog = new THREE.Fog(0xb8d4ee, 900, 3200);
 s.add(new THREE.HemisphereLight(0xffffff, 0x556644, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(300, 800, -400); s.add(sun);
-const geos = { Block: new THREE.BoxGeometry(1,1,1), Ball: new THREE.SphereGeometry(0.5, 20, 14), Cylinder: new THREE.CylinderGeometry(0.5,0.5,1,24).rotateZ(Math.PI/2) };
+const geos = { Block: new THREE.BoxGeometry(1,1,1), Ball: new THREE.SphereGeometry(0.5, 20, 14), Ellipsoid: new THREE.SphereGeometry(0.5, 28, 20), Cylinder: new THREE.CylinderGeometry(0.5,0.5,1,24).rotateZ(Math.PI/2) };
 const mats = new Map();
 function mat(r,g,b,t,m){ const k=[r,g,b,t,m].join(); if(!mats.has(k)) mats.set(k, new THREE.MeshLambertMaterial({color:new THREE.Color(r,g,b), transparent:t>0, opacity:1-t, emissive: m==='Neon'? new THREE.Color(r,g,b).multiplyScalar(0.8): 0x000000})); return mats.get(k); }
 for (const p of scene.parts) {

@@ -27,6 +27,8 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
+local QuestConfig = require(ReplicatedStorage:WaitForChild("KebabQuestConfig"))
 
 local Data = {}
 
@@ -52,12 +54,33 @@ function Data.defaultData()
 		Version = Config.DataVersion,
 		Money = Config.StartMoney,
 		TotalEarned = 0,
-		Tutorial = { Step = 0 },
+		-- Tutorial: Step 0..5 (5 = fertig), Bonus = Startbonus nach dem ersten Verkauf erhalten
+		Tutorial = { Step = 0, Bonus = false },
 		Owned = {},
-		Upgrades = {},
+		-- Geschaefte: Stufe je Geschaeft (0 = noch nicht freigeschaltet)
+		Earners = {},
+		-- Rebirth: Anzahl Rebirths (je Rebirth x2 auf alle Geschaefte),
+		-- Geschaeftseinkommen insgesamt / seit dem letzten Rebirth
+		Rebirths = 0,
+		LifetimeEarned = 0,
+		RunEarned = 0,
+		LastOnline = 0, -- os.time() des letzten Online-Moments (Offline-Einnahmen)
 		Receipts = {},
-		Stats = { Sales = 0, PlayTime = 0, Joins = 0 },
-		Settings = { Popups = true, Arrow = true, DayNight = true, UIScale = 1 },
+		Stats = { Sales = 0, PlayTime = 0, Joins = 0, ManualServes = 0, Produced = 0, QuizCorrect = 0, QuizAnswered = 0, MoneyMark = 0, Fusions = 0 },
+		Settings = { Popups = true, Arrow = true, DayNight = true, ShowPets = true, ReduceFX = false, Sounds = true, RareAnnounce = true, UIScale = 1 },
+		XP = 0,
+		StaffCounter = -1, -- -1 = automatisch (so viele Mitarbeiter an die Theke wie moeglich)
+		-- Quests: Claimed = abgeholte dauerhafte Meilensteine
+		-- (Sitzungsaufgaben werden absichtlich NICHT gespeichert)
+		Quests = { Claimed = {} },
+		-- Quiz: Rewarded = Fragen, fuer die es schon eine Belohnung gab; NextAt = Cooldown (os.time)
+		Quiz = { Rewarded = {}, NextAt = 0 },
+		-- Pets: Inventory = Exemplare { [uid] = { Id, Egg, Rarity, Multiplier, At, Tier } },
+		-- Equipped = Liste ausgeruesteter uids (siehe KebabPets)
+		-- AutoDelete = { [Seltenheit] = true } (am Ei-Stand einstellbar)
+		Pets = { Inventory = {}, Equipped = {}, NextId = 0, SlotUpgrades = 0, Hatched = 0, Opened = {}, Unlocked = {}, Discovered = {}, AutoDelete = {} },
+		-- Tagesbonus: LastDay = UTC-Tag (os.time() // 86400) des letzten Abholens, Streak = Tag 1..7
+		Daily = { LastDay = -1, Streak = 0 },
 	}
 end
 
@@ -80,6 +103,9 @@ function Data.sanitize(raw: any)
 	if type(raw.Tutorial) == "table" and isFiniteNumber(raw.Tutorial.Step) then
 		data.Tutorial.Step = math.clamp(math.floor(raw.Tutorial.Step), 0, Data.TUTORIAL_DONE)
 	end
+	if type(raw.Tutorial) == "table" and raw.Tutorial.Bonus == true then
+		data.Tutorial.Bonus = true
+	end
 	if type(raw.Owned) == "table" then
 		for id, value in raw.Owned do
 			if value == true and type(id) == "string" and Config.ItemsById[id] then
@@ -87,14 +113,21 @@ function Data.sanitize(raw: any)
 			end
 		end
 	end
-	if type(raw.Upgrades) == "table" then
-		for id, level in raw.Upgrades do
-			local upgrade = Config.UpgradesById[id]
-			if upgrade and isFiniteNumber(level) then
-				data.Upgrades[id] = math.clamp(math.floor(level), 0, upgrade.maxLevel)
-			end
+	-- Geschaefte: nur bekannte, Stufe passend zum Besitz des Freischalt-Objekts
+	-- (alte Spielstaende ohne Earners bekommen fuer jedes freigeschaltete Geschaeft Stufe 1)
+	for _, earner in Config.Earners do
+		local level = if type(raw.Earners) == "table" then raw.Earners[earner.id] else nil
+		local value = if isFiniteNumber(level) then math.clamp(math.floor(level), 0, Config.EarnerMaxLevel) else 0
+		if data.Owned[earner.unlockItem] then
+			data.Earners[earner.id] = math.max(1, value)
 		end
 	end
+	for _, key in { "Rebirths", "LifetimeEarned", "RunEarned", "LastOnline" } do
+		if isFiniteNumber(raw[key]) then
+			data[key] = math.max(0, math.floor(raw[key]))
+		end
+	end
+	data.Rebirths = math.min(data.Rebirths, 300) -- 2^300 bleibt eine endliche Zahl
 	if type(raw.Receipts) == "table" then
 		for _, receipt in raw.Receipts do
 			if type(receipt) == "string" and #data.Receipts < MAX_RECEIPTS then
@@ -109,14 +142,150 @@ function Data.sanitize(raw: any)
 			end
 		end
 	end
+	-- Alte Spielstaende: bereits erreichte Geld-Meilensteine still uebernehmen
+	-- (sonst wuerde nach dem Update ein alter Meilenstein gefeiert)
+	if not (type(raw.Stats) == "table" and isFiniteNumber(raw.Stats.MoneyMark)) and data.TotalEarned >= 1000 then
+		local mark = 1000
+		while data.TotalEarned >= mark * 10 do
+			mark *= 10
+		end
+		data.Stats.MoneyMark = mark
+	end
 	if type(raw.Settings) == "table" then
-		for _, key in { "Popups", "Arrow", "DayNight" } do
+		for _, key in { "Popups", "Arrow", "DayNight", "ShowPets", "ReduceFX", "Sounds", "RareAnnounce" } do
 			if type(raw.Settings[key]) == "boolean" then
 				data.Settings[key] = raw.Settings[key]
 			end
 		end
 		if isFiniteNumber(raw.Settings.UIScale) then
 			data.Settings.UIScale = math.clamp(raw.Settings.UIScale, 0.7, 1.4)
+		end
+	end
+	if isFiniteNumber(raw.XP) then
+		data.XP = math.max(0, math.floor(raw.XP))
+	end
+	if isFiniteNumber(raw.StaffCounter) then
+		data.StaffCounter = math.clamp(math.floor(raw.StaffCounter), -1, 3)
+	end
+	if type(raw.Quests) == "table" then
+		if type(raw.Quests.Claimed) == "table" then
+			for id, value in raw.Quests.Claimed do
+				if value == true and QuestConfig.MilestonesById[id] then
+					data.Quests.Claimed[id] = true
+				end
+			end
+		end
+	end
+	if type(raw.Quiz) == "table" then
+		if type(raw.Quiz.Rewarded) == "table" then
+			for id, value in raw.Quiz.Rewarded do
+				if value == true and type(id) == "string" and #id <= 8 then
+					data.Quiz.Rewarded[id] = true
+				end
+			end
+		end
+		if isFiniteNumber(raw.Quiz.NextAt) then
+			data.Quiz.NextAt = math.floor(raw.Quiz.NextAt)
+		end
+	end
+	if type(raw.Daily) == "table" then
+		if isFiniteNumber(raw.Daily.LastDay) then
+			data.Daily.LastDay = math.max(-1, math.floor(raw.Daily.LastDay))
+		end
+		if isFiniteNumber(raw.Daily.Streak) then
+			data.Daily.Streak = math.clamp(math.floor(raw.Daily.Streak), 0, #Config.DailyRewards)
+		end
+	end
+	if type(raw.Pets) == "table" then
+		local pets = data.Pets
+		local src = raw.Pets
+		if isFiniteNumber(src.NextId) then
+			pets.NextId = math.max(0, math.floor(src.NextId))
+		end
+		if isFiniteNumber(src.Hatched) then
+			pets.Hatched = math.max(0, math.floor(src.Hatched))
+		end
+		if isFiniteNumber(src.SlotUpgrades) then
+			pets.SlotUpgrades = math.clamp(math.floor(src.SlotUpgrades), 0, #PetConfig.SlotUpgrades)
+		end
+		local count = 0
+		if type(src.Inventory) == "table" then
+			for uid, entry in src.Inventory do
+				if type(uid) == "string" and #uid <= 20 and type(entry) == "table" and PetConfig.PetsById[entry.Id] and count < PetConfig.MaxInventory then
+					local pet = PetConfig.PetsById[entry.Id]
+					pets.Inventory[uid] = {
+						Id = pet.id,
+						Egg = pet.egg,
+						Rarity = pet.rarity,
+						Multiplier = pet.multiplier,
+						At = isFiniteNumber(entry.At) and math.floor(entry.At) or 0,
+						Tier = PetConfig.clampTier(entry.Tier),
+					}
+					count += 1
+					-- NextId muss groesser als jede vorhandene Nummer sein
+					local n = tonumber(string.match(uid, "^p(%d+)$"))
+					if n and n > pets.NextId then
+						pets.NextId = n
+					end
+				end
+			end
+		end
+		-- Alter Spielstand (Version mit Direktkauf): gekaufte Pets werden zu Exemplaren
+		local legacyEquipped = {}
+		if type(src.Owned) == "table" then
+			for id, value in src.Owned do
+				local pet = PetConfig.PetsById[id]
+				if value == true and pet and count < PetConfig.MaxInventory then
+					pets.NextId += 1
+					local uid = "p" .. pets.NextId
+					pets.Inventory[uid] = { Id = pet.id, Egg = pet.egg, Rarity = pet.rarity, Multiplier = pet.multiplier, At = 0, Tier = 0 }
+					legacyEquipped[id] = uid
+					count += 1
+				end
+			end
+		end
+		for _, key in { "Opened" } do
+			if type(src[key]) == "table" then
+				for eggId, n in src[key] do
+					if PetConfig.EggsById[eggId] and isFiniteNumber(n) then
+						pets[key][eggId] = math.max(0, math.floor(n))
+					end
+				end
+			end
+		end
+		if type(src.Unlocked) == "table" then
+			for eggId, value in src.Unlocked do
+				if value == true and PetConfig.EggsById[eggId] then
+					pets.Unlocked[eggId] = true
+				end
+			end
+		end
+		if type(src.AutoDelete) == "table" then
+			for rarity, value in src.AutoDelete do
+				if value == true and type(rarity) == "string" and PetConfig.canAutoDelete(rarity) then
+					pets.AutoDelete[rarity] = true
+				end
+			end
+		end
+		if type(src.Discovered) == "table" then
+			for petId, value in src.Discovered do
+				if value == true and PetConfig.PetsById[petId] then
+					pets.Discovered[petId] = true
+				end
+			end
+		end
+		for _, entry in pets.Inventory do
+			pets.Discovered[entry.Id] = true
+		end
+		if type(src.Equipped) == "table" then
+			local slots = PetConfig.slotsFor(pets.SlotUpgrades)
+			for _, value in src.Equipped do
+				-- neue Form: uid; alte Form: Pet-ID
+				local uid = (type(value) == "string" and pets.Inventory[value]) and value or legacyEquipped[value]
+				if uid and not table.find(pets.Equipped, uid) and #pets.Equipped < slots then
+					table.insert(pets.Equipped, uid)
+				end
+			end
 		end
 	end
 	-- Gekaufte Items, deren Voraussetzungen fehlen, bleiben trotzdem erhalten

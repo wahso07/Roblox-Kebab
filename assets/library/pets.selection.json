@@ -1,0 +1,57 @@
+[
+ {
+  "path": "ServerScriptService/Data/PlayerData/Manager/Pets/Dog",
+  "name": "dog",
+  "folder": "Pets"
+ },
+ {
+  "path": "ServerScriptService/Data/PlayerData/Manager/Pets/Cat",
+  "name": "cat",
+  "folder": "Pets"
+ },
+ {
+  "path": "ServerScriptService/Data/PlayerData/Manager/Pets/Fox",
+  "name": "fox",
+  "folder": "Pets"
+ },
+ {
+  "path": "ServerScriptService/Data/PlayerData/Manager/Pets/Squid",
+  "name": "octopus",
+  "folder": "Pets"
+ },
+ {
+  "path": "ServerScriptService/Data/PlayerData/Manager/Pets/Penguin",
+  "name": "penguin",
+  "folder": "Pets"
+ },
+ {
+  "path": "ServerScriptService/Data/PlayerData/Manager/Pets/Unicorn",
+  "name": "unicorn",
+  "folder": "Pets"
+ },
+ {
+  "path": "ServerScriptService/Data/PlayerData/Manager/Pets/Whale",
+  "name": "whale",
+  "folder": "Pets"
+ },
+ {
+  "path": "ServerScriptService/Data/PlayerData/Manager/Pets/Turtle",
+  "name": "turtle",
+  "folder": "Pets"
+ },
+ {
+  "path": "ServerScriptService/Data/PlayerData/Manager/Pets/Phoenix",
+  "name": "phoenix",
+  "folder": "Pets"
+ },
+ {
+  "path": "ServerScriptService/Data/PlayerData/Manager/Pets/Dragon",
+  "name": "dragon",
+  "folder": "Pets"
+ },
+ {
+  "path": "ServerScriptService/Data/PlayerData/Manager/Pets/Lion",
+  "name": "lion",
+  "folder": "Pets"
+ }
+]

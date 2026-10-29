@@ -15,7 +15,11 @@
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Layout = require(script.Parent:WaitForChild("KebabLayout"))
+local Config = require(ReplicatedStorage:WaitForChild("KebabConfig"))
+local PetConfig = require(ReplicatedStorage:WaitForChild("KebabPetConfig"))
+local PetModels = require(ReplicatedStorage:WaitForChild("KebabPetModels"))
 local Parts = require(script.Parent:WaitForChild("KebabParts"))
 
 local C = Parts.Colors
@@ -49,21 +53,22 @@ end
 -------------------------------------------------------------------------------
 local function buildLighting()
 	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.2
-	Lighting.Ambient = Color3.fromRGB(90, 90, 100)
-	Lighting.OutdoorAmbient = Color3.fromRGB(140, 140, 150)
+	Lighting.Brightness = 2.6
+	Lighting.Ambient = Color3.fromRGB(110, 108, 125)
+	Lighting.OutdoorAmbient = Color3.fromRGB(165, 160, 178)
 	Lighting.EnvironmentDiffuseScale = 0.6
 	Lighting.EnvironmentSpecularScale = 0.4
 	Lighting.GlobalShadows = true
 
 	if not Lighting:FindFirstChildOfClass("Atmosphere") then
 		local atmosphere = Instance.new("Atmosphere")
-		atmosphere.Density = 0.28
-		atmosphere.Offset = 0.2
-		atmosphere.Color = Color3.fromRGB(200, 215, 235)
-		atmosphere.Decay = Color3.fromRGB(110, 130, 160)
-		atmosphere.Glare = 0.2
-		atmosphere.Haze = 1.2
+		-- klare Luft: Farben bleiben kraeftig, Berge leicht blau
+		atmosphere.Density = 0.22
+		atmosphere.Offset = 0.15
+		atmosphere.Color = Color3.fromRGB(190, 225, 255)
+		atmosphere.Decay = Color3.fromRGB(120, 160, 220)
+		atmosphere.Glare = 0.25
+		atmosphere.Haze = 0.6
 		atmosphere.Parent = Lighting
 	end
 	if not Lighting:FindFirstChildOfClass("Sky") then
@@ -74,16 +79,19 @@ local function buildLighting()
 	if not Lighting:FindFirstChild("KebabColor") then
 		local color = Instance.new("ColorCorrectionEffect")
 		color.Name = "KebabColor"
-		color.Saturation = 0.12
-		color.Contrast = 0.05
+		-- kraeftige, bunte Cartoon-Farben
+		color.Saturation = 0.28
+		color.Contrast = 0.1
+		color.Brightness = 0.02
+		color.TintColor = Color3.fromRGB(255, 250, 242)
 		color.Parent = Lighting
 	end
 	if not Lighting:FindFirstChild("KebabBloom") then
 		local bloom = Instance.new("BloomEffect")
 		bloom.Name = "KebabBloom"
-		bloom.Intensity = 0.4
-		bloom.Size = 20
-		bloom.Threshold = 1.6
+		bloom.Intensity = 0.5
+		bloom.Size = 22
+		bloom.Threshold = 1.4
 		bloom.Parent = Lighting
 	end
 end
@@ -289,9 +297,211 @@ local function buildRoundabout(root: Instance)
 	end
 	for i = 0, 3 do
 		local angle = i * math.pi / 2
-		local position = Vector3.new(math.cos(angle) * 47, Layout.ISLAND_TOP, math.sin(angle) * 47)
-		Parts.bench(folder, position, Vector3.new(-math.cos(angle), 0, -math.sin(angle)))
+		-- Norden (i = 1) bleibt frei: dort steht der Quiz-Stand
+		if i ~= 1 then
+			local position = Vector3.new(math.cos(angle) * 47, Layout.ISLAND_TOP, math.sin(angle) * 47)
+			Parts.bench(folder, position, Vector3.new(-math.cos(angle), 0, -math.sin(angle)))
+		end
 	end
+end
+
+-------------------------------------------------------------------------------
+-- Pet-Staende und Quiz-Stand rund um den Brunnen (auf der Mittelinsel)
+-------------------------------------------------------------------------------
+Layout.PET_STALL_RADIUS = 60
+Layout.QUIZ_RADIUS = 62
+
+local function stallFrame(angleDeg: number, radius: number): CFrame
+	local a = math.rad(angleDeg)
+	local position = Vector3.new(math.cos(a) * radius, Layout.ISLAND_TOP, math.sin(a) * radius)
+	-- Vorderseite (LookVector) zeigt zum Brunnen
+	return CFrame.lookAt(position, Vector3.new(0, Layout.ISLAND_TOP, 0))
+end
+
+-- Schild einer Ei-Station: nur Name und Preis. Welche Pets im Ei sind, zeigt
+-- die Karte ueber dem Ei (KebabEggStand, pro Spieler: unbekannte Pets schwarz).
+local function eggBoard(parent: Instance, cf: CFrame, egg, theme)
+	return Parts.sign(parent, "EggSign", cf, Vector3.new(13, 4, 0.5), string.format("🥚 %s\n%s", string.upper(egg.name), Config.formatMoney(egg.price)), {
+		background = theme.board,
+		textColor = theme.title,
+		pixelsPerStud = 24,
+		padding = 0.08,
+		doubleSided = true,
+	})
+end
+
+-- Stil je Ei: Plattform, Saeulen, Dekoration
+local EGG_THEMES = {
+	basic = {
+		floor = Color3.fromRGB(170, 125, 80), floorMaterial = Enum.Material.WoodPlanks,
+		trim = Color3.fromRGB(110, 200, 90), pillar = Color3.fromRGB(250, 248, 240), pillarMaterial = Enum.Material.Wood,
+		board = Color3.fromRGB(60, 120, 60), title = Color3.fromRGB(255, 255, 255), light = Color3.fromRGB(255, 240, 200),
+	},
+	premium = {
+		floor = Color3.fromRGB(235, 235, 245), floorMaterial = Enum.Material.Marble,
+		trim = Color3.fromRGB(255, 200, 60), pillar = Color3.fromRGB(50, 105, 210), pillarMaterial = Enum.Material.SmoothPlastic,
+		board = Color3.fromRGB(30, 60, 140), title = Color3.fromRGB(255, 215, 90), light = Color3.fromRGB(160, 200, 255),
+	},
+	elite = {
+		floor = Color3.fromRGB(60, 40, 90), floorMaterial = Enum.Material.Slate,
+		trim = Color3.fromRGB(120, 240, 255), pillar = Color3.fromRGB(150, 80, 230), pillarMaterial = Enum.Material.Glass,
+		board = Color3.fromRGB(40, 25, 70), title = Color3.fromRGB(150, 240, 255), light = Color3.fromRGB(190, 120, 255),
+	},
+	legendary = {
+		floor = Color3.fromRGB(28, 24, 34), floorMaterial = Enum.Material.Basalt,
+		trim = Color3.fromRGB(255, 200, 50), pillar = Color3.fromRGB(255, 200, 50), pillarMaterial = Enum.Material.Metal,
+		board = Color3.fromRGB(20, 16, 26), title = Color3.fromRGB(255, 210, 70), light = Color3.fromRGB(255, 210, 120),
+	},
+}
+
+local function buildEggStations(root: Instance)
+	local folder = Parts.folder(root, "PetPlaza")
+	for _, egg in PetConfig.Eggs do
+		local theme = EGG_THEMES[egg.id]
+		local f = stallFrame(egg.angle, Layout.PET_STALL_RADIUS)
+		local m = Parts.model(folder, "EggStation_" .. egg.id)
+		m:SetAttribute("EggId", egg.id)
+		-- runde Plattform mit leuchtendem Rand
+		Parts.cylinderV(m, "Platform", f * CFrame.new(0, 0.3, 0), 0.6, 14, theme.floor, theme.floorMaterial)
+		Parts.cylinderV(m, "PlatformTrim", f * CFrame.new(0, 0.35, 0), 0.5, 14.6, theme.trim, Enum.Material.Neon, { CanCollide = false })
+		-- Sockel mit Ei (schwebt und dreht sich per KebabWorldFX)
+		Parts.cylinderV(m, "Pedestal", f * CFrame.new(0, 1.8, 0), 2.4, 5, theme.pillar, theme.pillarMaterial)
+		Parts.cylinderV(m, "PedestalTop", f * CFrame.new(0, 3.1, 0), 0.25, 5.6, theme.trim, Enum.Material.Neon, { CanCollide = false })
+		local eggModel = PetModels.buildEgg(egg.id, 1.5)
+		if eggModel then
+			local baseCf = f * CFrame.new(0, 3.6, 0)
+			eggModel.Name = "DisplayEgg"
+			eggModel:PivotTo(baseCf)
+			eggModel:SetAttribute("BaseCFrame", baseCf)
+			eggModel:AddTag("KebabEggDisplay")
+			for _, x in eggModel:GetDescendants() do
+				if x:IsA("BasePart") then
+					x.CanCollide = false
+					x.CanQuery = false
+				end
+			end
+			eggModel.Parent = m
+		end
+		local glow = Parts.block(m, "EggLight", f * CFrame.new(0, 3.3, 0), Vector3.new(1, 0.2, 1), theme.light, Enum.Material.Neon, { CanCollide = false, Transparency = 1 })
+		Parts.light(glow, theme.light, 18, egg.id == "legendary" and 2.5 or 1.5)
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Name = "EggSparkles"
+		sparkle.Rate = egg.order * 3
+		sparkle.Lifetime = NumberRange.new(1, 2)
+		sparkle.Speed = NumberRange.new(1, 3)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) })
+		sparkle.Color = ColorSequence.new(theme.trim)
+		sparkle.LightEmission = 0.8
+		sparkle.Parent = glow
+
+		-- Bedienung (E = 1 Ei, R = 3 Eier, T = Auto) und die Pets-Karte ueber dem Ei
+		-- baut der Client (KebabEggStand), sobald man in der Naehe ist.
+
+		-- Vorschau der 5 Pets im Halbkreis vor dem Ei, mit Seltenheit und Chance darueber
+		-- (der Client faerbt Pets, die man noch nicht hat, schwarz)
+		for i, petId in egg.pets do
+			local angle = math.rad(-64 + (i - 1) * 32)
+			local local_ = CFrame.new(math.sin(angle) * 5.4, 0, -math.cos(angle) * 5.4)
+			local spotCf = f * local_
+			local rarity = PetConfig.Rarities[PetConfig.PetsById[petId].rarity]
+			local stand = Parts.cylinderV(m, "PreviewStand", spotCf * CFrame.new(0, 0.9, 0), 0.6, 2.4, theme.pillar, theme.pillarMaterial)
+			Parts.cylinderV(m, "PreviewRing", spotCf * CFrame.new(0, 1.22, 0), 0.06, 2.5, rarity.color, Enum.Material.Neon, { CanCollide = false })
+			local preview = PetModels.build(petId, { effects = false })
+			if preview then
+				local scale = 0.7
+				preview:ScaleTo(scale)
+				local baseCf = CFrame.lookAt((spotCf * CFrame.new(0, 1.25, 0)).Position, (f * CFrame.new(0, 1.25, -20)).Position)
+				preview.Name = "Preview_" .. petId
+				preview:PivotTo(baseCf)
+				preview:SetAttribute("BaseCFrame", baseCf)
+				preview:SetAttribute("PetId", petId)
+				preview:AddTag("KebabPetDisplay")
+				preview.Parent = m
+			end
+			local chance = Instance.new("BillboardGui")
+			chance.Name = "Chance"
+			chance.Size = UDim2.fromScale(3.4, 1.1)
+			chance.StudsOffset = Vector3.new(0, 3.6, 0)
+			chance.MaxDistance = 26 -- nur in der Naehe des Stands (die Karte ueber dem Ei zeigt alles)
+			chance.LightInfluence = 0
+			chance.Parent = stand
+			local text = Instance.new("TextLabel")
+			text.Size = UDim2.fromScale(1, 1)
+			text.BackgroundTransparency = 1
+			text.Font = Enum.Font.GothamBold
+			text.TextScaled = true
+			text.TextColor3 = rarity.color
+			text.TextStrokeTransparency = 0.2
+			text.Text = rarity.name .. "  " .. PetConfig.chanceText(petId)
+			text.Parent = chance
+		end
+
+		-- Infotafel hinter dem Ei auf zwei Pfosten
+		for _, x in { -6, 6 } do
+			Parts.block(m, "BoardPost", f * CFrame.new(x, 7.2, 4.6), Vector3.new(0.6, 13.2, 0.6), theme.pillar, theme.pillarMaterial)
+		end
+		eggBoard(m, f * CFrame.new(0, 11.8, 4.6), egg, theme)
+
+		-- Dekoration passend zum Preisniveau
+		if egg.id == "basic" then
+			for _, x in { -6.5, 6.5 } do
+				local potCf = f * CFrame.new(x, 0.6, 1.5)
+				Parts.column(m, "Pot", potCf, 0, 0, 0, 1.4, 1.8, Color3.fromRGB(176, 88, 62), Enum.Material.Brick)
+				Parts.ball(m, "Flowers", (potCf * CFrame.new(0, 1.9, 0)).Position, 1.9, Color3.fromRGB(240, 120, 160), Enum.Material.Grass)
+			end
+		elseif egg.id == "premium" then
+			for _, x in { -6.5, 6.5 } do
+				local cf = f * CFrame.new(x, 0.6, 1.2)
+				Parts.column(m, "Column", cf, 0, 0, 0, 6, 1.2, theme.pillar)
+				Parts.ball(m, "ColumnOrb", (cf * CFrame.new(0, 6.5, 0)).Position, 1.3, theme.trim, Enum.Material.Neon, { CanCollide = false })
+			end
+		elseif egg.id == "elite" then
+			for i = -2, 2 do
+				if i ~= 0 then
+					local cf = f * CFrame.new(i * 3.2, 0.6, 2.4 + math.abs(i) * -0.4)
+					Parts.block(m, "Crystal", cf * CFrame.new(0, 1.6, 0) * CFrame.Angles(0, math.rad(45), math.rad(i * 6)), Vector3.new(0.9, 3.2 + math.abs(i) * 0.6, 0.9), theme.trim, Enum.Material.Neon, { CanCollide = false })
+				end
+			end
+		else
+			for _, x in { -6.5, 6.5 } do
+				local cf = f * CFrame.new(x, 0.6, 1.2)
+				Parts.column(m, "GoldColumn", cf, 0, 0, 0, 7, 1.1, theme.trim, Enum.Material.Metal)
+				Parts.ball(m, "Flame", (cf * CFrame.new(0, 7.6, 0)).Position, 1.2, Color3.fromRGB(255, 160, 40), Enum.Material.Neon, { CanCollide = false })
+			end
+			local beamPart = Parts.block(m, "Beam", f * CFrame.new(0, 0.7, 0), Vector3.new(0.5, 0.2, 0.5), theme.trim, Enum.Material.Neon, { CanCollide = false, Transparency = 1 })
+			local beam = Parts.light(beamPart, theme.light, 24, 3, "spot") :: SpotLight
+			beam.Face = Enum.NormalId.Top -- Lichtkegel nach oben auf das Ei
+		end
+	end
+	-- Quiz-Stand: grosse Tafel mit Pult (Nordseite der Insel)
+	local f = stallFrame(90, Layout.QUIZ_RADIUS)
+	local q = Parts.model(folder, "QuizBooth")
+	local wood = Color3.fromRGB(120, 80, 50)
+	Parts.block(q, "Floor", f * CFrame.new(0, 0.3, 0), Vector3.new(13, 0.6, 7), Color3.fromRGB(235, 225, 205), Enum.Material.Marble)
+	for _, x in { -5.5, 5.5 } do
+		Parts.block(q, "BoardPost", f * CFrame.new(x, 6, 2.5), Vector3.new(0.8, 11, 0.8), wood, Enum.Material.Wood)
+	end
+	Parts.sign(q, "QuizBoard", f * CFrame.new(0, 7.5, 2.5), Vector3.new(10.5, 6, 0.6), "❓ DÖNER-QUIZ\nBeantworte Fragen\n& gewinne Belohnungen!", {
+		background = Color3.fromRGB(35, 80, 55),
+		textColor = Color3.fromRGB(250, 250, 235),
+		pixelsPerStud = 24,
+		padding = 0.06,
+		doubleSided = true,
+	})
+	Parts.block(q, "BoardFrame", f * CFrame.new(0, 10.7, 2.5), Vector3.new(11.5, 0.6, 0.9), wood, Enum.Material.Wood)
+	Parts.block(q, "Podium", f * CFrame.new(0, 2.1, -1.2), Vector3.new(3.4, 3, 2), Color3.fromRGB(230, 60, 50))
+	Parts.block(q, "PodiumTop", f * CFrame.new(0, 3.7, -1.2), Vector3.new(3.8, 0.3, 2.4), Color3.fromRGB(250, 248, 240))
+	local buzzer = Parts.cylinderV(q, "Buzzer", f * CFrame.new(0, 4.0, -1.2), 0.4, 1.2, Color3.fromRGB(255, 200, 40), Enum.Material.Neon)
+	local quizPrompt = Instance.new("ProximityPrompt")
+	quizPrompt.Name = "QuizPrompt"
+	quizPrompt.ActionText = "Quiz starten"
+	quizPrompt.ObjectText = "Döner-Quiz"
+	quizPrompt.KeyboardKeyCode = Enum.KeyCode.E
+	quizPrompt.MaxActivationDistance = 10
+	quizPrompt.RequiresLineOfSight = false
+	quizPrompt:SetAttribute("OpenQuiz", true)
+	quizPrompt.Parent = buzzer
 end
 
 local function buildFountain(root: Instance)
@@ -388,7 +598,7 @@ local function buildShopCenter(root: Instance)
 			end
 		end
 		local roofY = top + 18.4
-		Parts.slab(q, "Roof", CFrame.new(), sx * (px1 - 3), sx * (px2 + 3), sz * (pz1 - 3), sz * (pz2 + 3), roofY + 1.6, 1.6, C.Roof)
+		Parts.slab(q, "Roof", CFrame.new(), sx * (px1 - 3), sx * (px2 + 3), sz * (pz1 - 3), sz * (pz2 + 3), roofY + 1.6, 1.6, Config.CategoryColors[quadrant.category] or C.Roof)
 		-- rote Blende rundherum
 		local fx1, fx2, fz1, fz2 = px1 - 3.5, px2 + 3.5, pz1 - 3.5, pz2 + 3.5
 		Parts.slab(q, "Fascia", CFrame.new(), sx * fx1, sx * fx2, sz * fz1, sz * (fz1 + 1), roofY + 2.6, 3.2, C.Red)
@@ -419,7 +629,7 @@ local function buildShopCenter(root: Instance)
 		end
 		World.ShopPadSlots[quadrant.category] = slots
 
-		-- Info-Terminal: oeffnet das Shop-Menue (wird im Client ausgewertet)
+		-- Info-Terminal: oeffnet den Shop (Game Passes, wird im Client ausgewertet)
 		local terminalPos = W(179, 98) + Vector3.new(0, top + 0.4, 0)
 		local terminalCf = CFrame.lookAt(terminalPos, Vector3.new(0, terminalPos.Y, 0))
 		local terminal = Parts.block(q, "ShopTerminal", terminalCf * CFrame.new(0, 2.5, 0), Vector3.new(4, 5, 1.5), C.DarkMetal, Enum.Material.Metal)
@@ -722,8 +932,8 @@ local TUNNEL_DEPTH = 46 -- Abstand Portal <-> Bergfuss
 
 local function buildMountains(root: Instance)
 	local terrain = Workspace.Terrain
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(92, 150, 68))
-	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(118, 112, 106))
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(80, 188, 62))
+	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(150, 132, 118))
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromRGB(240, 244, 250))
 	local rng = Random.new(SEED + 5)
 
@@ -857,6 +1067,7 @@ function World.build()
 	buildRoads(root)
 	buildRoundabout(root)
 	buildFountain(root)
+	buildEggStations(root)
 	buildShopCenter(root)
 	buildStreetDecor(root)
 	buildSpawn(root)

@@ -31,8 +31,12 @@ local Customers = {}
 
 local NPC_GROUP = "KebabNPC"
 local PLAYER_GROUP = "KebabPlayers"
-local WALK_ANIMATION = "rbxassetid://507777826" -- Roblox-Standard-Laufanimation (R15)
-local IDLE_ANIMATION = "rbxassetid://507766388" -- Roblox-Standard-Idle (R15)
+-- Roblox-Standardanimationen (R15, aus dem Standard-"Animate"-Script)
+local WALK_ANIMATION = "rbxassetid://507777826"
+local IDLE_ANIMATION = "rbxassetid://507766388"
+local CHEER_ANIMATION = "rbxassetid://507770677"
+local WAVE_ANIMATION = "rbxassetid://507770239"
+local POINT_ANIMATION = "rbxassetid://507770453"
 
 local deps -- { Economy, Plots, Tutorial }
 local runtimes = {} -- [plotIndex] = runtime
@@ -54,7 +58,91 @@ local PALETTES = {
 	{ skin = Color3.fromRGB(110, 76, 56), shirt = Color3.fromRGB(240, 190, 50), pants = Color3.fromRGB(35, 40, 80) },
 	{ skin = Color3.fromRGB(226, 170, 130), shirt = Color3.fromRGB(150, 80, 200), pants = Color3.fromRGB(50, 50, 55) },
 	{ skin = Color3.fromRGB(196, 140, 100), shirt = Color3.fromRGB(240, 240, 240), pants = Color3.fromRGB(70, 90, 120) },
+	{ skin = Color3.fromRGB(245, 205, 170), shirt = Color3.fromRGB(255, 140, 60), pants = Color3.fromRGB(30, 30, 35) },
+	{ skin = Color3.fromRGB(140, 95, 70), shirt = Color3.fromRGB(60, 200, 200), pants = Color3.fromRGB(80, 60, 110) },
+	{ skin = Color3.fromRGB(232, 190, 150), shirt = Color3.fromRGB(240, 110, 160), pants = Color3.fromRGB(60, 75, 95) },
+	{ skin = Color3.fromRGB(95, 65, 48), shirt = Color3.fromRGB(110, 120, 60), pants = Color3.fromRGB(45, 45, 50) },
+	{ skin = Color3.fromRGB(255, 220, 190), shirt = Color3.fromRGB(30, 60, 120), pants = Color3.fromRGB(150, 130, 100) },
+	{ skin = Color3.fromRGB(180, 125, 90), shirt = Color3.fromRGB(200, 30, 50), pants = Color3.fromRGB(35, 50, 90) },
 }
+
+-- Frisuren, Muetzen und Brillen: aus Parts, am Kopf festgeschweisst.
+-- So sieht jeder Kunde anders aus, ohne externe Katalog-Assets.
+local HAIR_COLORS = {
+	Color3.fromRGB(30, 22, 18),
+	Color3.fromRGB(90, 55, 30),
+	Color3.fromRGB(150, 100, 50),
+	Color3.fromRGB(230, 190, 110),
+	Color3.fromRGB(170, 60, 30),
+	Color3.fromRGB(190, 190, 195),
+}
+local CAP_COLORS = {
+	Color3.fromRGB(220, 40, 40),
+	Color3.fromRGB(40, 110, 220),
+	Color3.fromRGB(40, 160, 80),
+	Color3.fromRGB(250, 200, 40),
+	Color3.fromRGB(35, 35, 40),
+}
+local HAIR_STYLES = { "short", "long", "cap", "bun", "beanie", "spiky" }
+
+local function addAccessories(model: Model)
+	local head = model:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then
+		return
+	end
+	local size = head.Size
+	local hx, hy, hz = size.X, size.Y, size.Z
+	local base = head.CFrame
+	local hairColor = HAIR_COLORS[rng:NextInteger(1, #HAIR_COLORS)]
+	local style = HAIR_STYLES[rng:NextInteger(1, #HAIR_STYLES)]
+	local function attach(name: string, partSize: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = partSize
+		p.CFrame = base * offset
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.Anchored = false
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.CastShadow = false
+		p.CollisionGroup = NPC_GROUP
+		if shape then
+			p.Shape = shape
+		end
+		p.Parent = model
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = head
+		weld.Part1 = p
+		weld.Parent = p
+		return p
+	end
+	if style == "short" or style == "long" or style == "bun" or style == "spiky" then
+		attach("HairTop", Vector3.new(hx * 1.08, hy * 0.32, hz * 1.08), CFrame.new(0, hy * 0.42, 0.02), hairColor)
+		attach("HairBack", Vector3.new(hx * 1.08, hy * (style == "long" and 1.25 or 0.65), hz * 0.28), CFrame.new(0, style == "long" and -hy * 0.1 or hy * 0.15, hz * 0.42), hairColor)
+		attach("HairFringe", Vector3.new(hx * 1.06, hy * 0.18, hz * 0.2), CFrame.new(0, hy * 0.3, -hz * 0.47), hairColor)
+	end
+	if style == "bun" then
+		attach("Bun", Vector3.new(hx * 0.5, hx * 0.5, hx * 0.5), CFrame.new(0, hy * 0.62, hz * 0.3), hairColor, nil, Enum.PartType.Ball)
+	elseif style == "spiky" then
+		for i = -1, 1 do
+			attach("Spike", Vector3.new(hx * 0.25, hy * 0.35, hz * 0.25), CFrame.new(i * hx * 0.28, hy * 0.65, 0) * CFrame.Angles(0, 0, math.rad(i * -15 + 45)), hairColor)
+		end
+	elseif style == "cap" then
+		local capColor = CAP_COLORS[rng:NextInteger(1, #CAP_COLORS)]
+		attach("Cap", Vector3.new(hx * 1.12, hy * 0.38, hz * 1.12), CFrame.new(0, hy * 0.45, 0), capColor)
+		attach("CapBrim", Vector3.new(hx * 0.95, hy * 0.08, hz * 0.6), CFrame.new(0, hy * 0.3, -hz * 0.72), capColor)
+	elseif style == "beanie" then
+		local capColor = CAP_COLORS[rng:NextInteger(1, #CAP_COLORS)]
+		attach("Beanie", Vector3.new(hy * 0.55, hx * 1.1, hz * 1.1), CFrame.new(0, hy * 0.42, 0) * CFrame.Angles(0, 0, math.rad(90)), capColor, Enum.Material.Fabric, Enum.PartType.Cylinder)
+		attach("Pompom", Vector3.new(hx * 0.35, hx * 0.35, hx * 0.35), CFrame.new(0, hy * 0.78, 0), Color3.fromRGB(250, 250, 250), Enum.Material.Fabric, Enum.PartType.Ball)
+	end
+	if rng:NextNumber() < 0.25 then
+		attach("Glasses", Vector3.new(hx * 0.9, hy * 0.14, 0.06), CFrame.new(0, hy * 0.08, -hz * 0.52), Color3.fromRGB(25, 25, 30), Enum.Material.Glass)
+	end
+end
 
 -- Ersatzfigur, falls CreateHumanoidModelFromDescription nicht verfuegbar ist
 local function buildBlockyRig(palette): Model
@@ -264,6 +352,42 @@ local function setBubble(customer, text: string?)
 	(gui:FindFirstChild("Text") :: TextLabel).Text = text
 end
 
+-- Kleiner Doener in der Hand (nach dem Kauf)
+local function giveKebab(model: Model)
+	local hand = model:FindFirstChild("RightHand") or model:FindFirstChild("RightArm") or model:FindFirstChild("Right Arm")
+	if not hand or not hand:IsA("BasePart") or model:FindFirstChild("HeldKebab") then
+		return
+	end
+	local function piece(name: string, size: Vector3, offset: CFrame, color: Color3, shape: Enum.PartType?)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = hand.CFrame * offset
+		p.Color = color
+		p.Material = Enum.Material.SmoothPlastic
+		p.Anchored = false
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.CastShadow = false
+		p.CollisionGroup = NPC_GROUP
+		if shape then
+			p.Shape = shape
+		end
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = hand
+		weld.Part1 = p
+		weld.Parent = p
+		p.Parent = model
+		return p
+	end
+	local below = -hand.Size.Y / 2 - 0.2
+	piece("HeldKebab", Vector3.new(0.55, 0.55, 1.1), CFrame.new(0, below, -0.35), Color3.fromRGB(235, 200, 140))
+	piece("HeldMeat", Vector3.new(0.45, 0.35, 0.9), CFrame.new(0, below + 0.25, -0.35), Color3.fromRGB(150, 85, 45))
+	piece("HeldSalad", Vector3.new(0.5, 0.12, 0.8), CFrame.new(0, below + 0.42, -0.35), Color3.fromRGB(90, 170, 70))
+end
+
 -------------------------------------------------------------------------------
 -- Kunde: Lebenszyklus
 -------------------------------------------------------------------------------
@@ -316,6 +440,11 @@ local function leave(customer, happy: boolean)
 		end
 	end
 	setBubble(customer, happy and "😋 Lecker!" or "😠 Zu lange!")
+	customer.happy = happy
+	if happy then
+		giveKebab(customer.model)
+		customer.gesture(if rng:NextNumber() < 0.6 then "cheer" else "wave")
+	end
 	task.delay(2.5, function()
 		if customer.alive then
 			setBubble(customer, nil)
@@ -324,12 +453,11 @@ local function leave(customer, happy: boolean)
 	customer.leaveSignal = true
 end
 
-local function completeSale(runtime, customer)
+-- Kunden sind Atmosphaere: das Geld verdienen die Geschaefte (KebabEarners)
+local function completeSale(_runtime, customer)
 	if customer.state ~= "ordering" or not customer.alive then
 		return false
 	end
-	local position = customer.root.Position + Vector3.new(0, 4, 0)
-	deps.Economy.creditSale(runtime.player, position)
 	leave(customer, true)
 	return true
 end
@@ -342,13 +470,15 @@ local function customerThread(customer)
 		return worldPoint(runtime, x, y, z)
 	end
 
-	-- 1) Gehweg -> Einfahrt -> Tor -> Kundenplatz
-	local entry = {
-		P(side * 26, Layout.WALK_TOP, sidewalkZ),
-		P(Layout.CUSTOMER_IN_X, Layout.ROAD_TOP, sidewalkZ + 2),
-		P(Layout.CUSTOMER_IN_X, Layout.ROAD_TOP, 12),
-		P(-22, Layout.PAVE_TOP, 26),
-	}
+	-- 1) Gehweg -> Einfahrt -> Tor -> Kundenplatz (Tutorial-Kunde startet am Tor)
+	local entry = if customer.fromGate
+		then { P(-22, Layout.PAVE_TOP, 26) }
+		else {
+			P(side * 26, Layout.WALK_TOP, sidewalkZ),
+			P(Layout.CUSTOMER_IN_X, Layout.ROAD_TOP, sidewalkZ + 2),
+			P(Layout.CUSTOMER_IN_X, Layout.ROAD_TOP, 12),
+			P(-22, Layout.PAVE_TOP, 26),
+		}
 	if not walkPath(customer, entry) then
 		return
 	end
@@ -376,6 +506,14 @@ local function customerThread(customer)
 	if not customer.alive then
 		return
 	end
+	if customer.happy then
+		-- kurz jubeln, dann mit dem Doener in der Hand gehen
+		customer.humanoid:MoveTo(customer.root.Position)
+		task.wait(1.1)
+		if not customer.alive then
+			return
+		end
+	end
 
 	-- 3) Grundstueck verlassen, auf der anderen Seite weitergehen
 	local z = runtime.frame:PointToObjectSpace(customer.root.Position).Z
@@ -390,9 +528,14 @@ local function customerThread(customer)
 	despawn(customer)
 end
 
-local function spawnCustomer(runtime)
+--[[
+	Erzeugt eine NPC-Figur (Kunde oder Marktbesucher) mit zufaelligem Aussehen,
+	Lauf-/Idle-Animation und vorbereiteten Gesten (Jubeln, Winken, Zeigen).
+	Rueckgabe: { model, humanoid, root, gesture = function(name) } oder nil
+]]
+function Customers.createNPC(parent: Instance, cf: CFrame, walkSpeed: number?)
 	if #templates == 0 then
-		return
+		return nil
 	end
 	local template = templates[rng:NextInteger(1, #templates)]
 	local model = template:Clone()
@@ -400,13 +543,13 @@ local function spawnCustomer(runtime)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if not humanoid or not root then
 		model:Destroy()
-		return
+		return nil
 	end
-	local side = rng:NextNumber() < 0.5 and -1 or 1
-	local start = worldPoint(runtime, side * Layout.CUSTOMER_SPAWN_OFFSET, Layout.WALK_TOP + 3, Layout.SIDEWALK_LOCAL_Z)
-	model:PivotTo(CFrame.new(start) * runtime.frame.Rotation * CFrame.Angles(0, side > 0 and math.pi / 2 or -math.pi / 2, 0))
-	model.Parent = runtime.npcFolder
-	humanoid.WalkSpeed = Config.CustomerWalkSpeed * rng:NextNumber(0.9, 1.15)
+	addAccessories(model)
+	model:PivotTo(cf)
+	model:AddTag("KebabNPC")
+	model.Parent = parent
+	humanoid.WalkSpeed = (walkSpeed or Config.CustomerWalkSpeed) * rng:NextNumber(0.9, 1.15)
 	for _, state in { Enum.HumanoidStateType.Seated, Enum.HumanoidStateType.Climbing, Enum.HumanoidStateType.FallingDown, Enum.HumanoidStateType.Ragdoll, Enum.HumanoidStateType.Swimming } do
 		humanoid:SetStateEnabled(state, false)
 	end
@@ -414,19 +557,24 @@ local function spawnCustomer(runtime)
 		(root :: BasePart):SetNetworkOwner(nil)
 	end)
 
-	-- Laufanimation (Roblox-Standardanimationen); bei Ersatzfiguren nicht noetig
+	local gestures = {}
+	-- Animationen (Roblox-Standardanimationen); bei Ersatzfiguren nicht moeglich
 	if not model:GetAttribute("Blocky") then
 		pcall(function()
 			local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
 			animator.Parent = humanoid
-			local walkAnim = Instance.new("Animation")
-			walkAnim.AnimationId = WALK_ANIMATION
-			local idleAnim = Instance.new("Animation")
-			idleAnim.AnimationId = IDLE_ANIMATION
-			local walkTrack = animator:LoadAnimation(walkAnim)
-			local idleTrack = animator:LoadAnimation(idleAnim)
-			idleTrack.Looped = true
-			walkTrack.Looped = true
+			local function load(id: string, looped: boolean)
+				local animation = Instance.new("Animation")
+				animation.AnimationId = id
+				local track = animator:LoadAnimation(animation)
+				track.Looped = looped
+				return track
+			end
+			local walkTrack = load(WALK_ANIMATION, true)
+			local idleTrack = load(IDLE_ANIMATION, true)
+			gestures.cheer = load(CHEER_ANIMATION, false)
+			gestures.wave = load(WAVE_ANIMATION, false)
+			gestures.point = load(POINT_ANIMATION, false)
 			idleTrack:Play()
 			humanoid.Running:Connect(function(speed)
 				if speed > 0.5 then
@@ -442,13 +590,43 @@ local function spawnCustomer(runtime)
 			end)
 		end)
 	end
-
-	local customer = {
+	return {
 		model = model,
 		humanoid = humanoid,
 		root = root,
+		gesture = function(name: string)
+			local track = gestures[name]
+			if track then
+				pcall(function()
+					track:Play(0.15)
+				end)
+			end
+		end,
+	}
+end
+
+local function spawnCustomer(runtime, fromGate: boolean?)
+	local side = rng:NextNumber() < 0.5 and -1 or 1
+	local start: CFrame
+	if fromGate then
+		-- Tutorial: direkt hinter dem Tor, kurzer Weg zur Theke
+		start = CFrame.new(worldPoint(runtime, Layout.CUSTOMER_IN_X, Layout.ROAD_TOP + 3, 4)) * runtime.frame.Rotation
+	else
+		start = CFrame.new(worldPoint(runtime, side * Layout.CUSTOMER_SPAWN_OFFSET, Layout.WALK_TOP + 3, Layout.SIDEWALK_LOCAL_Z)) * runtime.frame.Rotation * CFrame.Angles(0, side > 0 and math.pi / 2 or -math.pi / 2, 0)
+	end
+	local npc = Customers.createNPC(runtime.npcFolder, start)
+	if not npc then
+		return nil
+	end
+
+	local customer = {
+		model = npc.model,
+		humanoid = npc.humanoid,
+		root = npc.root,
+		gesture = npc.gesture,
 		runtime = runtime,
 		side = side,
+		fromGate = fromGate == true,
 		state = "arriving",
 		alive = true,
 		slot = nil,
@@ -456,6 +634,7 @@ local function spawnCustomer(runtime)
 		enteredAt = os.clock(),
 		spawnedAt = os.clock(),
 	}
+	local humanoid = npc.humanoid
 	runtime.customers[customer] = true
 	runtime.count += 1
 	globalCount += 1
@@ -486,43 +665,9 @@ local function buildServicePoints(runtime)
 	if not slots then
 		return
 	end
-	local stats = deps.Economy.getStats(runtime.player)
 	for i, z in slots do
 		local part = Parts.block(folder, "ServicePoint" .. i, runtime.frame * CFrame.new(Layout.COUNTER_FRONT_X + 0.6, Layout.LAWN_TOP + 5.6, z), Vector3.new(1.5, 1.5, 5), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false, CanQuery = false })
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "ServePrompt"
-		prompt.ActionText = "Döner verkaufen"
-		prompt.ObjectText = "Schalter " .. i
-		prompt.KeyboardKeyCode = Enum.KeyCode.F
-		prompt.HoldDuration = stats and stats.prepTime or Config.BasePrepTime
-		prompt.MaxActivationDistance = 13
-		prompt.RequiresLineOfSight = false
-		prompt.Style = Enum.ProximityPromptStyle.Default
-		prompt:SetAttribute("OwnerUserId", runtime.player.UserId)
-		prompt:SetAttribute("HasCustomer", false)
-		prompt:SetAttribute("ServePrompt", true)
-		prompt.Parent = part
-		runtime.prompts[i] = prompt
-		prompt.Triggered:Connect(function(who)
-			if who ~= runtime.player or not runtime.active then
-				return
-			end
-			local customer = runtime.slots[i]
-			if not customer or customer.state ~= "ordering" then
-				return
-			end
-			-- Exploit-Schutz: Entfernung und Cooldown pruefen
-			local character = who.Character
-			local hrp = character and character:FindFirstChild("HumanoidRootPart")
-			if not hrp or ((hrp :: BasePart).Position - part.Position).Magnitude > 22 then
-				return
-			end
-			if not deps.Economy.canManualSell(who) then
-				return
-			end
-			deps.Economy.markManualSale(who)
-			completeSale(runtime, customer)
-		end)
+		part:SetAttribute("Slot", i)
 	end
 end
 
@@ -609,12 +754,34 @@ function Customers.clearPlot(index: number)
 	runtimes[index] = nil
 end
 
--- Tutorial: sofort einen Kunden schicken
+-- sofort einen Kunden schicken
 function Customers.spawnSoon(player: Player)
 	local runtime = runtimeFor(player)
 	if runtime then
 		runtime.nextSpawn = math.min(runtime.nextSpawn, os.clock() + 1)
 	end
+end
+
+-- Tutorial: der erste Kunde kommt direkt durch das Tor (kurzer Weg zur Theke)
+function Customers.spawnTutorialCustomer(player: Player)
+	local runtime = runtimeFor(player)
+	if not runtime or runtime.tutorialCustomer then
+		return
+	end
+	runtime.tutorialCustomer = true
+	task.spawn(function()
+		-- warten, bis der Stand steht und die Schalter bereit sind
+		for _ = 1, 20 do
+			if runtime.tier > 0 or not runtime.active then
+				break
+			end
+			task.wait(0.25)
+		end
+		if runtime.active and runtime.tier > 0 then
+			spawnCustomer(runtime, true)
+			runtime.nextSpawn = math.max(runtime.nextSpawn, os.clock() + 6)
+		end
+	end)
 end
 
 -------------------------------------------------------------------------------
@@ -688,13 +855,7 @@ local function truckLoop(runtime, truck: Model)
 		if truck.Parent then
 			root.CFrame = parked
 		end
-		if truck.Parent and runtime.active then
-			local stats = deps.Economy.getStats(runtime.player)
-			local bonus = math.max(50, math.floor((stats and stats.passivePerSec or 0) * 20))
-			if deps.Economy.addMoney(runtime.player, bonus, "delivery") then
-				deps.Economy.notify(runtime.player, "🚚 Lieferauftrag erledigt: +" .. Config.formatMoney(bonus), "money")
-			end
-		end
+
 	end
 end
 
@@ -757,16 +918,14 @@ local function step(runtime)
 				customer.orderedAt = now
 				local multiplier = stats.orderMultiplier
 				setBubble(customer, multiplier >= 1.5 and string.format("🥙 x%d", math.floor(multiplier + 0.5)) or "🥙 Döner, bitte!")
-				if i <= stats.servingStaff then
-					customer.serveAt = now + stats.staffServeTime
-				end
+				customer.serveAt = now + math.max(1.5, stats.staffServeTime)
 				Customers.updatePrompt(runtime, i)
 				-- Kunde schaut zur Theke
 				local look = runtime.frame:VectorToWorldSpace(Vector3.new(-1, 0, 0))
 				customer.root.CFrame = CFrame.lookAt(customer.root.Position, customer.root.Position + look)
 			elseif customer.state == "ordering" then
-				if i <= stats.servingStaff and not customer.serveAt then
-					customer.serveAt = now + stats.staffServeTime
+				if not customer.serveAt then
+					customer.serveAt = now + math.max(1.5, stats.staffServeTime)
 				end
 				if customer.serveAt and now >= customer.serveAt then
 					completeSale(runtime, customer)
@@ -777,13 +936,24 @@ local function step(runtime)
 
 	-- Geduld: wer zu lange wartet, geht (ohne zu bezahlen)
 	for customer in runtime.customers do
-		if (customer.state == "queued" or customer.state == "ordering") and now - customer.enteredAt > Config.CustomerPatience then
+		local waited = now - customer.enteredAt
+		if (customer.state == "queued" or customer.state == "ordering") and waited > Config.CustomerPatience * 0.6 and not customer.impatient then
+			customer.impatient = true
+			setBubble(customer, if customer.state == "ordering" then "😤 Bitte schnell!" else "⏳ Dauert's noch?")
+		end
+		if (customer.state == "queued" or customer.state == "ordering") and waited > Config.CustomerPatience then
 			leave(customer, false)
 		elseif now - customer.spawnedAt > Config.CustomerPatience * 3 then
 			despawn(customer) -- Notbremse: niemand bleibt ewig
 		end
 	end
 end
+
+-- Fuer andere Module (Marktbesucher): dieselben Lauf-/Anzeige-Hilfen
+Customers.walkTo = walkTo
+Customers.walkPath = walkPath
+Customers.setBubble = setBubble
+Customers.giveKebab = giveKebab
 
 function Customers.start()
 	setupCollisionGroups()

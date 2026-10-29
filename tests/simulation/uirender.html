@@ -1,0 +1,181 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Fredoka One'; src: url('https://cdn.jsdelivr.net/npm/@fontsource/fredoka-one@5.0.0/files/fredoka-one-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Montserrat'; font-weight: 500; src: url('https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5.0.0/files/montserrat-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Montserrat'; font-weight: 700; src: url('https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5.0.0/files/montserrat-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Montserrat'; font-weight: 900; src: url('https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5.0.0/files/montserrat-latin-900-normal.woff2') format('woff2'); }
+html, body { margin: 0; padding: 0; overflow: hidden; }
+#screen { position: relative; overflow: hidden; background: linear-gradient(#8fd0ff, #cdeeff 55%, #7cc56a 56%, #5aa84a); background-size: cover; }
+.g { position: absolute; box-sizing: border-box; }
+.t { display: flex; width: 100%; height: 100%; box-sizing: border-box; white-space: pre; line-height: 1.05; overflow: visible; }
+</style></head>
+<body><div id="screen"></div>
+<script>
+// Nachbildung des Roblox-UI-Layouts (vereinfachtes Modell):
+//  * UDim2 -> calc(scale% + offset px), AnchorPoint -> translate
+//  * UIGradient MULTIPLIZIERT Hintergrund- und Textfarbe (wie in Roblox)
+//  * UIStroke Border -> Rahmen ausserhalb, Contextual (an Text) -> Schriftkontur
+//  * UIListLayout/UIGridLayout -> Flexbox, UIScale -> transform
+const FONTS = { FredokaOne: ["'Fredoka One'", 400], LuckiestGuy: ["'Fredoka One'", 400], Gotham: ["Montserrat", 500], GothamMedium: ["Montserrat", 500], GothamBold: ["Montserrat", 700], GothamBlack: ["Montserrat", 900], SourceSans: ["Montserrat", 500], SourceSansBold: ["Montserrat", 700] };
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const mul = (a, b) => [Math.round(a[0] * b[0] / 255), Math.round(a[1] * b[1] / 255), Math.round(a[2] * b[2] / 255)];
+const ud = (s, o) => `calc(${s * 100}% + ${o}px)`;
+const post = [];
+
+function kidsOf(n, cls) { return (n.k || []).filter(k => k.c === cls); }
+
+// layout: false = absolut (UDim2), 'list' = von UIListLayout/UIGridLayout angeordnet,
+// 'flow' = Kind eines automatisch grossen Elements (traegt zur Groesse bei)
+function build(n, parentEl, layout) {
+  const el = document.createElement('div');
+  el.className = 'g';
+  el.dataset.name = n.n;
+  const grad = kidsOf(n, 'UIGradient')[0];
+  const stroke = kidsOf(n, 'UIStroke');
+  const corner = kidsOf(n, 'UICorner')[0];
+  const scale = kidsOf(n, 'UIScale')[0];
+  const ar = kidsOf(n, 'UIAspectRatioConstraint')[0];
+  const isText = n.text !== undefined;
+  // Groesse / Position
+  if (layout) {
+    el.style.position = 'relative';
+    el.style.flex = 'none';
+  } else {
+    el.style.left = ud(n.pos[0], n.pos[1]);
+    el.style.top = ud(n.pos[2], n.pos[3]);
+  }
+  el.style.width = ud(n.size[0], n.size[1]);
+  el.style.height = ud(n.size[2], n.size[3]);
+  if (n.auto === 'X' || n.auto === 'XY') { el.style.width = 'max-content'; el.style.minWidth = ud(n.size[0], n.size[1]); }
+  if ((n.auto === 'Y' || n.auto === 'XY') && n.c !== 'ScrollingFrame') { el.style.height = 'max-content'; el.style.minHeight = ud(n.size[2], n.size[3]); }
+  if (ar) { el.style.aspectRatio = ar.ar; el.style.height = 'auto'; }
+  el.style.zIndex = n.z;
+  if (n.c === 'ScrollingFrame' || n.clip) el.style.overflow = 'hidden';
+  let tf = '';
+  if (!layout) tf += `translate(${-n.ap[0] * 100}%, ${-n.ap[1] * 100}%) `;
+  if (scale) { tf += `scale(${scale.s}) `; el.style.transformOrigin = `${n.ap[0] * 100}% ${n.ap[1] * 100}%`; }
+  if (n.rot) tf += `rotate(${n.rot}deg)`;
+  if (tf) el.style.transform = tf;
+  if (layout) el.style.order = Math.round(n.lo);
+  // Hintergrund (Verlauf multipliziert die Farbe)
+  if (n.bgt < 1) {
+    if (grad && grad.cols.length >= 2) {
+      const a = 1 - n.bgt;
+      el.style.background = `linear-gradient(${(grad.rot || 0) + 90}deg, ${grad.cols.map(c => rgb(mul(n.bg, c), a)).join(',')})`;
+    } else {
+      el.style.background = rgb(n.bg, 1 - n.bgt);
+    }
+  }
+  // Rahmen
+  const shadows = [];
+  for (const s of stroke) {
+    if (s.mode === 'Border' || !isText) shadows.push(`0 0 0 ${s.th}px ${rgb(s.col, 1 - s.tr)}`);
+  }
+  if (shadows.length) el.style.boxShadow = shadows.join(',');
+  if (corner) post.push(() => {
+    const r = corner.r[0] * Math.min(el.offsetWidth, el.offsetHeight) + corner.r[1];
+    el.style.borderRadius = r + 'px';
+  });
+  // Bild
+  if (n.img !== undefined && n.img !== '') {
+    const ph = document.createElement('div');
+    ph.style.cssText = `position:absolute;inset:12%;border-radius:20%;background:${rgb(n.ic, 0.35 * (1 - n.it))};`;
+    el.appendChild(ph);
+  }
+  if (n.c === 'ViewportFrame') {
+    el.style.background = 'radial-gradient(circle, rgba(255,255,255,0.35), rgba(0,0,0,0.1))';
+    const lbl = document.createElement('div');
+    lbl.textContent = '3D';
+    lbl.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 14px Montserrat;color:rgba(255,255,255,0.6)';
+    el.appendChild(lbl);
+  }
+  // Text
+  if (isText && n.text !== '') {
+    const t = document.createElement('div');
+    t.className = 't';
+    const f = FONTS[n.font] || ["Montserrat", 600];
+    t.style.fontFamily = f[0] + ", 'Noto Color Emoji', sans-serif";
+    t.style.fontWeight = f[1];
+    let tc = n.tc;
+    if (grad && grad.cols.length) tc = mul(tc, grad.cols[0]);
+    t.style.color = rgb(tc, 1 - n.tt);
+    t.style.justifyContent = n.xa === 'Left' ? 'flex-start' : n.xa === 'Right' ? 'flex-end' : 'center';
+    t.style.alignItems = n.ya === 'Top' ? 'flex-start' : n.ya === 'Bottom' ? 'flex-end' : 'center';
+    t.style.textAlign = n.xa === 'Left' ? 'left' : n.xa === 'Right' ? 'right' : 'center';
+    if (n.wrap || n.scaled) { t.style.whiteSpace = 'pre-wrap'; t.style.overflowWrap = 'anywhere'; }
+    const span = document.createElement('span');
+    span.textContent = n.text;
+    t.appendChild(span);
+    const ctx = stroke.filter(s => s.mode !== 'Border');
+    const ts = [];
+    if (n.stt < 1) { const c = rgb(n.stc, 1 - n.stt); ts.push(`1px 0 ${c}`, `-1px 0 ${c}`, `0 1px ${c}`, `0 -1px ${c}`); }
+    if (ctx.length) { span.style.webkitTextStroke = `${ctx[0].th * 2}px ${rgb(ctx[0].col, 1 - ctx[0].tr)}`; span.style.paintOrder = 'stroke fill'; }
+    if (ts.length) span.style.textShadow = ts.join(',');
+    el.appendChild(t);
+    if (n.scaled) {
+      post.push(() => {
+        let size = Math.max(6, el.clientHeight * 0.9);
+        t.style.fontSize = size + 'px';
+        for (let i = 0; i < 40 && size > 6 && (span.offsetWidth > el.clientWidth + 1 || span.offsetHeight > el.clientHeight + 1); i++) {
+          size *= 0.92; t.style.fontSize = size + 'px';
+        }
+      });
+    } else t.style.fontSize = n.ts + 'px';
+  }
+  // Kinder + Layout
+  const list = kidsOf(n, 'UIListLayout')[0];
+  const grid = kidsOf(n, 'UIGridLayout')[0];
+  const pad = kidsOf(n, 'UIPadding')[0];
+  const autoSized = n.auto && n.auto !== 'None';
+  let container = el;
+  if (list || grid || pad) {
+    container = document.createElement('div');
+    container.style.cssText = autoSized ? 'position:relative;box-sizing:border-box;' : 'position:absolute;inset:0;box-sizing:border-box;';
+    if (pad) container.style.padding = pad.p.map(v => v + 'px').join(' ');
+    el.appendChild(container);
+  }
+  if (list) {
+    container.style.display = 'flex';
+    const row = list.dir === 'Horizontal';
+    container.style.flexDirection = row ? 'row' : 'column';
+    container.style.gap = list.pad[1] + 'px';
+    const main = row ? list.ha : list.va, cross = row ? list.va : list.ha;
+    const m = { Left: 'flex-start', Top: 'flex-start', Center: 'center', Right: 'flex-end', Bottom: 'flex-end' };
+    container.style.justifyContent = m[main] || 'flex-start';
+    container.style.alignItems = m[cross] || 'flex-start';
+  } else if (grid) {
+    container.style.display = 'flex';
+    container.style.flexWrap = 'wrap';
+    container.style.alignContent = 'flex-start';
+    container.style.gap = `${grid.cpad[3]}px ${grid.cpad[1]}px`;
+  }
+  for (const k of (n.k || [])) {
+    if (['UIGradient', 'UIStroke', 'UICorner', 'UIScale', 'UIAspectRatioConstraint', 'UIListLayout', 'UIGridLayout', 'UIPadding'].includes(k.c)) continue;
+    if (grid) { k.size = [0, grid.cell[1], 0, grid.cell[3]]; }
+    build(k, container, (list || grid) ? 'list' : (autoSized ? 'flow' : false));
+  }
+  parentEl.appendChild(el);
+  return el;
+}
+
+window.renderGui = async (data, bg) => {
+  const screen = document.getElementById('screen');
+  screen.innerHTML = '';
+  screen.style.width = data.w + 'px';
+  screen.style.height = data.h + 'px';
+  if (bg) screen.style.background = `url(${bg}) center/cover`;
+  post.length = 0;
+  const guis = data.guis.slice().sort((a, b) => a.order - b.order);
+  for (const g of guis) {
+    const root = document.createElement('div');
+    root.style.cssText = `position:absolute;left:0;right:0;bottom:0;top:${g.inset ? 0 : 58}px;z-index:${g.order};`;
+    for (const k of g.k) build(k, root, false);
+    screen.appendChild(root);
+  }
+  await document.fonts.ready;
+  for (const f of post) f();
+  for (const f of post) f();
+};
+window.ready = true;
+</script></body></html>

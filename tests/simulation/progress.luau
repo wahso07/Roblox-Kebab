@@ -1,58 +1,84 @@
 local Sim = ...
-local check, invoke, state, Config = Sim.check, Sim.invoke, Sim.statef, Sim.Config
+local check, state, Config = Sim.check, Sim.statef, Sim.Config
 local alice = Sim.alice
 local ws = Sim.Workspace
 local plot = ws.KebabPlots.Plot1
--- Bot: bedient Kunden und kauft das guenstigste Verfuegbare (wie ein echter Spieler)
-local function serveAll()
-	for _, sp in plot.Service:GetChildren() do
-		local p = sp:FindFirstChild("ServePrompt")
-		if p and p:GetAttribute("HasCustomer") then
-			alice.Character:PivotTo(Sim.CFrame.new(sp.Position + Sim.Vector3.new(6, 0, 0)))
-			Sim.triggerPrompt(p, alice)
+local SSS = Sim.getService("ServerScriptService")
+local req = Sim.makeEnv(nil).require
+local Data = req(SSS.KebabData)
+local Economy = req(SSS.KebabEconomy)
+local Earners = req(SSS.KebabEarners)
+local data = Data.get(alice)
+-- Bot wie ein echter Spieler: verkauft per E, solange es keinen Manager gibt,
+-- kauft das naechste Feld, sobald es bezahlbar ist, sonst Stufen beim
+-- Geschaeft mit dem besten Verhaeltnis (Mehrverdienst / Preis).
+local function sellByHand()
+	for _, station in plot.Stations:GetChildren() do
+		local prompt = station:FindFirstChild("SellPrompt", true)
+		if prompt and prompt.Enabled and not station:GetAttribute("Running") then
+			alice.Character:PivotTo(Sim.CFrame.new(station.Base.Position + Sim.Vector3.new(9, 3, 0)))
+			Sim.triggerPrompt(prompt, alice)
 		end
 	end
 end
-local function buyCheapest()
-	local st = state()
-	local owned = {}
-	for _, id in st.owned do owned[id] = true end
-	local best, bestCost, kind
-	for _, item in Config.Items do
-		if not owned[item.id] and #Config.missingRequirements(item.requires, owned) == 0 and (not best or item.price < bestCost) then
-			best, bestCost, kind = item.id, item.price, "item"
+local function nextItem()
+	for _, id in Config.PurchaseOrder do
+		if not data.Owned[id] then
+			return Config.ItemsById[id]
 		end
 	end
-	for _, up in Config.Upgrades do
-		local lvl = st.upgrades[up.id] or 0
-		local cost = Config.upgradeCost(up.id, lvl)
-		if cost and #Config.missingRequirements(up.requires, owned) == 0 and cost < (bestCost or math.huge) * 0.6 then
-			best, bestCost, kind = up.id, cost, "upgrade"
+	return nil
+end
+local function buySomething()
+	local item = nextItem()
+	if item and data.Money >= item.price then
+		local ok, message = Economy.purchaseItem(alice, item.id, "pad")
+		check(ok, "buy " .. item.id .. ": " .. tostring(message))
+		return item.id
+	end
+	-- Stufen: bestes Verhaeltnis, aber das naechste Feld nicht aus den Augen verlieren
+	local best, bestRatio = nil, 0
+	for _, earner in Config.Earners do
+		local level = data.Earners[earner.id] or 0
+		local cost = level > 0 and Config.earnerLevelCost(earner.id, level)
+		if cost and cost <= data.Money and (not item or cost < item.price * 0.5) then
+			local gain = earner.value * (Config.levelFactor(level + 1) - Config.levelFactor(level)) / earner.interval
+			if gain / cost > bestRatio then
+				best, bestRatio = earner.id, gain / cost
+			end
 		end
 	end
-	if best and st.money >= bestCost then
-		local r = invoke(kind == "item" and "BuyItem" or "BuyUpgrade", { id = best })
-		check(r.ok, "buy " .. best .. ": " .. tostring(r.message))
-		return best
+	if best then
+		Earners.buyLevels(alice, best, 1)
+		return "level:" .. best
 	end
+	return nil
 end
 local log = {}
-local lastStage = -1
-for t = 1, (Sim.longRun and 40 or 12) * 60 * 2 do -- in 0.5s-Schritten
+local lastItem = nil
+local minutes = Sim.longRun and 40 or 15
+local t0 = Sim.now
+for t = 1, minutes * 60 * 2 do -- in 0.5s-Schritten
 	Sim.advance(0.5, 0.25)
-	if t % 2 == 0 then serveAll() end
-	if t % 4 == 0 then
-		local bought = buyCheapest()
-		if bought then table.insert(log, string.format("%5.0fs %s", Sim.now, bought)) end
-	end
-	local st = alice:GetAttribute("Stage")
-	if st ~= lastStage then
-		print(string.format("  stage %d at %.0fs (%.1f min)", st, Sim.now, Sim.now / 60))
-		lastStage = st
+	sellByHand()
+	for _ = 1, 20 do
+		local bought = buySomething()
+		if not bought then
+			break
+		end
+		if string.sub(bought, 1, 6) ~= "level:" then
+			table.insert(log, string.format("%6.1f min  %s", (Sim.now - t0) / 60, bought))
+			lastItem = bought
+		end
 	end
 end
 local st = state()
-print("after 40 min: money", st.money, "stage", st.stats.stage, "sales", st.sales, "income/s", st.stats.estimatedIncome)
+print(string.format("after %d min: money %s, income/s %s, items %d, last %s", minutes, Config.formatMoney(st.money), Config.formatMoney(alice:GetAttribute("IncomeTotal") or 0), #st.owned, tostring(lastItem)))
 print(table.concat(log, "\n"))
-check(st.stats.stage >= (Sim.longRun and 2 or 1), "stage progress")
+local owned = 0
+for _ in data.Owned do
+	owned += 1
+end
+check(owned >= 12, "steady progress: " .. owned .. " items in " .. minutes .. " min")
+check(data.Owned.employee_1 == true, "first manager within " .. minutes .. " min")
 check(#Sim.errors == 0, "no errors during play")

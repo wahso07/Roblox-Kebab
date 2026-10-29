@@ -14,6 +14,7 @@ lua.globals.set('__API', lua.load(fs.readFileSync(path.join(here,'api.luau'),'ut
 lua.globals.set('SRC', path.resolve(here, '../../src') + '/');
 lua.globals.set('HERE', here + '/');
 lua.globals.set('SCENARIO', process.argv[2] || 'all');
+lua.globals.set('SCENARIO_FILE', process.env.SCENARIO_FILE || 'scenario.luau');
 const t0 = Date.now();
 try {
   const out = lua.execute(fs.readFileSync(path.join(here, process.env.RUNNER || 'runner.luau'), 'utf8'), { name: '@runner' });

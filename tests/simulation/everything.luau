@@ -4,10 +4,10 @@ local alice = Sim.alice
 local plot = Sim.Workspace.KebabPlots.Plot1
 -- Testgeld (nur in der Simulation): direkt im Spielstand
 local Data = Sim.makeEnv(nil).require(Sim.getService("ServerScriptService").KebabData)
-Data.get(alice).Money = 1e9
+Data.get(alice).Money = 1e13
 -- Fehlkauf: Voraussetzung fehlt
 local r = invoke("BuyItem", { id = "empire_monument" })
-check(not r.ok and string.find(r.message, "Benötigt"), "locked item rejected")
+check(not r.ok and string.find(r.message, "Erst") ~= nil, "locked item rejected: " .. tostring(r.message))
 r = invoke("BuyItem", { id = "does_not_exist" })
 check(not r.ok, "unknown item rejected")
 r = invoke("BuyItem", { id = 42 })
@@ -20,19 +20,12 @@ for _ = 1, 30 do
 end
 check(limited >= 15, "rate limit blocks spam (" .. limited .. ")")
 Sim.advance(2)
--- alles in Reihenfolge kaufen
-for pass = 1, 10 do
-	for _, item in Config.Items do
-		local st = state()
-		if not table.find(st.owned, item.id) then
-			local owned = {}
-			for _, id in st.owned do owned[id] = true end
-			if #Config.missingRequirements(item.requires, owned) == 0 then
-				local res = invoke("BuyItem", { id = item.id })
-				check(res.ok, "buy " .. item.id .. " " .. tostring(res.message))
-				Sim.advance(0.3)
-			end
-		end
+-- alles in Reihenfolge kaufen (wie auf den Feldern: immer das naechste)
+for _, id in Config.PurchaseOrder do
+	if not table.find(state().owned, id) then
+		local res = invoke("BuyItem", { id = id })
+		check(res.ok, "buy " .. id .. " " .. tostring(res.message))
+		Sim.advance(0.3)
 	end
 end
 local st = state()
@@ -49,20 +42,30 @@ end
 local workers = 0
 for _, x in plot.Buildings.staff:GetChildren() do if x.Name == "Worker" then workers += 1 end end
 check(workers == st.stats.staff, "visible workers " .. workers .. " == staff " .. st.stats.staff)
-check(#plot.Pads:GetChildren() == 0, "no pads left")
--- Upgrades bis Maximum
-for _, up in Config.Upgrades do
-	for _ = 1, up.maxLevel do invoke("BuyUpgrade", { id = up.id }) Sim.advance(0.15) end
-	r = invoke("BuyUpgrade", { id = up.id })
-	check(not r.ok, "upgrade max " .. up.id)
-end
+check(#plot.Pads:GetChildren() == 0, "no pads left after buying everything")
+check(#plot.Stations:GetChildren() == #Config.Earners, "one station per business")
 local parts = 0
 for _, x in plot:GetDescendants() do if Sim.isA(x.ClassName, "BasePart") then parts += 1 end end
 print("parts on full plot:", parts)
 -- Lieferwagen fahren eine Tour und bringen Bonus
 local truck = plot.Buildings.dock:FindFirstChild("Truck1")
+-- erst warten, bis der Wagen eingeparkt ist (er kann gerade auf Tour sein)
+local SSS = Sim.getService("ServerScriptService")
+local Plots = Sim.makeEnv(nil).require(SSS.KebabPlots)
+local Customers = Sim.makeEnv(nil).require(SSS.KebabCustomers)
+local parking = Plots.getFrame(1):PointToWorldSpace(Customers.TruckParking.truck_1)
+local function atParking()
+	local p = truck.PrimaryPart.Position
+	return Sim.Vector3.new(p.X - parking.X, 0, p.Z - parking.Z).Magnitude < 3
+end
+for _ = 1, 160 do
+	if truck.Parent and atParking() then
+		break
+	end
+	Sim.advance(0.5, 0.25)
+end
+check(atParking(), "truck parked at the dock before the tour test")
 local start = truck.PrimaryPart.Position
-local moneyBefore = state().money
 local maxDist = 0
 local returned = false
 for _ = 1, 140 do
@@ -78,13 +81,12 @@ check(maxDist > 300, "truck drove a tour")
 check(returned, "truck back at dock")
 -- Rumpfteile folgen dem Root
 check((truck.Cargo.Position - truck.PrimaryPart.Position).Magnitude < 10, "truck parts welded")
-local delivered = false
-for _, entry in Sim.remoteLog do
-	if entry.remote == "Notify" and string.find(entry.args[1].text, "Lieferauftrag") then delivered = true end
-end
-check(delivered, "delivery bonus notified")
--- Mitarbeiter bedienen automatisch
+-- Manager: alle Geschaefte verdienen automatisch
 local salesBefore = state().sales
+local moneyBefore2 = state().money
 Sim.advance(60, 0.25)
-check(state().sales > salesBefore + 5, "staff serve customers automatically (" .. (state().sales - salesBefore) .. ")")
+check(state().sales > salesBefore + 30, "stand sells automatically (" .. (state().sales - salesBefore) .. ")")
+check(state().money > moneyBefore2, "automatic income while idle")
 check(#Sim.errors == 0, "no runtime errors after buying everything")
+-- Stationen/Felder frei von Gebaeuden (alles ist jetzt gebaut)
+__load(HERE .. "geometry_idle.luau", nil)(Sim)
