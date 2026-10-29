@@ -584,15 +584,26 @@ function NumberSequence.new(a, b)
 	assert(a[1].Time == 0 and a[#a].Time == 1, "NumberSequence must start at 0 and end at 1")
 	return setmetatable({ Keypoints = a }, NS)
 end
+local ColorSequenceKeypoint = {}
+local CSK = makeSimpleCtor("ColorSequenceKeypoint", { "Time", "Value" })
+function ColorSequenceKeypoint.new(t, c)
+	assert(type(t) == "number" and mtype(c) == "Color3", "ColorSequenceKeypoint expects number, Color3")
+	return setmetatable({ Time = t, Value = c }, CSK)
+end
 local ColorSequence = {}
 local CS = makeSimpleCtor("ColorSequence", { "Keypoints" })
 function ColorSequence.new(a, b)
-	assert(mtype(a) == "Color3" or type(a) == "table", "ColorSequence.new expects Color3")
+	if type(a) == "table" and mtype(a) ~= "Color3" then
+		assert(#a >= 2 and a[1].Time == 0 and a[#a].Time == 1, "ColorSequence must start at 0 and end at 1")
+		return setmetatable({ Keypoints = a }, CS)
+	end
+	assert(mtype(a) == "Color3", "ColorSequence.new expects Color3")
 	if b ~= nil then
 		assert(mtype(b) == "Color3", "ColorSequence second arg Color3")
 	end
-	return setmetatable({ Keypoints = { a, b or a } }, CS)
+	return setmetatable({ Keypoints = { ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(1, b or a) } }, CS)
 end
+Sim.ColorSequenceKeypoint = ColorSequenceKeypoint
 local TweenInfo = {}
 local TI = makeSimpleCtor("TweenInfo", { "Time" })
 function TweenInfo.new(time, style, direction, repeats, reverses, delay)

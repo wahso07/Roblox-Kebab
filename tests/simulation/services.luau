@@ -771,6 +771,7 @@ local function makeEnv(scriptInst)
 		NumberSequence = Sim.NumberSequence,
 		NumberSequenceKeypoint = Sim.NumberSequenceKeypoint,
 		ColorSequence = Sim.ColorSequence,
+		ColorSequenceKeypoint = Sim.ColorSequenceKeypoint,
 		TweenInfo = Sim.TweenInfo,
 		task = Sim.task,
 		typeof = Sim.typeof,

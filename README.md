@@ -289,3 +289,35 @@ npm run balance   # Wirtschafts-Simulation (Zeit bis zu jeder Stufe)
 | Keine UI sichtbar | `KebabClient` muss ein **LocalScript** sein (nicht Script) in `StarterPlayerScripts` oder `StarterGui`. |
 | Premium-Käufe „nicht verfügbar“ | IDs in `KebabConfig` sind noch `0` (Abschnitt 7). |
 | Berge erscheinen erst nach ein paar Sekunden | Normal: das Terrain wird beim Serverstart im Hintergrund erzeugt. |
+
+---
+
+## 12. Eier und Haustiere (3D-Modelle)
+
+| Eier | Tiere aus dem Goldenen Döner-Ei |
+|---|---|
+| ![](build/eier/vorschau/alle.png) | ![](build/tiere/vorschau/Ei5_Tiere.png) |
+
+Fünf Eier mit je fünf Tieren – je höher das Ei, desto größer und krasser (Neon, Feuer, Partikel, Licht).
+Die Eier **drehen sich im Spiel von selbst** (HingeConstraint-Motor am Sockel, kein Script) – in Studio
+erst nach **Play** sichtbar.
+
+| Ei | Tiere (Seltenheit) |
+|---|---|
+| Fladenbrot-Ei | Küken (G), Hase (G), Katze (U), Hund (U), Schaf (S) |
+| Gewürz-Ei | Fuchs (G), Waschbär (G), Pinguin (U), Eule (S), Panda (E) |
+| Grill-Ei | Wolf (G), Krokodil (U), Gorilla (S), Tiger (E), Feuer-Fuchs (L) |
+| Lava-Ei | Lava-Echse (S), Eis-Wolf (S), Schatten-Panther (E), Kristall-Hirsch (L), Phönix (L) |
+| Goldenes Döner-Ei | Goldener Löwe (E), Einhorn (L), Kraken (L), Drache (M), Döner-Drache (Geheim) |
+
+**Einfügen in Studio:** `build/eier/KebabEier.rbxmx` bzw. `build/tiere/KebabTiere.rbxmx` herunterladen →
+Rechtsklick auf *Workspace* → *Aus Datei einfügen…* (oder Datei ins Studio-Fenster ziehen).
+Einzelne Modelle liegen daneben (z. B. `build/tiere/Drache.rbxmx`). Alternativ den Code aus
+`build/eier/KebabEier.luau` / `build/tiere/KebabTiere.luau` in die **Befehlsleiste** einfügen.
+
+Jedes Tier hat eine unsichtbare, verankerte **Wurzel** (PrimaryPart); alle Teile sind daran festgeschweißt –
+ein Haustier-Script muss später nur die Wurzel bewegen. Die Namensschilder über den Tieren sind nur zur Ansicht.
+
+**Ändern:** Quelltext in `modelle/` (`Bau.luau` Baukasten, `Eier.luau`, `Tiere.luau`), danach
+`python3 tools/build_modelle.py` – baut die Modelle in der Simulation, prüft sie (Welds, Drehachse, NaN)
+und schreibt `.rbxmx`, Befehlsleisten-Code und Vorschaubilder neu.

@@ -1,0 +1,69 @@
+<!doctype html><html><body style="margin:0"><canvas id="c" width="1600" height="1000"></canvas>
+<script type="module">
+// Vorschau der Modelle (nur zur Kontrolle – Partikel, Feuer und Schilder fehlen hier)
+import * as THREE from './three.module.js';
+import { RoomEnvironment } from './RoomEnvironment.js';
+const teile = await (await fetch('./szene.json')).json();
+const r = new THREE.WebGLRenderer({canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true});
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.9; r.outputColorSpace = THREE.SRGBColorSpace;
+const s = new THREE.Scene();
+s.background = new THREE.Color(0x232c44);
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+s.add(new THREE.HemisphereLight(0xffffff, 0x334455, 0.7));
+const sonne = new THREE.DirectionalLight(0xffffff, 1.6); sonne.position.set(-30, 60, -50); s.add(sonne);
+const boden = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshStandardMaterial({color: 0x39445f, roughness: 0.95}));
+boden.rotation.x = -Math.PI / 2; boden.position.y = -0.01; s.add(boden);
+function keil() { // Roblox-WedgePart: Schräge von hinten oben nach vorne unten (vorne = -Z)
+  const g = new THREE.BufferGeometry();
+  const P = [[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5],[-.5,.5,.5],[.5,.5,.5]];
+  const F = [[0,2,1],[0,3,2],[3,5,2],[3,4,5],[0,1,5],[0,5,4],[0,4,3],[1,2,5]];
+  const pos = [];
+  for (const f of F) for (const i of f) pos.push(...P[i]);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+const G = { Block: new THREE.BoxGeometry(1,1,1), Ball: new THREE.SphereGeometry(0.5,32,20), Ell: new THREE.SphereGeometry(0.5,40,28),
+  Cylinder: new THREE.CylinderGeometry(0.5,0.5,1,40).rotateZ(Math.PI/2), WedgePart: keil() };
+const farbe = f => new THREE.Color().setRGB(f[0]/255, f[1]/255, f[2]/255, THREE.SRGBColorSpace);
+const mats = new Map();
+function mat(p) {
+  const k = [p.f, p.m, p.t, p.r].join();
+  if (mats.has(k)) return mats.get(k);
+  const m = p.m, metall = m === 'Foil' || m === 'Metal';
+  const mt = new THREE.MeshStandardMaterial({ color: farbe(p.f),
+    roughness: m === 'Foil' ? 0.22 : metall ? 0.38 : m === 'Glass' || m === 'Ice' ? 0.08 : m === 'SmoothPlastic' ? 0.42 : 0.82,
+    metalness: metall ? 0.85 : 0, transparent: p.t > 0 || m === 'Glass' || m === 'ForceField',
+    opacity: (1 - p.t) * (m === 'Glass' ? 0.8 : m === 'ForceField' ? 0.5 : 1),
+    emissive: m === 'Neon' ? farbe(p.f) : 0x000000, emissiveIntensity: m === 'Neon' ? 1.5 : 0, depthWrite: !(p.t > 0.5) });
+  mats.set(k, mt); return mt;
+}
+const modelle = [], meshes = [];
+for (const p of teile) {
+  if (p.k === 'Modell') { modelle.push(p); continue; }
+  if (p.k === 'Licht') { const L = new THREE.PointLight(farbe(p.f), p.b * 10, p.w * 1.2); L.position.set(...p.p); s.add(L); continue; }
+  const geo = p.e ? G.Ell : (G[p.k] || G.Block);
+  const mesh = new THREE.Mesh(geo, mat(p)); mesh.matrixAutoUpdate = false;
+  const [x,y,z,a,b,c,d,e,f,g,h,i] = p.c, [sx,sy,sz] = p.s;
+  const M = new THREE.Matrix4().set(a,b,c,x, d,e,f,y, g,h,i,z, 0,0,0,1);
+  let S;
+  if (p.e || p.k === 'Block' || p.k === 'WedgePart') S = new THREE.Matrix4().makeScale(sx,sy,sz);
+  else if (p.k === 'Ball') { const k = Math.min(sx,sy,sz); S = new THREE.Matrix4().makeScale(k,k,k); }
+  else { const k = Math.min(sy,sz); S = new THREE.Matrix4().makeScale(sx,k,k); }
+  mesh.matrix.multiplyMatrices(M, S); s.add(mesh); meshes.push([mesh, x, y, z]);
+}
+const cam = new THREE.PerspectiveCamera(30, 1.6, 0.1, 3000);
+window.modelle = modelle;
+// Kamera schräg von vorne (vorne = -Z) auf den Bereich lo..hi
+window.foto = (lo, hi, w, h, kipp, nurBereich) => {
+  for (const [m, x, y, z] of meshes) m.visible = !nurBereich ||
+    (x > lo[0] - 3 && x < hi[0] + 3 && z > lo[2] - 3 && z < hi[2] + 3);
+  r.setSize(w, h, false); cam.aspect = w / h;
+  const c = new THREE.Vector3().addVectors(new THREE.Vector3(...lo), new THREE.Vector3(...hi)).multiplyScalar(0.5);
+  const gr = new THREE.Vector3().subVectors(new THREE.Vector3(...hi), new THREE.Vector3(...lo));
+  const radius = Math.max(gr.x / cam.aspect, gr.y, gr.z * 0.9) * 0.5 + 1.5;
+  const dist = radius / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 1.1;
+  const dir = new THREE.Vector3(0.45, kipp ?? 0.35, -1).normalize();
+  cam.position.copy(c).addScaledVector(dir, dist); cam.lookAt(c); cam.updateProjectionMatrix();
+  r.render(s, cam);
+};
+window.bereit = true;
+</script></body></html>
