@@ -788,7 +788,7 @@ function Panels.build(ctx)
 	end
 
 	---------------------------------------------------------------------------
-	-- REBIRTH (Investoren) – geprueft und ausgefuehrt wird auf dem Server
+	-- REBIRTH (x2 je Rebirth) – geprueft und ausgefuehrt wird auf dem Server
 	---------------------------------------------------------------------------
 	do
 		local panel = createPanel("Rebirth", "Rebirth", "🔁", T.Purple)
@@ -803,32 +803,37 @@ function Panels.build(ctx)
 				label({ Text = "Wird geladen …", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 40), Parent = view })
 				return
 			end
-			-- Kopf: aktuelle Investoren
-			local top = new("Frame", { Name = "Investors", Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = T.Purple, Parent = view }, {
-				Kit.corner(16), Kit.outline(3), Kit.gradient(Kit.lighten(T.Purple, 0.1), Kit.darken(T.Purple, 0.3)),
-			})
-			Kit.iconCircle(top, "🤝", Color3.fromRGB(235, 238, 248), 80, UDim2.new(0, 14, 0.5, -40))
-			label({ Text = string.format("%s Investoren", Config.formatNumber(info.investors)), Font = Kit.TitleFont, TextSize = 30, Size = UDim2.new(1, -110, 0, 40), Position = UDim2.fromOffset(100, 18), Parent = top })
-			label({ Text = string.format("+%s %% auf alle Geschäfte  ·  %d Rebirths", Config.formatNumber(info.bonusPct), info.rebirths), Font = Kit.BoldFont, TextSize = 20, TextColor3 = Color3.fromRGB(255, 240, 150), Size = UDim2.new(1, -110, 0, 30), Position = UDim2.fromOffset(100, 64), Parent = top })
-			-- Was der Rebirth bringt
-			local gainText = if info.gain > 0
-				then string.format("Rebirth jetzt: +%s Investoren  →  +%s %% auf alles", Config.formatNumber(info.gain), Config.formatNumber(info.bonusAfterPct))
-				else "Noch keine neuen Investoren – verdiene weiter!"
-			label({ Name = "Gain", Text = gainText, Font = Kit.TitleFont, TextSize = 22, TextColor3 = if info.gain > 0 then T.Money else T.Text, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 32), Position = UDim2.fromOffset(0, 154), Parent = view })
-			local _, setProgress = Kit.progressBar(view, UDim2.new(0.5, -260, 0, 200), UDim2.fromOffset(520, 26), T.Purple)
-			local previous = Config.Rebirth.divisor * ((info.investors + info.gain) ^ (1 / Config.Rebirth.power))
-			local span = math.max(1, info.nextInvestorAt - previous)
-			setProgress((info.lifetime - previous) / span, "nächster Investor bei " .. Config.formatMoney(info.nextInvestorAt) .. " Gesamteinkommen")
+			-- Kopf: jetziger Multiplikator  ->  Multiplikator nach dem Rebirth
+			local function multCard(name: string, x: number, title: string, value: number, color: Color3)
+				local cardFrame = new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, x, 0, 10), Size = UDim2.fromOffset(250, 130), BackgroundColor3 = color, Parent = view }, {
+					Kit.corner(18), Kit.outline(3), Kit.gradient(Kit.lighten(color, 0.12), Kit.darken(color, 0.3)),
+				})
+				label({ Text = title, Font = Kit.BoldFont, TextSize = 18, TextColor3 = Color3.fromRGB(255, 240, 200), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 10), Parent = cardFrame })
+				label({ Name = "Value", Text = "×" .. Config.formatNumber(value), Font = Kit.TitleFont, TextSize = 64, Outline = 4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 74), Position = UDim2.fromOffset(0, 40), Parent = cardFrame })
+				return cardFrame
+			end
+			multCard("Now", -160, "Jetzt", info.multiplier, T.Blue)
+			multCard("After", 160, "Nach dem Rebirth", info.nextMultiplier, T.Purple)
+			label({ Text = "➜", Font = Kit.TitleFont, TextSize = 48, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(60, 60), Position = UDim2.new(0.5, 0, 0, 45), Parent = view })
+			-- Voraussetzung: in diesem Durchgang verdienen
 			label({
-				Text = "Beim Rebirth startest du neu (Geld, Gebäude und Geschäftsstufen). Du behältst Investoren, Pets, Level, Aufgaben und den Tagesbonus.",
-				TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -40, 0, 44), Position = UDim2.fromOffset(20, 244), Parent = view,
+				Name = "Gain",
+				Text = if info.ready then "✅ Rebirth bereit – alle Geschäfte verdienen danach doppelt so viel!" else string.format("Verdiene %s in diesem Durchgang", Config.formatMoney(info.cost)),
+				Font = Kit.TitleFont, TextSize = 21, TextColor3 = if info.ready then T.Money else T.Text,
+				TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 154), Parent = view,
+			})
+			local _, setProgress = Kit.progressBar(view, UDim2.new(0.5, -260, 0, 192), UDim2.fromOffset(520, 26), T.Purple)
+			setProgress(info.earned / math.max(1, info.cost), Config.formatMoney(math.min(info.earned, info.cost)) .. " / " .. Config.formatMoney(info.cost))
+			label({
+				Text = "Beim Rebirth startest du neu (Geld, Gebäude und Geschäftsstufen). Du behältst den Multiplikator, Pets, Level, Aufgaben und den Tagesbonus. Jeder weitere Rebirth braucht mehr Einnahmen.",
+				TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -40, 0, 44), Position = UDim2.fromOffset(20, 232), Parent = view,
 			})
 			Kit.button({
 				Name = "DoRebirth",
 				Text = if confirming then "Ja, Rebirth jetzt!" else "🔁 Rebirth",
 				TextSize = 24,
 				Color = if confirming then T.Red else T.Purple,
-				Enabled = info.gain > 0,
+				Enabled = info.ready,
 				AnchorPoint = Vector2.new(0.5, 0),
 				Size = UDim2.fromOffset(320, 72),
 				Position = UDim2.new(0.5, 0, 0, 312),

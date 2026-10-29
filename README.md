@@ -30,10 +30,12 @@ du musst in Studio nichts von Hand bauen, sondern nur die Scripts an die richtig
 | **HUD direkt nach dem Tutorial** | **HUD nach ein paar Minuten** | **Anzeigen über den Stationen** |
 |---|---|---|
 | ![](docs/bilder/19_ui_hud.png) | ![](docs/bilder/20_ui_hud_fortschritt.png) | ![](docs/bilder/21_stations_anzeigen.png) |
-| **Grundstück mit Stationen und Kauf-Feldern** | **Rebirth mit Investoren** | **Offline-Einnahmen** |
+| **Grundstück mit Stationen und Kauf-Feldern** | **🆕 Rebirth: ×2 je Rebirth** | **Offline-Einnahmen** |
 | ![](docs/bilder/24_grundstueck_stationen.png) | ![](docs/bilder/22_ui_rebirth.png) | ![](docs/bilder/23_ui_offline.png) |
 | **Shop (Game Passes)** | **Pets & Eier** | **Tagesbonus** |
 | ![](docs/bilder/15_ui_shop.png) | ![](docs/bilder/25_ui_pets.png) | ![](docs/bilder/17_ui_tagesbonus.png) |
+| **🆕 Echter Eingang: Profiküche** | **🆕 Begehbare Lobby der Zentrale** | **🆕 Seiteneingang Laden/Restaurant** |
+| ![](docs/bilder/26_eingang_kueche.png) | ![](docs/bilder/27_eingang_zentrale.png) | ![](docs/bilder/28_eingang_laden.png) |
 
 > **🆕 Zu den UI-Bildern:** Sie sind **keine Roblox-Screenshots**. Der Hintergrund ist ein 3D-Bild aus der Simulation (die schwebenden Stations-Anzeigen sind dort nicht zu sehen, deshalb sind sie als eigenes Bild gerendert). Ein eigenes Werkzeug (`tests/simulation/guiexport.luau` + `uirender.html`) liest die **echten** UI-Objekte aus der Simulation aus (Positionen, Größen, Farben, Verläufe, Konturen, Texte) und baut sie im Browser nach – inklusive der Roblox-Regel, dass ein Farbverlauf die Hintergrund- und Textfarbe **multipliziert**. 3D-Vorschauen (ViewportFrames) erscheinen dort nur als „3D“-Platzhalter, Schriften sind Fredoka One/Montserrat statt der Roblox-Originale.
 
@@ -80,7 +82,8 @@ du musst in Studio nichts von Hand bauen, sondern nur die Scripts an die richtig
 | **🆕 Kaufen nur auf runden Bodenplatten** | Alles wird gekauft, indem du dich auf ein **rundes Feld am Boden** stellst – alle 40 Felder liegen jetzt auf **deinem Grundstück** und erscheinen **nacheinander** (immer die nächsten 4). Stufen kaufst du auf dem Feld der jeweiligen **Station** (draufbleiben = weiter kaufen, immer schneller). Feld-Knopf **grün = kaufbar**, **rot = Geld fehlt** (wackelt, mit Fehlbetrag). Fremde Felder sind wirkungslos. |
 | **🆕 Neuer Look (bunter, kräftiger)** | UI im Cartoon-Stil wie in den Beispielbildern: **dicke schwarze Konturen**, kräftige Farbverläufe, runde Schrift (Fredoka One) mit Umriss, **quadratische Menü-Kacheln** mit großem Symbol, Karten in der Farbe ihrer Kategorie, grüne/blaue 3D-Knöpfe mit Glanz, rotes ✕. Welt: kräftigeres Gras und Wasser, **farbige Dächer** (statt grau), Pastell-Fassaden, **bunte Blütenbäume** (rosa, gold, orange), klarere Luft, stärkere Farbsättigung und etwas Bloom. |
 | **Kunden** | NPC-Kunden kommen weiterhin über den Gehweg, stellen sich an und werden automatisch bedient – 🆕 **nur noch als Deko**; das Geld kommt aus den Geschäften (Abschnitt 7). |
-| **🆕 Wirtschaft (Idle-Tycoon)** | Geld nur serverseitig; **8 Geschäfte** mit Stufen (bis 500), Durchläufe von 1–16 s, Verdopplung alle 25 Stufen; 40 Kauf-Felder (Geschäft freischalten, ×2/×3/×5-Multiplikatoren, Manager, Monument ×2 auf alles); **Rebirth mit Investoren** (+2 % je Investor); **Offline-Einnahmen** (50 %, max. 4 h). Dazu XP & Level (+1 % pro Level, max. +20 %) und **Pet-Multiplikator** (additiv, max. ×12). Die alten 6 Upgrade-Linien und Lieferwagen-Boni entfallen. |
+| **🆕 Wirtschaft (Idle-Tycoon)** | Geld nur serverseitig; **8 Geschäfte** mit Stufen (bis 500), Durchläufe von 1–16 s, Verdopplung alle 25 Stufen; 40 Kauf-Felder (Geschäft freischalten, ×2/×3/×5-Multiplikatoren, Manager, Monument ×2 auf alles); **Rebirth mit ×2-Multiplikator** (jeder Rebirth verdoppelt alles: ×2, ×4, ×8 …); **Offline-Einnahmen** (50 %, max. 4 h). Dazu XP & Level (+1 % pro Level, max. +20 %) und **Pet-Multiplikator** (additiv, max. ×12). Die alten 6 Upgrade-Linien und Lieferwagen-Boni entfallen. |
+| **🆕 Echte Eingänge** | Alle Gebäude mit Wänden haben jetzt eine **echte Öffnung in der Wand** (vorher hingen die Schiebetüren vor einer geschlossenen Wand bzw. Glasfront): Küche, Drive-In, Kühlhaus, Produktion, Fabrik, Verpackung, Lagerhalle, Laderampe, Lieferzentrale, Filialen, Großfabrik, Laden/Restaurant (Seiteneingang) und der Kiosk (Personaleingang). Die **Zentrale** hat im Erdgeschoss eine **begehbare Lobby** mit Empfangstresen, Logo-Wand, Sofas und Pflanzen. Die Glas-Schiebetüren gehen auf, wenn jemand davorsteht, und haben keine Kollision; Rahmen aus zwei Pfosten und Sturz, Sockel und Fensterbank sind an der Tür unterbrochen. Ein Test prüft für jeden Eingang einen freien Laufweg von draußen bis 6 Studs ins Innere. |
 | **Mitarbeiter** | Mitarbeiter-Felder sind jetzt **Manager**: sie lassen ein Geschäft automatisch laufen. Die Figuren arbeiten sichtbar auf dem Grundstück weiter (Theke, Küche, Fabrik …). Das Team-Menü wurde entfernt, um die UI schlank zu halten. |
 | **Quests (neu)** | 23 Meilensteine (langfristig) + 5 wiederholbare Aufgaben, Fortschrittsbalken, „Abholen“-Knopf, Abzeichen am Menüknopf, Meldung bei Erfüllung. Siehe Abschnitt 8. |
 | **Quiz (neu)** | 36 Fragen (leicht/mittel/schwer) zu Döner, Kochen, Wirtschaft und Allgemeinwissen, Multiple Choice, sofortige Rückmeldung mit Erklärung, Belohnung Geld + XP, Cooldown. Siehe Abschnitt 8. |
@@ -114,7 +117,7 @@ ServerScriptService
 ├── KebabPlots             (ModuleScript)  Grundstücke, Kauf-Felder (nur die nächsten 4), Stationen, Wiederherstellung
 ├── KebabEconomy           (ModuleScript)  Geld, XP, Käufe der Felder, Boni, Zustand für den Client
 ├── KebabEarners 🆕        (ModuleScript)  Geschäfte: Stationen, Durchläufe, Stufen (Feld), Manager, Offline-Einnahmen
-├── KebabRebirth 🆕        (ModuleScript)  Rebirth mit Investoren
+├── KebabRebirth 🆕        (ModuleScript)  Rebirth: ×2 je Rebirth, steigende Voraussetzung
 ├── KebabCustomers         (ModuleScript)  Kunden-NPCs und Lieferwagen (nur noch Deko)
 ├── KebabTutorial          (ModuleScript)  Tutorial-Schritte, Start am ersten Feld, Startbonus
 ├── KebabAmbient           (ModuleScript)  Marktbesucher rund um den Brunnen
@@ -155,7 +158,7 @@ Mit der fertigen Place-Datei oder Rojo (Abschnitt 4) liegt alles automatisch ric
 
 | Name in Studio | Typ | Ort | Datei im Repository | Zeilen |
 |---|---|---|---|---|
-| `KebabConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabConfig.luau`](src/ReplicatedStorage/KebabConfig.luau) | 900 |
+| `KebabConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabConfig.luau`](src/ReplicatedStorage/KebabConfig.luau) | 905 |
 | `KebabPetConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabPetConfig.luau`](src/ReplicatedStorage/KebabPetConfig.luau) | 184 |
 | `KebabQuestConfig` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabQuestConfig.luau`](src/ReplicatedStorage/KebabQuestConfig.luau) | 116 |
 | `KebabPetModels` | ModuleScript | ReplicatedStorage | [`src/ReplicatedStorage/KebabPetModels.luau`](src/ReplicatedStorage/KebabPetModels.luau) | 778 |
@@ -166,12 +169,12 @@ Mit der fertigen Place-Datei oder Rojo (Abschnitt 4) liegt alles automatisch ric
 | `KebabLayout` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabLayout.luau`](src/ServerScriptService/KebabLayout.luau) | 269 |
 | `KebabParts` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabParts.luau`](src/ServerScriptService/KebabParts.luau) | 357 |
 | `KebabWorld` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabWorld.luau`](src/ServerScriptService/KebabWorld.luau) | 1162 |
-| `KebabStructures` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabStructures.luau`](src/ServerScriptService/KebabStructures.luau) | 1343 |
+| `KebabStructures` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabStructures.luau`](src/ServerScriptService/KebabStructures.luau) | 1460 |
 | `KebabPlots` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabPlots.luau`](src/ServerScriptService/KebabPlots.luau) | 607 |
 | `KebabEconomy` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabEconomy.luau`](src/ServerScriptService/KebabEconomy.luau) | 452 |
 | `KebabCustomers` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabCustomers.luau`](src/ServerScriptService/KebabCustomers.luau) | 976 |
-| `KebabEarners` 🆕 | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabEarners.luau`](src/ServerScriptService/KebabEarners.luau) | 481 |
-| `KebabRebirth` 🆕 | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabRebirth.luau`](src/ServerScriptService/KebabRebirth.luau) | 82 |
+| `KebabEarners` 🆕 | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabEarners.luau`](src/ServerScriptService/KebabEarners.luau) | 480 |
+| `KebabRebirth` 🆕 | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabRebirth.luau`](src/ServerScriptService/KebabRebirth.luau) | 77 |
 | `KebabTutorial` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabTutorial.luau`](src/ServerScriptService/KebabTutorial.luau) | 242 |
 | `KebabAmbient` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabAmbient.luau`](src/ServerScriptService/KebabAmbient.luau) | 224 |
 | `KebabMonetization` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabMonetization.luau`](src/ServerScriptService/KebabMonetization.luau) | 156 |
@@ -183,11 +186,11 @@ Mit der fertigen Place-Datei oder Rojo (Abschnitt 4) liegt alles automatisch ric
 | `KebabMaterials` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabMaterials.luau`](src/ServerScriptService/KebabMaterials.luau) | 114 |
 | `KebabData` | ModuleScript | ServerScriptService | [`src/ServerScriptService/KebabData.luau`](src/ServerScriptService/KebabData.luau) | 577 |
 | `KebabUIKit` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabUIKit.luau`](src/StarterPlayerScripts/KebabUIKit.luau) | 408 |
-| `KebabPanels` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabPanels.luau`](src/StarterPlayerScripts/KebabPanels.luau) | 947 |
+| `KebabPanels` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabPanels.luau`](src/StarterPlayerScripts/KebabPanels.luau) | 952 |
 | `KebabHatch` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabHatch.luau`](src/StarterPlayerScripts/KebabHatch.luau) | 569 |
 | `KebabFX` | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabFX.luau`](src/StarterPlayerScripts/KebabFX.luau) | 1224 |
 | `KebabEarnerBoards` 🆕 | ModuleScript | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabEarnerBoards.luau`](src/StarterPlayerScripts/KebabEarnerBoards.luau) | 208 |
-| `KebabClient` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabClient.client.luau`](src/StarterPlayerScripts/KebabClient.client.luau) | 1210 |
+| `KebabClient` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabClient.client.luau`](src/StarterPlayerScripts/KebabClient.client.luau) | 1222 |
 | `KebabWorldFX` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabWorldFX.client.luau`](src/StarterPlayerScripts/KebabWorldFX.client.luau) | 1103 |
 | `KebabPetFollow` | **LocalScript** | StarterPlayer › StarterPlayerScripts | [`src/StarterPlayerScripts/KebabPetFollow.client.luau`](src/StarterPlayerScripts/KebabPetFollow.client.luau) | 463 |
 
@@ -267,7 +270,7 @@ So arbeitet das Spiel dabei:
 
 **Ablauf:** Begrüßung → „Los geht's!“ → aufs erste Feld treten (**Erster Dönerstand, $10**) → am Stand erscheint eine **Station** mit Anzeige → **Taste E** (bzw. Antippen) startet einen Verkauf, der Balken läuft 1 s, dann gibt es Geld (+ einmalig $25 Startbonus) → **auf das runde Feld der Station stellen**: solange du drauf stehst, wird Stufe um Stufe gekauft (erst langsam, dann immer schneller: 0,5 s → 0,1 s) → die nächsten Kauf-Felder (immer nur **4 gleichzeitig sichtbar**, in fester Reihenfolge) bringen neue Geschäfte, Multiplikatoren und **Manager**. Mit Manager läuft ein Geschäft **automatisch**, auch während du woanders bist.
 
-**Geschäfte:** Jeder Durchlauf bringt *Verdienst = Grundwert × Stufe × 2^(Stufe ÷ 25) × Multiplikatoren der Felder × Bonus (Level, Pets, Investoren)*. Alle 25 Stufen verdoppelt sich der Wert (Meldung „⚡ Verdienst verdoppelt!“). Stufenpreis = Grundpreis × 1,12^(Stufe − 1), höchstens Stufe 500.
+**Geschäfte:** Jeder Durchlauf bringt *Verdienst = Grundwert × Stufe × 2^(Stufe ÷ 25) × Multiplikatoren der Felder × Bonus (Level, Pets, Rebirth-Multiplikator)*. Alle 25 Stufen verdoppelt sich der Wert (Meldung „⚡ Verdienst verdoppelt!“). Stufenpreis = Grundpreis × 1,12^(Stufe − 1), höchstens Stufe 500.
 
 | # | Geschäft | Dauer | Verdienst Stufe 1 | Preis Stufe 2 | freigeschaltet durch | Manager |
 |---|---|---|---|---|---|---|
@@ -323,7 +326,21 @@ So arbeitet das Spiel dabei:
 | 39 | Großfabrik | $110B | ×5 Verdienst Döner-Konzern |
 | 40 | Goldenes Döner-Monument | $230B | ×2 alle Geschäfte |
 
-**Rebirth (🔁 links im Menü):** Aus dem gesamten Geschäftseinkommen ergeben sich **Investoren = ⌊(Einkommen ÷ 100 Mio.)^0,5⌋**. Beim Rebirth bekommst du die neuen Investoren, jeder bringt **dauerhaft +2 %** auf alle Geschäfte. Zurückgesetzt werden Geld, Felder/Gebäude und Stufen; Pets, Level, Aufgaben, Tagesbonus und Einstellungen bleiben. Doppelte Sicherheitsabfrage („Ja, Rebirth jetzt!“), alles wird auf dem Server geprüft.
+**Rebirth (🔁 links im Menü):** 🆕 **Jeder Rebirth verdoppelt dauerhaft den Verdienst aller Geschäfte** – ×2 nach dem ersten, ×4 nach dem zweiten, ×8 nach dem dritten usw. Voraussetzung: im aktuellen Durchgang mit Geschäften **$2 Mrd.** verdient haben; jeder weitere Rebirth braucht **60-mal so viel** ($120 Mrd., $7,2 Bio., …). Zurückgesetzt werden Geld, Felder/Gebäude und Stufen; Multiplikator, Pets, Level, Aufgaben, Tagesbonus und Einstellungen bleiben. Das Fenster zeigt groß „Jetzt ×4 ➜ Nach dem Rebirth ×8“ und den Fortschritt; die Kachel bekommt ein rotes Abzeichen, sobald der Rebirth bereit ist. Doppelte Sicherheitsabfrage („Ja, Rebirth jetzt!“), alles wird auf dem Server geprüft.
+
+**Lohnt sich der Rebirth?** Simulation (`npm run balance`, ohne Eier, der Bot macht den Rebirth sofort, wenn er bereit ist):
+
+| Durchgang | Multiplikator | Voraussetzung | Dauer |
+|---|---|---|---|
+| 1 | ×1 | $2 Mrd. | 29 min |
+| 2 | ×2 | $120 Mrd. | 28 min |
+| 3 | ×4 | $7,2 Bio. | 25 min |
+| 4 | ×8 | $432 Bio. | 12 min |
+| 5 | ×16 | $25,9 Billiarden | 14 min |
+| 6 | ×32 | $1,56 Trillionen | 67 min |
+| 7 | ×64 | $93 Trillionen | > 4 h (Langzeitziel) |
+
+Mit jedem Rebirth kommst du deutlich weiter, und die ersten Geschäfte sind viel schneller wieder da. Ab dem 6. Rebirth ist das Langzeitziel erreicht – dafür sind dann Pets, das Legendary Egg und die hohen Stufen wichtig. Die Werte stehen in `Config.Rebirth` (`multiplier`, `baseCost`, `costGrowth`).
 
 **Offline-Einnahmen:** Wenn du mindestens 1 Minute weg warst, zahlen deine **automatischen** Geschäfte **50 %** ihres Einkommens nach, höchstens für **4 Stunden** – mit einem kleinen Fenster „Während du weg warst …“.
 
@@ -361,7 +378,7 @@ Alle Werte stehen in `src/ReplicatedStorage/KebabConfig.luau` (`Config.Earners`,
 
 * **Drop-Chancen** sind als ganzzahlige Gewichte von 10.000 hinterlegt (7000 / 2000 / 700 / 290 / 10) – Summe exakt 100 %, keine Rundungsfehler. Das Modul prüft beim Start, dass jedes Ei genau 5 Pets hat, die Seltenheiten in Reihenfolge sind, die Summe 100 % ergibt und seltenere Pets stärker sind. Die Chancen stehen an der Station, im Menü und im Bestätigungsfenster.
 * **Seltenheit ≠ Stärke:** Die Seltenheit bestimmt nur die Chance; der Multiplikator steht separat in der Konfiguration. In jedem Ei ist das seltenste Pet das stärkste, und jedes teurere Ei ist in jeder Seltenheit stärker als das vorherige.
-* **Verrechnung mehrerer Pets (additiv, nicht exponentiell):** `Pet-Multiplikator = 1 + Σ (Multiplikator − 1)` über alle ausgerüsteten Pets, **höchstens ×12**. Beispiel: ×1,5 + ×1,2 + ×1,1 → ×1,8 (nicht ×1,98). Er wirkt **einmal** auf den Verdienst aller Geschäfte: `Verdienst = Basis × (1 + Level-Bonus) × Pet-Multiplikator × Investoren-Bonus`. Quest-, Quiz- und Robux-Belohnungen werden nicht multipliziert.
+* **Verrechnung mehrerer Pets (additiv, nicht exponentiell):** `Pet-Multiplikator = 1 + Σ (Multiplikator − 1)` über alle ausgerüsteten Pets, **höchstens ×12**. Beispiel: ×1,5 + ×1,2 + ×1,1 → ×1,8 (nicht ×1,98). Er wirkt **einmal** auf den Verdienst aller Geschäfte: `Verdienst = Basis × (1 + Level-Bonus) × Pet-Multiplikator × Rebirth-Multiplikator`. Quest-, Quiz- und Robux-Belohnungen werden nicht multipliziert.
 * **Pet-Plätze:** 3 frei; 4. Platz $20 Mrd. (ab Stufe 6), 5. Platz $1 Bio. (ab Stufe 8). „⭐ Beste ausrüsten“ wählt automatisch die stärksten.
 * **Inventar:** jedes gezogene Pet ist ein eigenes Exemplar mit ID; Duplikate erlaubt und im Menü mit Anzahl zusammengefasst. Maximal 150 Exemplare (DataStore-Größe); „Freilassen“ (mit Bestätigung) schafft Platz. Ein Fusionssystem gibt es **nicht** (bewusst nicht halb eingebaut).
 * **Sicherheit:** Ziehung nur auf dem Server (`Random`, Gewichte aus der Server-Kopie der Konfiguration). Der Client schickt nur Ei-ID und Anfrage-ID. Geprüft werden: gültiges Ei, Stufe, Inventarplatz, Geld (Abbuchen + Ziehen ohne Unterbrechung), nur eine Ziehung gleichzeitig pro Spieler, Rate-Limit. Eine **wiederholte Anfrage-ID** liefert das alte Ergebnis ohne neue Abbuchung (keine Doppelzahlung, keine Gratis-Ziehung). Ausrüsten/Ablegen/Freilassen nur für eigene Exemplare.
@@ -528,7 +545,7 @@ Als Referenz habe ich eine Place-Datei von **„Sell Lemons“** bekommen. Es is
 | Erinnerung, wenn man sich ein Einkommens-Objekt schon länger leisten kann | Kaufkraft-Hinweis beim „Nächster Kauf“-Feld (12 s) |
 | 🆕 Einkommens-Objekte mit Stufen, Durchlauf-Balken und Verdienst-Anzeige; Stufen kaufen durch Draufstehen (immer schneller) | `KebabEarners` + `KebabEarnerBoards` (8 Döner-Geschäfte, eigene Formeln und Preise) |
 | 🆕 Manager machen ein Geschäft automatisch; Felder erscheinen nacheinander | Mitarbeiter-Felder = Manager, `Config.PurchaseOrder` (immer 4 sichtbar) |
-| 🆕 Wiedergeburt mit Investoren, Offline-Einnahmen | `KebabRebirth` (+2 % je Investor), Offline 50 % für max. 4 h |
+| 🆕 Wiedergeburt mit Multiplikator, Offline-Einnahmen | `KebabRebirth` (×2 je Rebirth, steigende Voraussetzung), Offline 50 % für max. 4 h |
 
 Du hast mich danach gebeten, das Spiel „genau wie Sell Lemons“ nachzubauen und auch Code zu kopieren. **Das Kopieren habe ich abgelehnt** (fremder, dekompilierter Code und fremde Assets). Nachgebaut wurde stattdessen das **Spielprinzip** mit komplett eigenem Code, eigenen Zahlen und eigenen Part-Modellen. **Nicht übernommen:** Minispiele, Handy-Angebote, Freundes-Bonus.
 
@@ -543,14 +560,15 @@ Ich konnte weder Roblox Studio noch die Toolbox öffnen – **es sind keine Crea
 Ich konnte **nicht in echtem Roblox** spielen. Stattdessen:
 
 1. **Typprüfung** aller Dateien mit dem offiziellen Luau-Analyzer gegen Roblox-API-Definitionen (luau-lsp) – keine echten Typfehler (nur Hinweise wie ungenutzte Variablen).
-2. **Laufzeit-Simulation** (`tests/simulation`): eine nachgebaute Roblox-Umgebung mit virtueller Zeit, die die **echten** Spieldateien ausführt (Server, alle drei LocalScripts und die Client-Module) und **jede gesetzte Eigenschaft, Klasse und jeden Enum-Wert gegen die Roblox-API prüft**. Tweens laufen dort wie in Roblox schrittweise (mit Easing). Aktueller Stand: **0 Laufzeitfehler, 0 fehlgeschlagene Prüfungen (13.959 Einzelprüfungen)**. Geprüft u. a.:
+2. **Laufzeit-Simulation** (`tests/simulation`): eine nachgebaute Roblox-Umgebung mit virtueller Zeit, die die **echten** Spieldateien ausführt (Server, alle drei LocalScripts und die Client-Module) und **jede gesetzte Eigenschaft, Klasse und jeden Enum-Wert gegen die Roblox-API prüft**. Tweens laufen dort wie in Roblox schrittweise (mit Easing). Aktueller Stand: **0 Laufzeitfehler, 0 fehlgeschlagene Prüfungen (13.989 Einzelprüfungen)**. Geprüft u. a.:
    - 🆕 **Spielstart:** Begrüßung mit „Los geht's“ sichtbar; vorher steht der Spieler noch nicht auf dem Grundstück; danach direkt neben dem ersten Pad (Schritt 2), „continue“ nur einmal; Pfeil, Zielring und Banner vorhanden; Bauplan-Hologramm am Pad.
    - 🆕 **Bau-Animation:** neue Teile sind markiert (`Built`, `BuildSeq`, `BuildTime`), die Animation läuft im Client (Teile im Flug, nur lokal ausgeblendet, unsichtbare Kollisions-Kopien vorhanden), und **danach steht jedes Teil exakt an der Server-Position** mit unveränderter Transparenz und Kollision (Vergleich mit einem frischen Server-Neubau); die Kollisions-Kopien sind wieder weg; ein normaler Neubau (z. B. beim Beitritt) wird nicht animiert.
-   - 🆕 **Idle-Kern (`idle.luau`):** Reihenfolge aller 40 Felder, jedes Geschäft hat Freischalt- und Manager-Feld; **nur die nächsten 4 Felder sind sichtbar**, ein späteres Feld lässt sich auch per Remote nicht vorziehen; Leuchtreklame verdoppelt den Dönerstand exakt; mit Manager läuft der Stand automatisch (Prompt verschwindet, Anzeige „Automatisch“, Einkommen in 10 s ≈ Wert/Dauer × 10); Stufe 25 verdoppelt; unbekannte/gesperrte Geschäfte und fehlendes Geld werden abgelehnt; alles kaufen → 8 Stationen, alle automatisch, keine Felder mehr; **Rebirth** (4·10⁸ Einkommen → 2 Investoren, Geld/Felder/Stufen zurück, Pets bleiben, kein zweiter Rebirth ohne neue Investoren, +4 % Verdienst); **Offline-Einnahmen** (1 h → genau 50 %, Fenster erscheint; 48 h → auf 4 h gedeckelt; 10 s → nichts).
+   - 🆕 **Idle-Kern (`idle.luau`):** Reihenfolge aller 40 Felder, jedes Geschäft hat Freischalt- und Manager-Feld; **nur die nächsten 4 Felder sind sichtbar**, ein späteres Feld lässt sich auch per Remote nicht vorziehen; Leuchtreklame verdoppelt den Dönerstand exakt; mit Manager läuft der Stand automatisch (Prompt verschwindet, Anzeige „Automatisch“, Einkommen in 10 s ≈ Wert/Dauer × 10); Stufe 25 verdoppelt; unbekannte/gesperrte Geschäfte und fehlendes Geld werden abgelehnt; alles kaufen → 8 Stationen, alle automatisch, keine Felder mehr; **Rebirth** (×2 je Rebirth, Voraussetzung steigt; 1 $ zu wenig → abgelehnt; mit genug Einnahmen: Geld/Felder/Stufen zurück, Pets bleiben, Verdienst exakt ×2, kein zweiter Rebirth ohne neue Einnahmen); **Offline-Einnahmen** (1 h → genau 50 %, Fenster erscheint; 48 h → auf 4 h gedeckelt; 10 s → nichts).
    - 🆕 **Spieler-Ablauf (`player.luau`):** Station erscheint nach dem Stand-Kauf, Prompt mit Taste E, Pfeil zeigt auf die Station; aus 60 Studs Entfernung kein Verkauf; Verkauf → Balken läuft, Spam startet keinen zweiten Durchlauf, Geld = Wert + $25 Startbonus; aufs Feld stellen kauft sofort Stufe 2, Draufbleiben kauft weiter, bis das Geld nicht mehr reicht; Heruntergehen stoppt das Kaufen.
    - 🆕 **Stations-Feld (`anim.luau`):** ohne Geld kein Kauf und **genau eine** Ablehnung (rot wackelndes Feld), Anzeige zeigt „⬆ Stufe N: $X“; kommt Geld, während man draufsteht, wird sofort gekauft; mit genug Geld zeigt die Anzeige „⬆ Aufs Feld“.
+   - 🆕 **Echte Eingänge (`geometry_idle.luau`):** alle 15 Eingänge des voll ausgebauten Grundstücks haben einen freien Laufweg (von 3 Studs draußen bis 6 Studs drinnen, in Körperhöhe keine kollidierenden Teile) – dabei wurde eine Arbeitsplatte im Laden gefunden und gekürzt, die direkt hinter der neuen Tür stand.
    - 🆕 **Lage (`geometry_idle.luau`):** keine Station und kein Kauf-Feld steckt in einem Gebäude, das zu dem Zeitpunkt schon steht; Felder halten Abstand zu Stationen und untereinander (dabei wurde ein Feld gefunden und verschoben, das im Förderband der Produktion lag).
-   - 🆕 **Bot spielt 15 Minuten** wie ein Mensch (E drücken, nächstes Feld kaufen, Stufen mit dem besten Verhältnis): nach einem Rebirth (2 Investoren, 2 Pets aus den vorherigen Tests, die ersten 4 Felder schon gekauft) hatte er nach 15 Minuten **19 Felder**: Sitzterrasse nach 1,1 min, Profiküche nach 5,7 min, **Drive-In nach 11,4 min**, Einkommen $2,65 Mio./s. Das passt zum geplanten Tempo (Drive-In ohne Boni nach ~16 min).
+   - 🆕 **Bot spielt 15 Minuten** wie ein Mensch (E drücken, nächstes Feld kaufen, Stufen mit dem besten Verhältnis), und zwar **nach einem Rebirth (×2)** mit 2 Pets aus den vorherigen Tests: nach 15 Minuten **27 Felder**, Profiküche nach 2,9 min, Drive-In nach 5,8 min, **Dönerfabrik nach 13,2 min**, Einkommen $70,9 Mio./s. Zum Vergleich ohne Rebirth (vorherige Version, gleiche Bedingungen sonst): Drive-In erst nach 11,4 min – der ×2-Multiplikator macht den neuen Durchgang spürbar schneller.
    - 🆕 **NEU-Hinweise:** Nach einem Kauf erscheint das nächste Feld mit Umriss und Zeiger; geht man hin, verschwindet beides. **Kaufkraft-Erinnerung** nach 12 s; „Nächster Kauf“ zeigt „✅ Jetzt kaufbar“.
    - 🆕 **Abgelehnter Kauf:** nichts gekauft, nichts abgebucht, genau eine Ablehnung mit Fehlbetrag, **kein Bau-Effekt, keine Bau-Markierung**; Mehrfach-Antippen begrenzt; der Pad-Knopf kehrt exakt in seine Ruhelage zurück (kein schrittweises Absinken) und bekommt seine Farbe zurück.
    - 🆕 **Erfolgreicher Kauf per Pad:** doppeltes Antippen bucht genau einmal ab, genau ein Bau-Effekt für den Besitzer, Banner mit dem Namen des Gebäudes.
@@ -622,7 +640,8 @@ Diese Punkte kann eine Simulation **nicht** beweisen – bitte einmal in Studio 
 | 6l | 🆕 Neuer Look | Menüs öffnen (Shop, Pets, Rebirth, Aufgaben, Bonus, Optionen), auf Handy/Tablet/PC: Konturen, Schrift, Farben gut lesbar? Wirken die Farben in der Welt zu stark, in `KebabWorld` (`buildLighting`) `Saturation` (0,28) bzw. `Bloom` senken. |
 | 6m | 🆕 Bodenplatten & Stufen | Auf ein Stations-Feld stellen: wird erst langsam, dann schneller gekauft? Stoppt es sofort beim Heruntergehen? Kauf-Felder: immer nur 4 sichtbar, das nächste erscheint nach dem Kauf? Leuchtet der Knopf grün/rot passend zum Geld? |
 | 6n | 🆕 Idle-Balance | 20–30 Minuten normal spielen: kommt regelmäßig etwas Neues (Ziel: neues Geschäft nach ~2, 6, 12, 20, 30 min)? Zu schnell/zu langsam → Preise in `Config.ItemRoles` bzw. `Config.Earners` anpassen. |
-| 6o | 🆕 Rebirth & Offline | Rebirth-Fenster öffnen (Abzeichen zeigt neue Investoren), Rebirth zweimal bestätigen: alles zurück auf Anfang, Investoren-Bonus sichtbar? Mit Manager das Spiel verlassen, nach ≥ 1 min wiederkommen: Fenster „Während du weg warst …“ (Speichern muss aktiv sein). |
+| 6o | 🆕 Rebirth & Offline | Sobald das Abzeichen an „Rebirth“ erscheint: Fenster öffnen, Rebirth zweimal bestätigen: alles zurück auf Anfang, verdienen die Geschäfte jetzt doppelt so viel? Mit Manager das Spiel verlassen, nach ≥ 1 min wiederkommen: Fenster „Während du weg warst …“ (Speichern muss aktiv sein). |
+| 6p | 🆕 Eingänge | In mehrere Gebäude hineinlaufen (Kiosk-Personaleingang, Laden-Seiteneingang, Küche, Fabrik, Zentrale-Lobby): Gehen die Glastüren rechtzeitig auf? Bleibt man nirgends an Rahmen, Sockel oder Stufen hängen? Ist es drinnen hell genug? |
 | 6f | 🆕 Lebendige Welt | Schiebetüren an Laden/Halle/Zentrale, Mitarbeiter-Bewegungen, Marktbesucher am Brunnen, Laternen je Stufe, Pets (Ausrüsten/Ablegen, Sprung nach Verkauf, Hinsetzen). |
 | 6g | 🆕 Effekte reduzieren | In *Optionen* einschalten: Animationen kürzer, weniger Partikel – läuft es auf schwachen Geräten flüssiger? |
 | 7 | Speichern | API-Zugriff an (Abschnitt 5), spielen, Stop, wieder Play: Geld, Gebäude, Pets, Quests, Quiz bleiben. |

@@ -116,6 +116,7 @@ local function toast(text: string, kind: string?)
 	toastOrder += 1
 	local style = KIND[kind or "info"] or KIND.info
 	local frame = new("Frame", {
+		Name = if kind == "hint" then "Hint" else "Toast",
 		Size = UDim2.fromOffset(500, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = style.color,
@@ -181,6 +182,20 @@ local navFace, navControl = Kit.button({ Name = "NavButton", Text = "📍", Text
 -- Panels
 -------------------------------------------------------------------------------
 local panels
+
+-- Ist gerade ein Fenster offen (Menue, Ei-Oeffnung, Offline-Fenster)?
+-- Dann warten Banner und Hinweise, damit nichts das Fenster verdeckt.
+local function windowOpen(): boolean
+	if gui:FindFirstChild("OfflinePopup") or Hatch.isOpen() then
+		return true
+	end
+	for _, panel in panels or {} do
+		if panel.root.Visible then
+			return true
+		end
+	end
+	return false
+end
 local openName: string? = nil
 
 local function closePanels()
@@ -196,6 +211,12 @@ local function closePanels()
 end
 
 local function openPanel(name: string, opts: { [string]: any }?)
+	-- Tipps verschwinden, wenn ein Fenster aufgeht (sie wuerden es verdecken)
+	for _, child in toastHolder:GetChildren() do
+		if child.Name == "Hint" then
+			child:Destroy()
+		end
+	end
 	if openName == name and not opts then
 		closePanels()
 		return
@@ -651,8 +672,9 @@ task.spawn(function()
 			elseif step == 4 and waited > 20 then
 				showHint("upgrade", "Tipp: Einfach draufstellen – solange du stehen bleibst, kauft das Feld Stufe um Stufe.")
 			end
-		elseif not tutorialActive() then
+		elseif not tutorialActive() and not windowOpen() then
 			-- naechster Kauf ist schon laenger bezahlbar -> einmal freundlich erinnern
+			-- (nicht, solange ein Fenster offen ist – der Hinweis wuerde es verdecken)
 			local item = Config.nextGoal(owned)
 			if item and affordableGoal == item.id and os.clock() - affordableAt > 12 and not affordHinted[item.id] and money() >= item.price then
 				affordHinted[item.id] = true
@@ -807,17 +829,7 @@ end)
 -------------------------------------------------------------------------------
 -- Offline-Einnahmen: kleines Fenster beim Beitreten
 -------------------------------------------------------------------------------
-FX.setBannerBlocker(function()
-	if gui:FindFirstChild("OfflinePopup") or Hatch.isOpen() then
-		return true
-	end
-	for _, panel in panels or {} do
-		if panel.root.Visible then
-			return true
-		end
-	end
-	return false
-end)
+FX.setBannerBlocker(windowOpen)
 
 -- liegt ueber allem (auch ueber einem gerade laufenden Banner)
 local function showOffline(amount: number, seconds: number)
@@ -958,7 +970,7 @@ local function applyState(newState)
 	end
 	local s = newState.stats
 	incomeLabel.Text = "+" .. Config.formatMoney(s.estimatedIncome) .. "/s"
-	badges.Rebirth(if newState.rebirth and newState.rebirth.gain > 0 then newState.rebirth.gain else 0)
+	badges.Rebirth(if newState.rebirth and newState.rebirth.ready then 1 else 0)
 	updateMoney(newState.money)
 	updateXP()
 	if tutorialStep == nil then
@@ -1101,7 +1113,7 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 		FX.banner({
 			big = true,
 			title = "🔁 REBIRTH!",
-			subtitle = string.format("+%d Investoren – jedes Geschäft verdient jetzt mehr.", tonumber(payload.gain) or 0),
+			subtitle = string.format("Alle Geschäfte verdienen jetzt ×%s!", Config.formatNumber(tonumber(payload.multiplier) or 2)),
 			icon = "🔁",
 			color = T.Purple,
 			duration = 3.4,

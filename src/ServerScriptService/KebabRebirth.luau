@@ -2,13 +2,13 @@
 	KebabRebirth  (ModuleScript)
 	Ort: ServerScriptService > KebabRebirth
 
-	Rebirth mit Investoren (Idle-Tycoon-Prinzip):
-	  * Aus dem gesamten Geschaeftseinkommen ergeben sich Investoren:
-	      Investoren gesamt = floor((Einkommen gesamt / divisor) ^ power)
-	  * Beim Rebirth bekommt man die neuen Investoren dazu; jeder bringt
-	    dauerhaft +2 % auf alle Geschaefte.
+	Rebirth (Idle-Tycoon-Prinzip):
+	  * Jeder Rebirth verdoppelt dauerhaft den Verdienst aller Geschaefte
+	    (x2, x4, x8 ... = Config.rebirthMultiplier(Rebirths)).
+	  * Voraussetzung: im aktuellen Durchgang so viel mit Geschaeften verdient
+	    (Config.rebirthCost(Rebirths), wird mit jedem Rebirth teurer).
 	  * Zurueckgesetzt werden Geld, Kauf-Felder/Gebaeude und Geschaeftsstufen.
-	    Bleiben: Investoren, Pets, XP/Level, Quests, Tagesbonus, Einstellungen.
+	    Bleiben: Rebirth-Multiplikator, Pets, XP/Level, Quests, Tagesbonus, Einstellungen.
 	Alles wird auf dem Server geprueft; der Client schickt nur "Rebirth".
 ]]
 
@@ -29,18 +29,14 @@ function Rebirth.snapshot(player: Player)
 	if not data then
 		return nil
 	end
-	local total = Config.investorsFor(data.LifetimeEarned)
-	local gain = math.max(0, total - data.Investors)
-	-- Wie viel Einkommen braucht man fuer den naechsten Investor?
-	local nextAt = Config.Rebirth.divisor * ((data.Investors + gain + 1) ^ (1 / Config.Rebirth.power))
+	local cost = Config.rebirthCost(data.Rebirths)
 	return {
-		investors = data.Investors,
-		gain = gain,
 		rebirths = data.Rebirths,
-		bonusPct = data.Investors * Config.Rebirth.bonusPerInvestor * 100,
-		bonusAfterPct = (data.Investors + gain) * Config.Rebirth.bonusPerInvestor * 100,
-		nextInvestorAt = nextAt,
-		lifetime = data.LifetimeEarned,
+		multiplier = Config.rebirthMultiplier(data.Rebirths),
+		nextMultiplier = Config.rebirthMultiplier(data.Rebirths + 1),
+		cost = cost,
+		earned = data.RunEarned,
+		ready = data.RunEarned >= cost,
 	}
 end
 
@@ -50,13 +46,11 @@ function Rebirth.rebirth(player: Player): (boolean, string)
 	if not data or not index then
 		return false, "Dein Spielstand wird noch geladen."
 	end
-	local total = Config.investorsFor(data.LifetimeEarned)
-	local gain = total - data.Investors
-	if gain < 1 then
-		return false, "Noch keine neuen Investoren – verdiene mehr Geld!"
+	local cost = Config.rebirthCost(data.Rebirths)
+	if data.RunEarned < cost then
+		return false, string.format("Für den Rebirth musst du in diesem Durchgang %s verdienen (noch %s).", Config.formatMoney(cost), Config.formatMoney(cost - data.RunEarned))
 	end
 	-- zuerst den neuen Stand festschreiben (ohne Wartezeit dazwischen)
-	data.Investors = total
 	data.Rebirths += 1
 	data.Money = Config.StartMoney
 	data.RunEarned = 0
@@ -72,8 +66,9 @@ function Rebirth.rebirth(player: Player): (boolean, string)
 	deps.Customers.setupPlot(player, index)
 	deps.Earners.recompute(player)
 	deps.Quests.refresh(player)
-	deps.Economy.notify(player, string.format("🔁 Rebirth! +%d Investoren – jetzt +%d %% auf alles.", gain, math.floor(total * Config.Rebirth.bonusPerInvestor * 100 + 0.5)), "stage")
-	deps.Remotes.Effect:FireAllClients({ kind = "rebirth", plotIndex = index, ownerUserId = player.UserId, investors = total, gain = gain })
+	local multiplier = Config.rebirthMultiplier(data.Rebirths)
+	deps.Economy.notify(player, string.format("🔁 Rebirth %d! Alle Geschäfte verdienen jetzt ×%s.", data.Rebirths, Config.formatNumber(multiplier)), "stage")
+	deps.Remotes.Effect:FireAllClients({ kind = "rebirth", plotIndex = index, ownerUserId = player.UserId, rebirths = data.Rebirths, multiplier = multiplier })
 	deps.Economy.pushState(player)
 	deps.Data.requestSave(player)
 	return true, "Rebirth erfolgreich!"

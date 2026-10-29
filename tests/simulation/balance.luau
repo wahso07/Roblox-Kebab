@@ -12,8 +12,9 @@ local EGG_SPEND = 0.25
 local MANUAL_SHARE = { 0.6, 0.3, 0.3 } -- Anteil ohne Manager (erste drei Geschaefte), danach 0
 local rng = Sim.Random.new(7)
 
-for run = 1, 2 do
-	local withEggs = run == 2
+local function play(withEggs: boolean, rebirths: number, stopAt: number?)
+	local rebirthMult = Config.rebirthMultiplier(rebirths)
+	local runEarned = 0
 	local owned, levels = {}, {}
 	local money, t, dt = Config.StartMoney, 0, 1
 	local pets, slots, eggBank, opened = {}, 3, 0, 0
@@ -29,14 +30,15 @@ for run = 1, 2 do
 		return math.min(PetConfig.MaxMultiplier, 1 + sum)
 	end
 	local function rate(i, earner, level)
-		local value = earner.value * Config.levelFactor(level) * Config.earnerItemMultiplier(earner.id, owned) * petMult()
+		local value = earner.value * Config.levelFactor(level) * Config.earnerItemMultiplier(earner.id, owned) * petMult() * rebirthMult
 		local perSecond = value / earner.interval
 		if owned[earner.managerItem] then
 			return perSecond, perSecond
 		end
 		return perSecond * (MANUAL_SHARE[i] or 0), perSecond
 	end
-	while t < 4 * 3600 and not owned[Config.PurchaseOrder[#Config.PurchaseOrder]] do
+	-- ohne Ziel: bis alles gekauft ist; mit Ziel (Rebirth): bis so viel verdient ist (danach nur noch Stufen)
+	while t < 4 * 3600 and (if stopAt then runEarned < stopAt else not owned[Config.PurchaseOrder[#Config.PurchaseOrder]]) do
 		local income = 0
 		for i, earner in Config.Earners do
 			local level = levels[earner.id] or 0
@@ -44,6 +46,7 @@ for run = 1, 2 do
 				income += (rate(i, earner, level))
 			end
 		end
+		runEarned += income * dt
 		local stage = Config.computeStats(owned, {}, {}).stage
 		if withEggs and stage >= PetConfig.Eggs[1].requiresStage then
 			eggBank += income * dt * EGG_SPEND
@@ -115,8 +118,22 @@ for run = 1, 2 do
 			end
 		end
 	end
+	return t, log, petMult(), opened
+end
+
+for _, withEggs in { false, true } do
+	local t, log, pm, opened = play(withEggs, 0, nil)
 	print(withEggs and "MIT Eiern (25 % des Einkommens):" or "OHNE Eier:")
 	print(table.concat(log, "\n"))
-	print(string.format("  Monument (alles gekauft) nach %.1f min, Pet-Multiplikator x%.2f, %d Eier", t / 60, petMult(), opened))
+	print(string.format("  Monument (alles gekauft) nach %.1f min, Pet-Multiplikator x%.2f, %d Eier", t / 60, pm, opened))
+end
+-- Rebirth-Durchgaenge (ohne Eier): Zeit bis zur Voraussetzung, mit dem jeweiligen Multiplikator
+print("REBIRTH-Durchgaenge (ohne Eier):")
+local total = 0
+for n = 0, 6 do
+	local cost = Config.rebirthCost(n)
+	local t, log = play(false, n, cost)
+	total += t
+	print(string.format("  Rebirth %d (x%d, braucht %s im Durchgang): %.1f min (gesamt %.0f min), zuletzt %s", n + 1, Config.rebirthMultiplier(n), Config.formatMoney(cost), t / 60, total / 60, log[#log] or "-"))
 end
 return 0

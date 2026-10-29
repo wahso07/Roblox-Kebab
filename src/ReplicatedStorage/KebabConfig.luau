@@ -405,8 +405,9 @@ Config.ItemRoles = {
 Config.PurchaseOrder = { "stand", "sign_pylon", "second_spit", "employee_1", "sauce_bar", "seating", "shop", "drinks_fridge", "employee_2", "flower_beds", "flags", "kitchen", "fryer", "employee_3", "veggie_station", "string_lights", "restaurant", "drive_thru", "parking", "employee_4", "cold_storage", "meat_line", "employee_5", "bread_oven", "factory", "conveyor", "employee_6", "packaging", "warehouse", "loading_dock", "truck_1", "truck_2", "delivery_hub", "hq", "employee_7", "helipad", "branch_1", "branch_2", "mega_factory", "empire_monument" }
 Config.VisiblePads = 4
 
--- Rebirth: Investoren aus dem gesamten Geschaeftseinkommen, jeder bringt +2 %
-Config.Rebirth = { divisor = 1e8, power = 0.5, bonusPerInvestor = 0.02 }
+-- Rebirth: jeder Rebirth verdoppelt den Verdienst aller Geschaefte (x2, x4, x8 ...).
+-- Voraussetzung: in diesem Durchgang mit Geschaeften verdient (baseCost x costGrowth^Rebirths).
+Config.Rebirth = { multiplier = 2, baseCost = 2e9, costGrowth = 60 }
 -- Offline-Einnahmen: Anteil des automatischen Einkommens, hoechstens 4 Stunden
 Config.Offline = { rate = 0.5, maxSeconds = 4 * 3600, minSeconds = 60 }
 
@@ -650,12 +651,16 @@ function Config.itemRoleShort(item): string
 	return ""
 end
 
--- Investoren, die man insgesamt mit diesem Geschaeftseinkommen haette
-function Config.investorsFor(lifetimeEarned: number): number
-	if type(lifetimeEarned) ~= "number" or lifetimeEarned ~= lifetimeEarned or lifetimeEarned <= 0 then
-		return 0
-	end
-	return math.floor((lifetimeEarned / Config.Rebirth.divisor) ^ Config.Rebirth.power)
+-- Multiplikator nach so vielen Rebirths (x2 je Rebirth)
+function Config.rebirthMultiplier(rebirths: number?): number
+	local n = math.max(0, math.floor(tonumber(rebirths) or 0))
+	return Config.Rebirth.multiplier ^ n
+end
+
+-- So viel muss man im aktuellen Durchgang verdienen, um den naechsten Rebirth zu machen
+function Config.rebirthCost(rebirths: number?): number
+	local n = math.max(0, math.floor(tonumber(rebirths) or 0))
+	return Config.Rebirth.baseCost * Config.Rebirth.costGrowth ^ n
 end
 
 -- Liefert die IDs der fehlenden Voraussetzungen (leere Liste = alles erfuellt)

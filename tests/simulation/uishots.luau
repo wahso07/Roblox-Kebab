@@ -36,7 +36,8 @@ data.Money = 1e7
 Earners.buyLevels(alice, "stand", 30)
 Earners.buyLevels(alice, "terrace", 12)
 data.Money = 2.3e4
-data.LifetimeEarned = 6.5e8
+data.Rebirths = 2
+data.RunEarned = 7.5e12 -- Rebirth bereit (Voraussetzung nach 2 Rebirths: $7,2 Bio.)
 Economy.pushState(alice)
 -- Banner der Kaeufe ablaufen lassen (sie kommen nacheinander)
 Sim.advance(25)

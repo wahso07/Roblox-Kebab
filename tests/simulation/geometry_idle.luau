@@ -87,3 +87,57 @@ for i, a in Config.PurchaseOrder do
 		check((pa - pb).Magnitude > 10, "pads " .. a .. " and " .. b .. " do not touch")
 	end
 end
+
+-- Echte Eingaenge: von 3 Studs draussen bis 6 Studs drinnen ist der Weg frei
+-- (keine kollidierenden Teile in Kopf-/Koerperhoehe), bei voll ausgebautem Grundstueck
+local entrances = {}
+for _, d in plot:GetDescendants() do
+	if d:HasTag("KebabEntrance") then
+		table.insert(entrances, d)
+	end
+end
+check(#entrances >= 14, "buildings have walk-in entrances: " .. #entrances)
+local solids = {}
+for _, d in plot:GetDescendants() do
+	if Sim.isA(d.ClassName, "BasePart") and d.CanCollide then
+		local model = d:FindFirstAncestorOfClass("Model")
+		if not (model and model:FindFirstChildOfClass("Humanoid")) then
+			table.insert(solids, d)
+		end
+	end
+end
+local function inside(part, p)
+	local lp = part.CFrame:PointToObjectSpace(p)
+	local h = part.Size / 2
+	return math.abs(lp.X) < h.X and math.abs(lp.Y) < h.Y and math.abs(lp.Z) < h.Z
+end
+for _, marker in entrances do
+	local out = marker:GetAttribute("Outward")
+	local width = marker:GetAttribute("Width") or 4
+	local side = Sim.Vector3.new(-out.Z, 0, out.X)
+	local base = marker.Position - Sim.Vector3.new(0, 0.1, 0)
+	local near = {}
+	for _, part in solids do
+		if (part.Position - base).Magnitude < 12 + part.Size.Magnitude / 2 then
+			table.insert(near, part)
+		end
+	end
+	local blocked = {}
+	for depth = -6, 3, 0.5 do
+		for lateral = -(width / 2 - 0.9), width / 2 - 0.9, 0.8 do
+			for _, height in { 1.2, 2.5, 4, 5.2 } do
+				local p = base + out * depth + side * lateral + Sim.Vector3.new(0, height, 0)
+				for _, part in near do
+					if inside(part, p) then
+						blocked[part.Parent.Name .. "/" .. part.Name] = true
+					end
+				end
+			end
+		end
+	end
+	local list = {}
+	for name in blocked do
+		table.insert(list, name)
+	end
+	check(#list == 0, "entrance of " .. marker.Parent.Name .. " is walkable: " .. table.concat(list, ", "))
+end

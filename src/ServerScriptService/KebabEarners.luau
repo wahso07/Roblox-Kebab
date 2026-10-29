@@ -45,12 +45,11 @@ local function isAuto(data, earner): boolean
 	return data.Owned[earner.managerItem] == true
 end
 
--- Boni, die auf alle Geschaefte wirken (Level, Pets, Investoren, Game Pass)
+-- Boni, die auf alle Geschaefte wirken (Level, Pets, Rebirth-Multiplikator)
 local function globalMultiplier(player: Player, data): number
 	local bonus = deps.Economy.bonusFor(player)
 	local levelFactor = 1 + math.clamp(bonus.levelPct or 0, 0, Config.MaxIncomeBonusPct) / 100
-	local investors = 1 + (data.Investors or 0) * Config.Rebirth.bonusPerInvestor
-	return levelFactor * (bonus.petMultiplier or 1) * investors
+	return levelFactor * (bonus.petMultiplier or 1) * Config.rebirthMultiplier(data.Rebirths)
 end
 
 local function intervalFor(player: Player, earner): number

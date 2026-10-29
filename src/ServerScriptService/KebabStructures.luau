@@ -84,6 +84,22 @@ function Builder:autoDoor(part: BasePart, localAxis: Vector3, distance: number)
 	part:AddTag("KebabAutoDoor")
 end
 
+-- Unsichtbare Markierung eines begehbaren Eingangs (fuer Tests und Wegweiser):
+-- point = Mitte der Oeffnung am Boden (lokal), outward = Richtung nach draussen (lokal)
+function Builder:entrance(point: Vector3, outward: Vector3, width: number)
+	local marker = Parts.block(self.model, "EntranceMarker", self:cf(point.X, point.Y + 0.1, point.Z), Vector3.new(0.2, 0.2, 0.2), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, {
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+	})
+	marker:SetAttribute("Outward", self.frame:VectorToWorldSpace(outward))
+	marker:SetAttribute("Width", width)
+	marker:AddTag("KebabEntrance")
+	return marker
+end
+
 -- Senkrechter Quader, um die lokale Y-Achse gedreht (fuer Deko)
 function Builder:rotBox(name: string, x: number, y: number, z: number, size: Vector3, yaw: number, color: Color3, material: Enum.Material?, props: { [string]: any }?): Part
 	return Parts.block(self.model, name, self:cf(x, y, z) * CFrame.Angles(0, yaw, 0), size, color, material, props)
@@ -262,82 +278,142 @@ end
 function Builder:hall(x1: number, x2: number, z1: number, z2: number, height: number, opts: { [string]: any })
 	local wall = opts.wall or C.Cream
 	local trim = opts.trim or C.Red
-	local front = opts.front -- "+x" | "-x" | "-z" | "+z"
+	local front = opts.front -- "+x" | "-x" | "-z" | "+z" (Seite mit dem Glasband)
+	-- Eingang: standardmaessig in der Front, mit opts.doorSide auf einer anderen Seite
+	local doorSide = if opts.noDoor then nil else (opts.doorSide or front)
 	local t = 1.2
 	self:box("Floor", x1, x2, FLOOR, FLOOR + 0.6, z1, z2, opts.floor or C.Stone, Enum.Material.Concrete)
 	local y0 = FLOOR + 0.6
-	-- Waende (Vorderwand mit grossem Glasband)
-	local walls = {
-		["-x"] = { x1, x1 + t, z1, z2 },
-		["+x"] = { x2 - t, x2, z1, z2 },
-		["-z"] = { x1, x2, z1, z1 + t },
-		["+z"] = { x1, x2, z2 - t, z2 },
-	}
-	for side, r in walls do
-		if side == front then
-			local glassBottom = y0 + (opts.sill or 3)
-			local glassTop = y0 + height - (opts.header or 4)
-			self:box("WallLower", r[1], r[2], y0, glassBottom, r[3], r[4], wall, opts.material)
-			self:box("WallUpper", r[1], r[2], glassTop, y0 + height, r[3], r[4], wall, opts.material)
-			self:glass("Window", r[1], r[2], glassBottom, glassTop, r[3], r[4], opts.tint)
-		else
-			self:box("Wall", r[1], r[2], y0, y0 + height, r[3], r[4], wall, opts.material)
+	local glassBottom = y0 + (opts.sill or 3)
+	local glassTop = y0 + height - (opts.header or 4)
+	local accent = opts.accent or wall:Lerp(Color3.new(0, 0, 0), 0.22)
+
+	-- Seiten-Koordinaten: u = entlang der Wand, d = Abstand nach aussen (d < 0 = Wandinneres)
+	local function sideFrame(side: string)
+		local alongX = side == "-z" or side == "+z"
+		local face = (side == "-x" and x1) or (side == "+x" and x2) or (side == "-z" and z1) or z2
+		local dir = (side == "-x" or side == "-z") and -1 or 1
+		local u1, u2 = (alongX and x1 or z1), (alongX and x2 or z2)
+		return alongX, face, dir, u1, u2
+	end
+	local function sideBox(side: string, name: string, a1: number, a2: number, y1: number, y2: number, d1: number, d2: number, color: Color3, material: Enum.Material?, props: { [string]: any }?)
+		local alongX, face, dir = sideFrame(side)
+		local f1, f2 = face + dir * d1, face + dir * d2
+		if alongX then
+			return self:box(name, a1, a2, y1, y2, math.min(f1, f2), math.max(f1, f2), color, material, props)
+		end
+		return self:box(name, math.min(f1, f2), math.max(f1, f2), y1, y2, a1, a2, color, material, props)
+	end
+
+	-- Tuer-Lage (echte Oeffnung in der Wand, 5,2 Studs breit)
+	local doorMid, doorTop = 0, 0
+	local DOOR_HALF = 2.6
+	if doorSide then
+		local _, _, _, du1, du2 = sideFrame(doorSide)
+		doorMid = (du1 + du2) / 2 + (if doorSide == front then opts.doorOffset or 0 else 0)
+		doorTop = y0 + math.min(8, height - 2)
+	end
+
+	-- Wandstueck zwischen a1..a2 und yA..yB; die Front hat unten Wand, dann Glas, oben Wand
+	local function wallSpan(side: string, a1: number, a2: number, yA: number, yB: number)
+		if a2 - a1 < 0.05 or yB - yA < 0.05 then
+			return
+		end
+		if side ~= front then
+			sideBox(side, "Wall", a1, a2, yA, yB, -t, 0, wall, opts.material)
+			return
+		end
+		for _, piece in { { "WallLower", y0, glassBottom }, { "Window", glassBottom, glassTop }, { "WallUpper", glassTop, y0 + height } } do
+			local lo, hi = math.max(yA, piece[2]), math.min(yB, piece[3])
+			if hi - lo > 0.05 then
+				if piece[1] == "Window" then
+					local alongX, face, dir = sideFrame(side)
+					local f1, f2 = face - dir * t, face
+					if alongX then
+						self:glass("Window", a1, a2, lo, hi, math.min(f1, f2), math.max(f1, f2), opts.tint)
+					else
+						self:glass("Window", math.min(f1, f2), math.max(f1, f2), lo, hi, a1, a2, opts.tint)
+					end
+				else
+					sideBox(side, piece[1], a1, a2, lo, hi, -t, 0, wall, opts.material)
+				end
+			end
 		end
 	end
-	-- Fassadendetails: Sockel, Ecklisenen, Fensterrahmen, Eingang mit Vordach
-	local accent = opts.accent or wall:Lerp(Color3.new(0, 0, 0), 0.22)
-	self:box("Plinth", x1 - 0.15, x2 + 0.15, y0 - 0.1, y0 + 1.2, z1 - 0.15, z1 + 0.6, accent, Enum.Material.Concrete)
-	self:box("Plinth", x1 - 0.15, x2 + 0.15, y0 - 0.1, y0 + 1.2, z2 - 0.6, z2 + 0.15, accent, Enum.Material.Concrete)
-	self:box("Plinth", x1 - 0.15, x1 + 0.6, y0 - 0.1, y0 + 1.2, z1 + 0.6, z2 - 0.6, accent, Enum.Material.Concrete)
-	self:box("Plinth", x2 - 0.6, x2 + 0.15, y0 - 0.1, y0 + 1.2, z1 + 0.6, z2 - 0.6, accent, Enum.Material.Concrete)
+	for _, side in { "-x", "+x", "-z", "+z" } do
+		local _, _, _, u1, u2 = sideFrame(side)
+		if side == doorSide then
+			-- etwas breiter ausschneiden: Pfosten und Sturz verdecken die Schnittkanten
+			local cut = DOOR_HALF + 0.3
+			wallSpan(side, u1, doorMid - cut, y0, y0 + height)
+			wallSpan(side, doorMid + cut, u2, y0, y0 + height)
+			wallSpan(side, doorMid - cut, doorMid + cut, doorTop + 0.3, y0 + height)
+		else
+			wallSpan(side, u1, u2, y0, y0 + height)
+		end
+	end
+
+	-- Fassadendetails: Sockel (an der Tuer unterbrochen), Ecklisenen, Fensterrahmen
+	for _, side in { "-x", "+x", "-z", "+z" } do
+		local alongX, _, _, u1, u2 = sideFrame(side)
+		-- wie bisher: Laengsseiten (z) ueber die Ecken, Querseiten (x) dazwischen
+		local a1, a2 = if alongX then u1 - 0.15 else u1 + 0.6, if alongX then u2 + 0.15 else u2 - 0.6
+		if side == doorSide then
+			sideBox(side, "Plinth", a1, doorMid - 3.2, y0 - 0.1, y0 + 1.2, -0.6, 0.15, accent, Enum.Material.Concrete)
+			sideBox(side, "Plinth", doorMid + 3.2, a2, y0 - 0.1, y0 + 1.2, -0.6, 0.15, accent, Enum.Material.Concrete)
+		else
+			sideBox(side, "Plinth", a1, a2, y0 - 0.1, y0 + 1.2, -0.6, 0.15, accent, Enum.Material.Concrete)
+		end
+	end
 	for _, cx in { x1, x2 } do
 		for _, cz in { z1, z2 } do
 			self:box("Pilaster", cx - 0.9, cx + 0.9, y0, y0 + height, cz - 0.9, cz + 0.9, accent)
 		end
 	end
-	-- Front-Koordinaten: u = entlang der Front, Aussenseite = face + dir
-	local alongX = front == "-z" or front == "+z"
-	local face = (front == "-x" and x1) or (front == "+x" and x2) or (front == "-z" and z1) or z2
-	local dir = (front == "-x" or front == "-z") and -1 or 1
-	local u1, u2 = (alongX and x1 or z1), (alongX and x2 or z2)
-	local function frontBox(name: string, a1: number, a2: number, y1: number, y2: number, d1: number, d2: number, color: Color3, material: Enum.Material?, props: { [string]: any }?)
-		local f1, f2 = face + dir * d1, face + dir * d2
-		if alongX then
-			return self:box(name, a1, a2, y1, y2, f1, f2, color, material, props)
+	if front and glassTop - glassBottom > 1.5 then
+		local _, _, _, u1, u2 = sideFrame(front)
+		local span = u2 - u1
+		local count = math.max(2, math.floor(span / 7))
+		local doorInFront = doorSide == front
+		for i = 1, count - 1 do
+			local u = u1 + span * i / count
+			if not (doorInFront and math.abs(u - doorMid) < 3.6 and glassBottom < doorTop) then
+				sideBox(front, "Mullion", u - 0.18, u + 0.18, glassBottom, glassTop, -0.05, 0.12, C.DarkMetal, Enum.Material.Metal)
+			end
 		end
-		return self:box(name, f1, f2, y1, y2, a1, a2, color, material, props)
+		if doorInFront and glassBottom - 0.3 < doorTop then
+			sideBox(front, "Sill", u1 + 0.9, doorMid - 3.2, glassBottom - 0.3, glassBottom, -0.05, 0.35, accent)
+			sideBox(front, "Sill", doorMid + 3.2, u2 - 0.9, glassBottom - 0.3, glassBottom, -0.05, 0.35, accent)
+		else
+			sideBox(front, "Sill", u1 + 0.9, u2 - 0.9, glassBottom - 0.3, glassBottom, -0.05, 0.35, accent)
+		end
 	end
-	if front then
-		local glassBottom = y0 + (opts.sill or 3)
-		local glassTop = y0 + height - (opts.header or 4)
-		if glassTop - glassBottom > 1.5 then
-			local span = u2 - u1
-			local count = math.max(2, math.floor(span / 7))
-			for i = 1, count - 1 do
-				local u = u1 + span * i / count
-				frontBox("Mullion", u - 0.18, u + 0.18, glassBottom, glassTop, -0.05, 0.12, C.DarkMetal, Enum.Material.Metal)
-			end
-			frontBox("Sill", u1 + 0.9, u2 - 0.9, glassBottom - 0.3, glassBottom, -0.05, 0.35, accent)
+
+	-- Eingang: Rahmen (zwei Pfosten + Sturz), Schiebetuer ohne Kollision, Vordach, Lampen
+	if doorSide then
+		local side = doorSide
+		local mid = doorMid
+		local alongX, face, dir = sideFrame(side)
+		sideBox(side, "DoorFrame", mid - 3.2, mid - DOOR_HALF, y0, doorTop + 0.6, -t - 0.1, 0.3, accent)
+		sideBox(side, "DoorFrame", mid + DOOR_HALF, mid + 3.2, y0, doorTop + 0.6, -t - 0.1, 0.3, accent)
+		sideBox(side, "DoorFrame", mid - DOOR_HALF, mid + DOOR_HALF, doorTop, doorTop + 0.6, -t - 0.1, 0.3, accent)
+		-- zweifluegelige Schiebetuer (oeffnet automatisch, Client-Animation)
+		local axis = if alongX then Vector3.xAxis else Vector3.zAxis
+		local leftDoor = sideBox(side, "Door", mid - DOOR_HALF, mid, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
+		local rightDoor = sideBox(side, "Door", mid, mid + DOOR_HALF, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
+		self:autoDoor(leftDoor, -axis, 2.4)
+		self:autoDoor(rightDoor, axis, 2.4)
+		sideBox(side, "DoorHandle", mid - 0.6, mid - 0.3, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal, { CanCollide = false })
+		sideBox(side, "DoorHandle", mid + 0.3, mid + 0.6, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal, { CanCollide = false })
+		sideBox(side, "Canopy", mid - 4.2, mid + 4.2, doorTop + 0.7, doorTop + 1.2, 0, 3.2, trim)
+		for _, s2 in { -1, 1 } do
+			local lampPart = sideBox(side, "WallLamp", mid + s2 * 3.9 - 0.3, mid + s2 * 3.9 + 0.3, doorTop - 1.2, doorTop - 0.4, 0, 0.5, Color3.fromRGB(255, 236, 190), Enum.Material.Neon, { CanCollide = false })
+			lampPart:AddTag("KebabLampBulb")
 		end
-		if not opts.noDoor then
-			local mid = (u1 + u2) / 2 + (opts.doorOffset or 0)
-			local doorTop = y0 + math.min(8, height - 2)
-			frontBox("DoorFrame", mid - 3.2, mid + 3.2, y0, doorTop + 0.6, 0, 0.3, accent)
-			-- zweifluegelige Schiebetuer (oeffnet automatisch, Client-Animation)
-			local axis = if alongX then Vector3.xAxis else Vector3.zAxis
-			local leftDoor = frontBox("Door", mid - 2.6, mid, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
-			local rightDoor = frontBox("Door", mid, mid + 2.6, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
-			self:autoDoor(leftDoor, -axis, 2.4)
-			self:autoDoor(rightDoor, axis, 2.4)
-			frontBox("DoorHandle", mid - 0.6, mid - 0.3, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal, { CanCollide = false })
-			frontBox("DoorHandle", mid + 0.3, mid + 0.6, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal, { CanCollide = false })
-			frontBox("Canopy", mid - 4.2, mid + 4.2, doorTop + 0.7, doorTop + 1.2, 0, 3.2, trim)
-			for _, side in { -1, 1 } do
-				local lampPart = frontBox("WallLamp", mid + side * 3.9 - 0.3, mid + side * 3.9 + 0.3, doorTop - 1.2, doorTop - 0.4, 0, 0.5, Color3.fromRGB(255, 236, 190), Enum.Material.Neon, { CanCollide = false })
-				lampPart:AddTag("KebabLampBulb")
-			end
-			frontBox("Doormat", mid - 2.5, mid + 2.5, FLOOR, FLOOR + 0.1, 0.4, 2.4, Color3.fromRGB(150, 40, 40), Enum.Material.Fabric)
-		end
+		sideBox(side, "Doormat", mid - 2.5, mid + 2.5, FLOOR, FLOOR + 0.1, 0.4, 2.4, Color3.fromRGB(150, 40, 40), Enum.Material.Fabric)
+		local outward = if alongX then Vector3.new(0, 0, dir) else Vector3.new(dir, 0, 0)
+		local point = if alongX then Vector3.new(mid, y0, face) else Vector3.new(face, y0, mid)
+		self:entrance(point, outward, 2 * DOOR_HALF)
 	end
 	-- Dach mit roter Attika
 	local top = y0 + height
@@ -445,9 +521,19 @@ local function buildStand(b, ctx)
 	b:box("Deck", x1, x2 + 1, FLOOR, deck, z1, z2, C.Wood, Enum.Material.WoodPlanks)
 	-- Rueck- und Seitenwaende
 	b:box("BackWall", x1, x1 + 0.8, deck, deck + 10, z1, z2, C.Cream)
-	b:box("SideWall", x1, x2, deck, deck + 10, z1, z1 + 0.8, C.Cream)
+	-- Seitenwand mit Personaleingang (zwischen Spiess und Theke)
+	local gate1, gate2 = -67.5, -63.5
+	b:box("SideWall", x1, gate1, deck, deck + 10, z1, z1 + 0.8, C.Cream)
+	b:box("SideWall", gate2, x2, deck, deck + 10, z1, z1 + 0.8, C.Cream)
+	b:box("SideWall", gate1, gate2, deck + 7.75, deck + 10, z1, z1 + 0.8, C.Cream)
 	b:box("SideWall", x1, x2, deck, deck + 10, z2 - 0.8, z2, C.Cream)
-	b:box("SideStripe", x1, x2, deck + 1, deck + 2, z1 - 0.05, z1 + 0.85, trim)
+	b:box("SideStripe", x1, gate1 - 0.2, deck + 1, deck + 2, z1 - 0.05, z1 + 0.85, trim)
+	b:box("SideStripe", gate2 + 0.2, x2, deck + 1, deck + 2, z1 - 0.05, z1 + 0.85, trim)
+	b:box("GateFrame", gate1 - 0.4, gate1 + 0.05, deck, deck + 7.9, z1 - 0.15, z1 + 0.95, trim)
+	b:box("GateFrame", gate2 - 0.05, gate2 + 0.4, deck, deck + 7.9, z1 - 0.15, z1 + 0.95, trim)
+	b:box("GateFrame", gate1 + 0.05, gate2 - 0.05, deck + 7.6, deck + 7.9, z1 - 0.15, z1 + 0.95, trim)
+	b:sign("StaffSign", (gate1 + gate2) / 2, deck + 8.8, z1 - 0.2, 4, 1, "PERSONAL", "-z", { background = C.DarkRed, pixelsPerStud = 40 })
+	b:entrance(Vector3.new((gate1 + gate2) / 2, deck, z1), Vector3.new(0, 0, -1), gate2 - gate1)
 	b:box("SideStripe", x1, x2, deck + 1, deck + 2, z2 - 0.85, z2 + 0.05, trim)
 	-- Theke vorne mit Edelstahl-Arbeitsplatte
 	b:box("Counter", x2 - 2, x2, deck, deck + 3.6, z1 + 0.8, z2 - 0.8, trim)
@@ -483,7 +569,11 @@ local function buildStore(b, ctx, spec)
 	b:box("Floor", x1, x2, FLOOR, floorTop, z1, z2, Color3.fromRGB(230, 225, 215), Enum.Material.Marble)
 	-- Waende hinten und seitlich
 	b:box("BackWall", x1, x1 + 1, floorTop, floorTop + h, z1, z2, spec.wall)
-	b:box("SideWall", x1, x2, floorTop, floorTop + h, z1, z1 + 1, spec.wall)
+	-- Seitenwand zur Strasse mit echter Eingangsoeffnung (Tuer bei doorX)
+	local doorX = x2 - 8
+	b:box("SideWall", x1, doorX - 3.1, floorTop, floorTop + h, z1, z1 + 1, spec.wall)
+	b:box("SideWall", doorX + 3.1, x2, floorTop, floorTop + h, z1, z1 + 1, spec.wall)
+	b:box("SideWall", doorX - 3.1, doorX + 3.1, floorTop + 8.7, floorTop + h, z1, z1 + 1, spec.wall)
 	b:box("SideWall", x1, x2, floorTop, floorTop + h, z2 - 1, z2, spec.wall)
 	-- Front (zur Einfahrt): Theke durchgehend, Pfeiler, Verkaufsfenster, Glas
 	b:box("FrontCounter", x2 - 1.5, x2, floorTop, floorTop + 3.6, z1 + 1, z2 - 1, trim)
@@ -508,9 +598,12 @@ local function buildStore(b, ctx, spec)
 		b:glass("ShopWindow", x2 - 0.6, x2, floorTop + 4, windowTop, cursor, z2 - 1)
 	end
 	b:box("FrontHeader", x2 - 1, x2, windowTop, floorTop + h, z1, z2, spec.wall)
-	-- Gaeste-Eingang an der Seite (zur Strasse hin) mit Vordach und Lampen
-	local doorX = x2 - 8
-	b:box("EntranceFrame", doorX - 3.4, doorX + 3.4, floorTop, floorTop + 9, z1 - 0.3, z1 + 0.2, trim)
+	-- Gaeste-Eingang an der Seite (zur Strasse hin) mit Vordach und Lampen:
+	-- Rahmen aus zwei Pfosten und Sturz, dazwischen frei (man kann hineingehen)
+	b:box("EntranceFrame", doorX - 3.4, doorX - 2.8, floorTop, floorTop + 9, z1 - 0.3, z1 + 1.1, trim)
+	b:box("EntranceFrame", doorX + 2.8, doorX + 3.4, floorTop, floorTop + 9, z1 - 0.3, z1 + 1.1, trim)
+	b:box("EntranceFrame", doorX - 2.8, doorX + 2.8, floorTop + 8.4, floorTop + 9, z1 - 0.3, z1 + 1.1, trim)
+	b:entrance(Vector3.new(doorX, floorTop, z1), Vector3.new(0, 0, -1), 5.6)
 	local entranceLeft = b:glass("EntranceDoor", doorX - 2.8, doorX, floorTop, floorTop + 8.4, z1 - 0.35, z1 - 0.2, Color3.fromRGB(90, 140, 170))
 	local entranceRight = b:glass("EntranceDoor", doorX, doorX + 2.8, floorTop, floorTop + 8.4, z1 - 0.35, z1 - 0.2, Color3.fromRGB(90, 140, 170))
 	b:autoDoor(entranceLeft, -Vector3.xAxis, 2.6)
@@ -532,7 +625,7 @@ local function buildStore(b, ctx, spec)
 		local z = z1 + (z2 - z1) * (i / (spits + 1))
 		b:spit(x1 + 5, floorTop, z, 1.1, 1, 0, ctx.passes.GoldenStand)
 	end
-	b:box("PrepCounter", x2 - 9, x2 - 6, floorTop, floorTop + 3.4, z1 + 4, z2 - 4, C.Metal, Enum.Material.Metal)
+	b:box("PrepCounter", x2 - 9, x2 - 6, floorTop, floorTop + 3.4, z1 + 9, z2 - 4, C.Metal, Enum.Material.Metal)
 	if ctx.owned.drinks_fridge then
 		local fz1 = z1 + 2
 		b:box("Fridge", x1 + 1, x1 + 5, floorTop, floorTop + 8, fz1, fz1 + 6, C.White)
@@ -549,7 +642,7 @@ local function buildStore(b, ctx, spec)
 	end
 	if ctx.owned.sauce_bar then
 		for i, color in { Color3.fromRGB(245, 245, 235), Color3.fromRGB(210, 40, 30), Color3.fromRGB(110, 170, 70), Color3.fromRGB(240, 200, 60) } do
-			b:cyl("SauceBottle", x2 - 7.5, z1 + 4 + i * 1.6, floorTop + 3.4, floorTop + 4.8, 0.8, color)
+			b:cyl("SauceBottle", x2 - 7.5, z1 + 9 + i * 1.6, floorTop + 3.4, floorTop + 4.8, 0.8, color)
 		end
 	end
 	b:sign("MenuBoard", x1 + 1.1, floorTop + h - 5, (z1 + z2) / 2, math.min(24, (z2 - z1) - 10), 4, "Döner • Dürüm • Lahmacun • Pommes", "+x", { background = C.Black, textColor = C.Yellow, pixelsPerStud = 20 })
@@ -815,7 +908,7 @@ local function buildDriveThru(b, ctx)
 	b:box("Lane", z.x2 - 14, z.x2, Layout.ROAD_TOP - 1.6, Layout.ROAD_TOP, z.z1, z.z2 - 14, C.Asphalt, Enum.Material.Asphalt)
 	-- Schalterhaeuschen in der Mitte
 	local bx1, bx2, bz1, bz2 = z.x1 + 30, z.x2 - 30, z.z1 + 10, z.z2 - 30
-	local top = b:hall(bx1, bx2, bz1, bz2, 11, { front = "-x", wall = Color3.fromRGB(255, 226, 170), trim = salesTrim(ctx), noDoor = true })
+	local top = b:hall(bx1, bx2, bz1, bz2, 11, { front = "-x", doorSide = "-z", wall = Color3.fromRGB(255, 226, 170), trim = salesTrim(ctx) })
 	b:awning(bx1, -1, bz1 + 4, bz2 - 4, FLOOR + 10, 3.5, salesTrim(ctx), C.White)
 	b:sign("DriveSign", (bx1 + bx2) / 2, top + 4, bz1 - 1, 34, 5, "🚗 DRIVE-IN", "-z", { background = C.Red, textColor = C.Yellow, pixelsPerStud = 14 })
 	-- Menuetafel an der Spur
@@ -973,7 +1066,7 @@ local function buildDock(b, ctx)
 	b:box("Yard", Layout.DRIVE_HALF, 74, Layout.ROAD_TOP - 1.6, Layout.ROAD_TOP, z.z1, z.z2, C.Asphalt, Enum.Material.Asphalt)
 	-- Rampe und Logistikgebaeude
 	b:box("Ramp", 74, 84, FLOOR, FLOOR + 4.5, z.z1 + 5, z.z2 - 5, C.Stone, Enum.Material.Concrete)
-	local top = b:hall(84, z.x2, z.z1 + 5, z.z2 - 5, 18, { front = "-x", wall = Color3.fromRGB(216, 202, 255), trim = C.Red, sill = 15, header = 1.5, noDoor = true })
+	local top = b:hall(84, z.x2, z.z1 + 5, z.z2 - 5, 18, { front = "-x", doorSide = "-z", wall = Color3.fromRGB(216, 202, 255), trim = C.Red, sill = 15, header = 1.5 })
 	for _, dz in { 340, 367, 394 } do
 		b:rollDoor(83.8, 84.3, dz - 7, dz + 7, 12)
 		b:box("DockBumper", 83.2, 84, FLOOR + 3, FLOOR + 5, dz - 7.5, dz - 6.5, C.Black)
@@ -1025,15 +1118,39 @@ local function buildHQ(b, ctx)
 	local x1, x2, z1, z2 = -270, -190, 385, 465
 	local y = FLOOR
 	b:box("HQPlaza", z.x1, z.x2, FLOOR, FLOOR + 0.6, z.z1, z.z2, C.Pavement, Enum.Material.Cobblestone)
-	-- Turm: Glasfassade mit Geschossbaendern
+	-- Turm: Glasfassade mit Geschossbaendern; im Erdgeschoss eine begehbare Lobby
 	local floors = 11
 	local floorHeight = 8
-	b:box("Core", x1 + 2, x2 - 2, y + 0.6, y + 0.6 + floors * floorHeight, z1 + 2, z2 - 2, Color3.fromRGB(60, 80, 110))
-	b:glass("Facade", x1, x2, y + 0.6, y + 0.6 + floors * floorHeight, z1, z2, Color3.fromRGB(110, 170, 220))
+	local lobbyBottom = y + 1.2 -- Oberkante des untersten Geschossbands
+	local lobbyTop = y + 0.6 + floorHeight - 0.4 -- Unterkante des zweiten Bands
+	b:box("Core", x1 + 2, x2 - 2, lobbyTop, y + 0.6 + floors * floorHeight, z1 + 2, z2 - 2, Color3.fromRGB(60, 80, 110))
+	b:glass("Facade", x1, x2, lobbyTop, y + 0.6 + floors * floorHeight, z1, z2, Color3.fromRGB(110, 170, 220))
 	for f = 0, floors do
 		local fy = y + 0.6 + f * floorHeight
 		b:box("FloorBand", x1 - 0.4, x2 + 0.4, fy - 0.4, fy + 0.6, z1 - 0.4, z2 + 0.4, C.White)
 	end
+	-- Lobby: Glaswaende, Eingang auf der Seite zur Einfahrt (+x, z 420..430)
+	local lobbyTint = Color3.fromRGB(150, 205, 240)
+	b:glass("LobbyWall", x1, x1 + 0.6, lobbyBottom, lobbyTop, z1, z2, lobbyTint)
+	b:glass("LobbyWall", x1 + 0.6, x2 - 0.6, lobbyBottom, lobbyTop, z1, z1 + 0.6, lobbyTint)
+	b:glass("LobbyWall", x1 + 0.6, x2 - 0.6, lobbyBottom, lobbyTop, z2 - 0.6, z2, lobbyTint)
+	b:glass("LobbyWall", x2 - 0.6, x2, lobbyBottom, lobbyTop, z1, 419.4, lobbyTint)
+	b:glass("LobbyWall", x2 - 0.6, x2, lobbyBottom, lobbyTop, 430.6, z2, lobbyTint)
+	b:box("DoorFrame", x2 - 0.8, x2 + 0.4, lobbyBottom, lobbyTop, 419.2, 420, C.White)
+	b:box("DoorFrame", x2 - 0.8, x2 + 0.4, lobbyBottom, lobbyTop, 430, 430.8, C.White)
+	b:entrance(Vector3.new(x2, lobbyBottom, 425), Vector3.new(1, 0, 0), 10)
+	-- Einrichtung: Empfangstresen, Logo-Wand, Sitzecke, Pflanzen
+	b:box("ReceptionDesk", x1 + 14, x1 + 18, lobbyBottom, lobbyBottom + 3.4, 414, 436, salesTrim(ctx))
+	b:box("ReceptionTop", x1 + 13.6, x1 + 18.4, lobbyBottom + 3.4, lobbyBottom + 3.8, 413.6, 436.4, C.White, Enum.Material.Marble)
+	b:sign("LobbyLogo", x1 + 0.8, lobbyBottom + 4, 425, 22, 3, "🥙 KEBAB EMPIRE", "+x", { background = C.DarkRed, textColor = C.Yellow, pixelsPerStud = 20 })
+	b:figure(b:cf(x1 + 11, lobbyBottom, 425) * CFrame.Angles(0, -math.pi / 2, 0), Color3.fromRGB(40, 60, 110), nil, "office")
+	for _, sz in { 398, 452 } do
+		b:box("LobbySofa", x2 - 16, x2 - 8, lobbyBottom, lobbyBottom + 1.8, sz - 2, sz + 2, Color3.fromRGB(200, 60, 60), Enum.Material.Fabric)
+		b:cyl("LobbyPlant", x2 - 4, sz, lobbyBottom, lobbyBottom + 1.6, 2.4, C.Brick, Enum.Material.Brick)
+		b:ball("LobbyPlantLeaves", x2 - 4, lobbyBottom + 3, sz, 3.2, C.DarkGrass, Enum.Material.Grass)
+	end
+	local lobbyLight = b:glow("LobbyLight", x1 + 30, x1 + 50, lobbyTop - 0.3, lobbyTop, 415, 435, Color3.fromRGB(255, 244, 220))
+	Parts.light(lobbyLight, Color3.fromRGB(255, 240, 215), 45, 1, "spot")
 	local roofY = y + 0.6 + floors * floorHeight
 	b:box("RoofCrown", x1 - 1, x2 + 1, roofY + 0.6, roofY + 4, z1 - 1, z2 + 1, salesTrim(ctx))
 	b:sign("HQSignRoad", (x1 + x2) / 2, roofY + 9, z1 - 1, 70, 9, "KEBAB EMPIRE HQ", "-z", { background = C.DarkRed, textColor = C.Yellow, pixelsPerStud = 10 })
@@ -1046,8 +1163,8 @@ local function buildHQ(b, ctx)
 	for _, cz in { 416, 434 } do
 		b:cyl("CanopyPost", x2 + 11, cz, y + 0.6, y + 12, 1, C.White, Enum.Material.Metal)
 	end
-	local hqLeft = b:box("Door", x2, x2 + 0.3, y + 0.6, y + 9, 420, 425, C.DarkMetal, Enum.Material.Glass)
-	local hqRight = b:box("Door", x2, x2 + 0.3, y + 0.6, y + 9, 425, 430, C.DarkMetal, Enum.Material.Glass)
+	local hqLeft = b:box("Door", x2, x2 + 0.3, lobbyBottom, lobbyTop, 420, 425, C.DarkMetal, Enum.Material.Glass, { Transparency = 0.3 })
+	local hqRight = b:box("Door", x2, x2 + 0.3, lobbyBottom, lobbyTop, 425, 430, C.DarkMetal, Enum.Material.Glass, { Transparency = 0.3 })
 	b:autoDoor(hqLeft, -Vector3.zAxis, 4.6)
 	b:autoDoor(hqRight, Vector3.zAxis, 4.6)
 	-- kleiner Brunnen auf dem Vorplatz

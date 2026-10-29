@@ -1,5 +1,5 @@
 -- Idle-Tycoon-Kern: Kauf-Felder der Reihe nach, Geschaefte mit Stufen,
--- Manager (Automatik), Multiplikatoren, Rebirth mit Investoren, Offline-Einnahmen
+-- Manager (Automatik), Multiplikatoren, Rebirth (x2 je Rebirth), Offline-Einnahmen
 local Sim = ...
 local check, invoke = Sim.check, Sim.invoke
 local alice = Sim.alice
@@ -125,11 +125,19 @@ local s = invoke("GetState").state
 check(#s.earners == #Config.Earners and s.rebirth ~= nil, "state carries earners and rebirth info")
 
 -------------------------------------------------------------------------------
--- 6) Rebirth: Investoren, Reset, Bonus
+-- 6) Rebirth: Voraussetzung, Reset, x2 je Rebirth
 -------------------------------------------------------------------------------
-data.LifetimeEarned = 4e8 -- -> floor(sqrt(4)) = 2 Investoren
-local investorsBefore = data.Investors
+local Rebirth = req(SSS.KebabRebirth)
+check(Config.rebirthMultiplier(0) == 1 and Config.rebirthMultiplier(1) == 2 and Config.rebirthMultiplier(3) == 8, "rebirth multiplier x2 per rebirth")
+check(Config.rebirthCost(1) > Config.rebirthCost(0), "every rebirth needs more income")
 local rebirthsBefore = data.Rebirths
+local cost = Config.rebirthCost(rebirthsBefore)
+-- knapp zu wenig verdient -> abgelehnt (direkt auf dem Server, ohne dass Zeit vergeht)
+data.RunEarned = cost - 1
+local ok0, msg0 = Rebirth.rebirth(alice)
+check(not ok0 and data.Rebirths == rebirthsBefore and string.find(msg0, "verdienen", 1, true) ~= nil, "rebirth refused below the requirement: " .. tostring(msg0))
+local snap = Rebirth.snapshot(alice)
+check(snap.ready == false and snap.cost == cost and snap.nextMultiplier == 2 * snap.multiplier, "rebirth snapshot")
 local function petCount()
 	local n = 0
 	for _ in data.Pets.Inventory do
@@ -139,25 +147,28 @@ local function petCount()
 end
 data.Pets.Inventory["test1"] = { Id = "dog", Egg = "basic", Rarity = "Common", Multiplier = 1.05, At = 0 }
 local petsBefore = petCount()
+data.RunEarned = cost
 r = invoke("Rebirth")
 check(r.ok, "rebirth works: " .. tostring(r.message))
 Sim.advance(2)
-check(data.Investors == 2 and data.Rebirths == rebirthsBefore + 1, "investors credited: " .. data.Investors .. " (vorher " .. investorsBefore .. ")")
+check(data.Rebirths == rebirthsBefore + 1, "rebirth counted")
 check(data.Money == Config.StartMoney and next(data.Owned) == nil and next(data.Earners) == nil, "money, items and earners reset")
+check(data.RunEarned < Config.rebirthCost(data.Rebirths), "run income starts again")
 check(petCount() == petsBefore and petsBefore > 0, "pets stay after rebirth")
 data.Pets.Inventory["test1"] = nil
 check(#plot.Stations:GetChildren() == 0, "stations removed after rebirth")
 check(same(visiblePads(), expectedPads()), "pads start again at the beginning")
 r = invoke("Rebirth")
-check(not r.ok, "no second rebirth without new investors")
--- Investoren-Bonus wirkt auf den Verdienst
+check(not r.ok, "no second rebirth without new income")
+-- x2 wirkt auf den Verdienst (gleiche Stufe, gleiche Felder)
 r = invoke("BuyItem", { id = "stand" })
 check(r.ok, "rebuy the stand")
-local boosted = Earners.valueOf(alice, "stand")
-data.Investors = 0
-local plain = Earners.valueOf(alice, "stand")
-data.Investors = 2
-check(math.abs(boosted / plain - 1.04) < 1e-6, "2 investors = +4 %: " .. boosted / plain)
+local valueAfter = Earners.valueOf(alice, "stand")
+data.Rebirths -= 1
+local valueBefore = Earners.valueOf(alice, "stand")
+data.Rebirths += 1
+check(math.abs(valueAfter / valueBefore - 2) < 1e-6, "rebirth doubles the income: x" .. valueAfter / valueBefore)
+check(alice.PlayerGui.KebabUI.MenuLeft.Rebirth:FindFirstChild("Face") ~= nil, "rebirth tile exists")
 
 -------------------------------------------------------------------------------
 -- 7) Offline-Einnahmen: 50 % der Automatik, hoechstens 4 Stunden

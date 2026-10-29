@@ -568,8 +568,9 @@ Config.ItemRoles = {
 Config.PurchaseOrder = { "stand", "sign_pylon", "second_spit", "employee_1", "sauce_bar", "seating", "shop", "drinks_fridge", "employee_2", "flower_beds", "flags", "kitchen", "fryer", "employee_3", "veggie_station", "string_lights", "restaurant", "drive_thru", "parking", "employee_4", "cold_storage", "meat_line", "employee_5", "bread_oven", "factory", "conveyor", "employee_6", "packaging", "warehouse", "loading_dock", "truck_1", "truck_2", "delivery_hub", "hq", "employee_7", "helipad", "branch_1", "branch_2", "mega_factory", "empire_monument" }
 Config.VisiblePads = 4
 
--- Rebirth: Investoren aus dem gesamten Geschaeftseinkommen, jeder bringt +2 %
-Config.Rebirth = { divisor = 1e8, power = 0.5, bonusPerInvestor = 0.02 }
+-- Rebirth: jeder Rebirth verdoppelt den Verdienst aller Geschaefte (x2, x4, x8 ...).
+-- Voraussetzung: in diesem Durchgang mit Geschaeften verdient (baseCost x costGrowth^Rebirths).
+Config.Rebirth = { multiplier = 2, baseCost = 2e9, costGrowth = 60 }
 -- Offline-Einnahmen: Anteil des automatischen Einkommens, hoechstens 4 Stunden
 Config.Offline = { rate = 0.5, maxSeconds = 4 * 3600, minSeconds = 60 }
 
@@ -813,12 +814,16 @@ function Config.itemRoleShort(item): string
 	return ""
 end
 
--- Investoren, die man insgesamt mit diesem Geschaeftseinkommen haette
-function Config.investorsFor(lifetimeEarned: number): number
-	if type(lifetimeEarned) ~= "number" or lifetimeEarned ~= lifetimeEarned or lifetimeEarned <= 0 then
-		return 0
-	end
-	return math.floor((lifetimeEarned / Config.Rebirth.divisor) ^ Config.Rebirth.power)
+-- Multiplikator nach so vielen Rebirths (x2 je Rebirth)
+function Config.rebirthMultiplier(rebirths: number?): number
+	local n = math.max(0, math.floor(tonumber(rebirths) or 0))
+	return Config.Rebirth.multiplier ^ n
+end
+
+-- So viel muss man im aktuellen Durchgang verdienen, um den naechsten Rebirth zu machen
+function Config.rebirthCost(rebirths: number?): number
+	local n = math.max(0, math.floor(tonumber(rebirths) or 0))
+	return Config.Rebirth.baseCost * Config.Rebirth.costGrowth ^ n
 end
 
 -- Liefert die IDs der fehlenden Voraussetzungen (leere Liste = alles erfuellt)
@@ -2079,7 +2084,7 @@ QuestConfig.Milestones = {
 	{ id = "m_earn10m", name = "Millionär", desc = "Verdiene insgesamt $10 Mio.", kind = "stat", key = "TotalEarned", target = 10000000, money = 1000000, xp = 600 },
 	{ id = "m_earn1b", name = "Milliardär", desc = "Verdiene insgesamt $1 Mrd.", kind = "stat", key = "TotalEarned", target = 1e9, money = 5000000, xp = 800 },
 	{ id = "m_manager4", name = "Chefetage", desc = "Stelle 4 Manager ein – vier Geschäfte laufen automatisch.", kind = "managers", target = 4, money = 2000000, xp = 700 },
-	{ id = "m_rebirth", name = "Neustart mit Investoren", desc = "Mache deinen ersten Rebirth.", kind = "rebirths", target = 1, money = 1000, xp = 1000 },
+	{ id = "m_rebirth", name = "Doppelt so stark", desc = "Mache deinen ersten Rebirth (×2 auf alle Geschäfte).", kind = "rebirths", target = 1, money = 1000, xp = 1000 },
 	{ id = "m_pets5", name = "Pet-Sammler", desc = "Entdecke 5 verschiedene Pets.", kind = "pets", target = 5, money = 750000, xp = 600 },
 	{ id = "m_stage9", name = "Dönerkaiser", desc = "Erreiche Unternehmensstufe 9 – das Dönerimperium.", kind = "stage", target = 9, money = 5000000, xp = 1500 },
 }
@@ -3765,9 +3770,8 @@ function Data.defaultData()
 		Owned = {},
 		-- Geschaefte: Stufe je Geschaeft (0 = noch nicht freigeschaltet)
 		Earners = {},
-		-- Rebirth: Investoren (+2 % je Investor), Anzahl Rebirths,
+		-- Rebirth: Anzahl Rebirths (je Rebirth x2 auf alle Geschaefte),
 		-- Geschaeftseinkommen insgesamt / seit dem letzten Rebirth
-		Investors = 0,
 		Rebirths = 0,
 		LifetimeEarned = 0,
 		RunEarned = 0,
@@ -3827,11 +3831,12 @@ function Data.sanitize(raw: any)
 			data.Earners[earner.id] = math.max(1, value)
 		end
 	end
-	for _, key in { "Investors", "Rebirths", "LifetimeEarned", "RunEarned", "LastOnline" } do
+	for _, key in { "Rebirths", "LifetimeEarned", "RunEarned", "LastOnline" } do
 		if isFiniteNumber(raw[key]) then
 			data[key] = math.max(0, math.floor(raw[key]))
 		end
 	end
+	data.Rebirths = math.min(data.Rebirths, 300) -- 2^300 bleibt eine endliche Zahl
 	if type(raw.Receipts) == "table" then
 		for _, receipt in raw.Receipts do
 			if type(receipt) == "string" and #data.Receipts < MAX_RECEIPTS then
@@ -4328,12 +4333,11 @@ local function isAuto(data, earner): boolean
 	return data.Owned[earner.managerItem] == true
 end
 
--- Boni, die auf alle Geschaefte wirken (Level, Pets, Investoren, Game Pass)
+-- Boni, die auf alle Geschaefte wirken (Level, Pets, Rebirth-Multiplikator)
 local function globalMultiplier(player: Player, data): number
 	local bonus = deps.Economy.bonusFor(player)
 	local levelFactor = 1 + math.clamp(bonus.levelPct or 0, 0, Config.MaxIncomeBonusPct) / 100
-	local investors = 1 + (data.Investors or 0) * Config.Rebirth.bonusPerInvestor
-	return levelFactor * (bonus.petMultiplier or 1) * investors
+	return levelFactor * (bonus.petMultiplier or 1) * Config.rebirthMultiplier(data.Rebirths)
 end
 
 local function intervalFor(player: Player, earner): number
@@ -8172,13 +8176,13 @@ return {
 	KebabRebirth  (ModuleScript)
 	Ort: ServerScriptService > KebabRebirth
 
-	Rebirth mit Investoren (Idle-Tycoon-Prinzip):
-	  * Aus dem gesamten Geschaeftseinkommen ergeben sich Investoren:
-	      Investoren gesamt = floor((Einkommen gesamt / divisor) ^ power)
-	  * Beim Rebirth bekommt man die neuen Investoren dazu; jeder bringt
-	    dauerhaft +2 % auf alle Geschaefte.
+	Rebirth (Idle-Tycoon-Prinzip):
+	  * Jeder Rebirth verdoppelt dauerhaft den Verdienst aller Geschaefte
+	    (x2, x4, x8 ... = Config.rebirthMultiplier(Rebirths)).
+	  * Voraussetzung: im aktuellen Durchgang so viel mit Geschaeften verdient
+	    (Config.rebirthCost(Rebirths), wird mit jedem Rebirth teurer).
 	  * Zurueckgesetzt werden Geld, Kauf-Felder/Gebaeude und Geschaeftsstufen.
-	    Bleiben: Investoren, Pets, XP/Level, Quests, Tagesbonus, Einstellungen.
+	    Bleiben: Rebirth-Multiplikator, Pets, XP/Level, Quests, Tagesbonus, Einstellungen.
 	Alles wird auf dem Server geprueft; der Client schickt nur "Rebirth".
 ]]
 
@@ -8199,18 +8203,14 @@ function Rebirth.snapshot(player: Player)
 	if not data then
 		return nil
 	end
-	local total = Config.investorsFor(data.LifetimeEarned)
-	local gain = math.max(0, total - data.Investors)
-	-- Wie viel Einkommen braucht man fuer den naechsten Investor?
-	local nextAt = Config.Rebirth.divisor * ((data.Investors + gain + 1) ^ (1 / Config.Rebirth.power))
+	local cost = Config.rebirthCost(data.Rebirths)
 	return {
-		investors = data.Investors,
-		gain = gain,
 		rebirths = data.Rebirths,
-		bonusPct = data.Investors * Config.Rebirth.bonusPerInvestor * 100,
-		bonusAfterPct = (data.Investors + gain) * Config.Rebirth.bonusPerInvestor * 100,
-		nextInvestorAt = nextAt,
-		lifetime = data.LifetimeEarned,
+		multiplier = Config.rebirthMultiplier(data.Rebirths),
+		nextMultiplier = Config.rebirthMultiplier(data.Rebirths + 1),
+		cost = cost,
+		earned = data.RunEarned,
+		ready = data.RunEarned >= cost,
 	}
 end
 
@@ -8220,13 +8220,11 @@ function Rebirth.rebirth(player: Player): (boolean, string)
 	if not data or not index then
 		return false, "Dein Spielstand wird noch geladen."
 	end
-	local total = Config.investorsFor(data.LifetimeEarned)
-	local gain = total - data.Investors
-	if gain < 1 then
-		return false, "Noch keine neuen Investoren – verdiene mehr Geld!"
+	local cost = Config.rebirthCost(data.Rebirths)
+	if data.RunEarned < cost then
+		return false, string.format("Für den Rebirth musst du in diesem Durchgang %s verdienen (noch %s).", Config.formatMoney(cost), Config.formatMoney(cost - data.RunEarned))
 	end
 	-- zuerst den neuen Stand festschreiben (ohne Wartezeit dazwischen)
-	data.Investors = total
 	data.Rebirths += 1
 	data.Money = Config.StartMoney
 	data.RunEarned = 0
@@ -8242,8 +8240,9 @@ function Rebirth.rebirth(player: Player): (boolean, string)
 	deps.Customers.setupPlot(player, index)
 	deps.Earners.recompute(player)
 	deps.Quests.refresh(player)
-	deps.Economy.notify(player, string.format("🔁 Rebirth! +%d Investoren – jetzt +%d %% auf alles.", gain, math.floor(total * Config.Rebirth.bonusPerInvestor * 100 + 0.5)), "stage")
-	deps.Remotes.Effect:FireAllClients({ kind = "rebirth", plotIndex = index, ownerUserId = player.UserId, investors = total, gain = gain })
+	local multiplier = Config.rebirthMultiplier(data.Rebirths)
+	deps.Economy.notify(player, string.format("🔁 Rebirth %d! Alle Geschäfte verdienen jetzt ×%s.", data.Rebirths, Config.formatNumber(multiplier)), "stage")
+	deps.Remotes.Effect:FireAllClients({ kind = "rebirth", plotIndex = index, ownerUserId = player.UserId, rebirths = data.Rebirths, multiplier = multiplier })
 	deps.Economy.pushState(player)
 	deps.Data.requestSave(player)
 	return true, "Rebirth erfolgreich!"
@@ -8334,6 +8333,22 @@ function Builder:autoDoor(part: BasePart, localAxis: Vector3, distance: number)
 	-- Bau-Animation (Teil noch verschoben) selbst ablesen
 	part:SetAttribute("ClosedCFrame", part.CFrame)
 	part:AddTag("KebabAutoDoor")
+end
+
+-- Unsichtbare Markierung eines begehbaren Eingangs (fuer Tests und Wegweiser):
+-- point = Mitte der Oeffnung am Boden (lokal), outward = Richtung nach draussen (lokal)
+function Builder:entrance(point: Vector3, outward: Vector3, width: number)
+	local marker = Parts.block(self.model, "EntranceMarker", self:cf(point.X, point.Y + 0.1, point.Z), Vector3.new(0.2, 0.2, 0.2), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, {
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+	})
+	marker:SetAttribute("Outward", self.frame:VectorToWorldSpace(outward))
+	marker:SetAttribute("Width", width)
+	marker:AddTag("KebabEntrance")
+	return marker
 end
 
 -- Senkrechter Quader, um die lokale Y-Achse gedreht (fuer Deko)
@@ -8514,82 +8529,142 @@ end
 function Builder:hall(x1: number, x2: number, z1: number, z2: number, height: number, opts: { [string]: any })
 	local wall = opts.wall or C.Cream
 	local trim = opts.trim or C.Red
-	local front = opts.front -- "+x" | "-x" | "-z" | "+z"
+	local front = opts.front -- "+x" | "-x" | "-z" | "+z" (Seite mit dem Glasband)
+	-- Eingang: standardmaessig in der Front, mit opts.doorSide auf einer anderen Seite
+	local doorSide = if opts.noDoor then nil else (opts.doorSide or front)
 	local t = 1.2
 	self:box("Floor", x1, x2, FLOOR, FLOOR + 0.6, z1, z2, opts.floor or C.Stone, Enum.Material.Concrete)
 	local y0 = FLOOR + 0.6
-	-- Waende (Vorderwand mit grossem Glasband)
-	local walls = {
-		["-x"] = { x1, x1 + t, z1, z2 },
-		["+x"] = { x2 - t, x2, z1, z2 },
-		["-z"] = { x1, x2, z1, z1 + t },
-		["+z"] = { x1, x2, z2 - t, z2 },
-	}
-	for side, r in walls do
-		if side == front then
-			local glassBottom = y0 + (opts.sill or 3)
-			local glassTop = y0 + height - (opts.header or 4)
-			self:box("WallLower", r[1], r[2], y0, glassBottom, r[3], r[4], wall, opts.material)
-			self:box("WallUpper", r[1], r[2], glassTop, y0 + height, r[3], r[4], wall, opts.material)
-			self:glass("Window", r[1], r[2], glassBottom, glassTop, r[3], r[4], opts.tint)
-		else
-			self:box("Wall", r[1], r[2], y0, y0 + height, r[3], r[4], wall, opts.material)
+	local glassBottom = y0 + (opts.sill or 3)
+	local glassTop = y0 + height - (opts.header or 4)
+	local accent = opts.accent or wall:Lerp(Color3.new(0, 0, 0), 0.22)
+
+	-- Seiten-Koordinaten: u = entlang der Wand, d = Abstand nach aussen (d < 0 = Wandinneres)
+	local function sideFrame(side: string)
+		local alongX = side == "-z" or side == "+z"
+		local face = (side == "-x" and x1) or (side == "+x" and x2) or (side == "-z" and z1) or z2
+		local dir = (side == "-x" or side == "-z") and -1 or 1
+		local u1, u2 = (alongX and x1 or z1), (alongX and x2 or z2)
+		return alongX, face, dir, u1, u2
+	end
+	local function sideBox(side: string, name: string, a1: number, a2: number, y1: number, y2: number, d1: number, d2: number, color: Color3, material: Enum.Material?, props: { [string]: any }?)
+		local alongX, face, dir = sideFrame(side)
+		local f1, f2 = face + dir * d1, face + dir * d2
+		if alongX then
+			return self:box(name, a1, a2, y1, y2, math.min(f1, f2), math.max(f1, f2), color, material, props)
+		end
+		return self:box(name, math.min(f1, f2), math.max(f1, f2), y1, y2, a1, a2, color, material, props)
+	end
+
+	-- Tuer-Lage (echte Oeffnung in der Wand, 5,2 Studs breit)
+	local doorMid, doorTop = 0, 0
+	local DOOR_HALF = 2.6
+	if doorSide then
+		local _, _, _, du1, du2 = sideFrame(doorSide)
+		doorMid = (du1 + du2) / 2 + (if doorSide == front then opts.doorOffset or 0 else 0)
+		doorTop = y0 + math.min(8, height - 2)
+	end
+
+	-- Wandstueck zwischen a1..a2 und yA..yB; die Front hat unten Wand, dann Glas, oben Wand
+	local function wallSpan(side: string, a1: number, a2: number, yA: number, yB: number)
+		if a2 - a1 < 0.05 or yB - yA < 0.05 then
+			return
+		end
+		if side ~= front then
+			sideBox(side, "Wall", a1, a2, yA, yB, -t, 0, wall, opts.material)
+			return
+		end
+		for _, piece in { { "WallLower", y0, glassBottom }, { "Window", glassBottom, glassTop }, { "WallUpper", glassTop, y0 + height } } do
+			local lo, hi = math.max(yA, piece[2]), math.min(yB, piece[3])
+			if hi - lo > 0.05 then
+				if piece[1] == "Window" then
+					local alongX, face, dir = sideFrame(side)
+					local f1, f2 = face - dir * t, face
+					if alongX then
+						self:glass("Window", a1, a2, lo, hi, math.min(f1, f2), math.max(f1, f2), opts.tint)
+					else
+						self:glass("Window", math.min(f1, f2), math.max(f1, f2), lo, hi, a1, a2, opts.tint)
+					end
+				else
+					sideBox(side, piece[1], a1, a2, lo, hi, -t, 0, wall, opts.material)
+				end
+			end
 		end
 	end
-	-- Fassadendetails: Sockel, Ecklisenen, Fensterrahmen, Eingang mit Vordach
-	local accent = opts.accent or wall:Lerp(Color3.new(0, 0, 0), 0.22)
-	self:box("Plinth", x1 - 0.15, x2 + 0.15, y0 - 0.1, y0 + 1.2, z1 - 0.15, z1 + 0.6, accent, Enum.Material.Concrete)
-	self:box("Plinth", x1 - 0.15, x2 + 0.15, y0 - 0.1, y0 + 1.2, z2 - 0.6, z2 + 0.15, accent, Enum.Material.Concrete)
-	self:box("Plinth", x1 - 0.15, x1 + 0.6, y0 - 0.1, y0 + 1.2, z1 + 0.6, z2 - 0.6, accent, Enum.Material.Concrete)
-	self:box("Plinth", x2 - 0.6, x2 + 0.15, y0 - 0.1, y0 + 1.2, z1 + 0.6, z2 - 0.6, accent, Enum.Material.Concrete)
+	for _, side in { "-x", "+x", "-z", "+z" } do
+		local _, _, _, u1, u2 = sideFrame(side)
+		if side == doorSide then
+			-- etwas breiter ausschneiden: Pfosten und Sturz verdecken die Schnittkanten
+			local cut = DOOR_HALF + 0.3
+			wallSpan(side, u1, doorMid - cut, y0, y0 + height)
+			wallSpan(side, doorMid + cut, u2, y0, y0 + height)
+			wallSpan(side, doorMid - cut, doorMid + cut, doorTop + 0.3, y0 + height)
+		else
+			wallSpan(side, u1, u2, y0, y0 + height)
+		end
+	end
+
+	-- Fassadendetails: Sockel (an der Tuer unterbrochen), Ecklisenen, Fensterrahmen
+	for _, side in { "-x", "+x", "-z", "+z" } do
+		local alongX, _, _, u1, u2 = sideFrame(side)
+		-- wie bisher: Laengsseiten (z) ueber die Ecken, Querseiten (x) dazwischen
+		local a1, a2 = if alongX then u1 - 0.15 else u1 + 0.6, if alongX then u2 + 0.15 else u2 - 0.6
+		if side == doorSide then
+			sideBox(side, "Plinth", a1, doorMid - 3.2, y0 - 0.1, y0 + 1.2, -0.6, 0.15, accent, Enum.Material.Concrete)
+			sideBox(side, "Plinth", doorMid + 3.2, a2, y0 - 0.1, y0 + 1.2, -0.6, 0.15, accent, Enum.Material.Concrete)
+		else
+			sideBox(side, "Plinth", a1, a2, y0 - 0.1, y0 + 1.2, -0.6, 0.15, accent, Enum.Material.Concrete)
+		end
+	end
 	for _, cx in { x1, x2 } do
 		for _, cz in { z1, z2 } do
 			self:box("Pilaster", cx - 0.9, cx + 0.9, y0, y0 + height, cz - 0.9, cz + 0.9, accent)
 		end
 	end
-	-- Front-Koordinaten: u = entlang der Front, Aussenseite = face + dir
-	local alongX = front == "-z" or front == "+z"
-	local face = (front == "-x" and x1) or (front == "+x" and x2) or (front == "-z" and z1) or z2
-	local dir = (front == "-x" or front == "-z") and -1 or 1
-	local u1, u2 = (alongX and x1 or z1), (alongX and x2 or z2)
-	local function frontBox(name: string, a1: number, a2: number, y1: number, y2: number, d1: number, d2: number, color: Color3, material: Enum.Material?, props: { [string]: any }?)
-		local f1, f2 = face + dir * d1, face + dir * d2
-		if alongX then
-			return self:box(name, a1, a2, y1, y2, f1, f2, color, material, props)
+	if front and glassTop - glassBottom > 1.5 then
+		local _, _, _, u1, u2 = sideFrame(front)
+		local span = u2 - u1
+		local count = math.max(2, math.floor(span / 7))
+		local doorInFront = doorSide == front
+		for i = 1, count - 1 do
+			local u = u1 + span * i / count
+			if not (doorInFront and math.abs(u - doorMid) < 3.6 and glassBottom < doorTop) then
+				sideBox(front, "Mullion", u - 0.18, u + 0.18, glassBottom, glassTop, -0.05, 0.12, C.DarkMetal, Enum.Material.Metal)
+			end
 		end
-		return self:box(name, f1, f2, y1, y2, a1, a2, color, material, props)
+		if doorInFront and glassBottom - 0.3 < doorTop then
+			sideBox(front, "Sill", u1 + 0.9, doorMid - 3.2, glassBottom - 0.3, glassBottom, -0.05, 0.35, accent)
+			sideBox(front, "Sill", doorMid + 3.2, u2 - 0.9, glassBottom - 0.3, glassBottom, -0.05, 0.35, accent)
+		else
+			sideBox(front, "Sill", u1 + 0.9, u2 - 0.9, glassBottom - 0.3, glassBottom, -0.05, 0.35, accent)
+		end
 	end
-	if front then
-		local glassBottom = y0 + (opts.sill or 3)
-		local glassTop = y0 + height - (opts.header or 4)
-		if glassTop - glassBottom > 1.5 then
-			local span = u2 - u1
-			local count = math.max(2, math.floor(span / 7))
-			for i = 1, count - 1 do
-				local u = u1 + span * i / count
-				frontBox("Mullion", u - 0.18, u + 0.18, glassBottom, glassTop, -0.05, 0.12, C.DarkMetal, Enum.Material.Metal)
-			end
-			frontBox("Sill", u1 + 0.9, u2 - 0.9, glassBottom - 0.3, glassBottom, -0.05, 0.35, accent)
+
+	-- Eingang: Rahmen (zwei Pfosten + Sturz), Schiebetuer ohne Kollision, Vordach, Lampen
+	if doorSide then
+		local side = doorSide
+		local mid = doorMid
+		local alongX, face, dir = sideFrame(side)
+		sideBox(side, "DoorFrame", mid - 3.2, mid - DOOR_HALF, y0, doorTop + 0.6, -t - 0.1, 0.3, accent)
+		sideBox(side, "DoorFrame", mid + DOOR_HALF, mid + 3.2, y0, doorTop + 0.6, -t - 0.1, 0.3, accent)
+		sideBox(side, "DoorFrame", mid - DOOR_HALF, mid + DOOR_HALF, doorTop, doorTop + 0.6, -t - 0.1, 0.3, accent)
+		-- zweifluegelige Schiebetuer (oeffnet automatisch, Client-Animation)
+		local axis = if alongX then Vector3.xAxis else Vector3.zAxis
+		local leftDoor = sideBox(side, "Door", mid - DOOR_HALF, mid, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
+		local rightDoor = sideBox(side, "Door", mid, mid + DOOR_HALF, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
+		self:autoDoor(leftDoor, -axis, 2.4)
+		self:autoDoor(rightDoor, axis, 2.4)
+		sideBox(side, "DoorHandle", mid - 0.6, mid - 0.3, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal, { CanCollide = false })
+		sideBox(side, "DoorHandle", mid + 0.3, mid + 0.6, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal, { CanCollide = false })
+		sideBox(side, "Canopy", mid - 4.2, mid + 4.2, doorTop + 0.7, doorTop + 1.2, 0, 3.2, trim)
+		for _, s2 in { -1, 1 } do
+			local lampPart = sideBox(side, "WallLamp", mid + s2 * 3.9 - 0.3, mid + s2 * 3.9 + 0.3, doorTop - 1.2, doorTop - 0.4, 0, 0.5, Color3.fromRGB(255, 236, 190), Enum.Material.Neon, { CanCollide = false })
+			lampPart:AddTag("KebabLampBulb")
 		end
-		if not opts.noDoor then
-			local mid = (u1 + u2) / 2 + (opts.doorOffset or 0)
-			local doorTop = y0 + math.min(8, height - 2)
-			frontBox("DoorFrame", mid - 3.2, mid + 3.2, y0, doorTop + 0.6, 0, 0.3, accent)
-			-- zweifluegelige Schiebetuer (oeffnet automatisch, Client-Animation)
-			local axis = if alongX then Vector3.xAxis else Vector3.zAxis
-			local leftDoor = frontBox("Door", mid - 2.6, mid, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
-			local rightDoor = frontBox("Door", mid, mid + 2.6, y0, doorTop, 0.25, 0.4, Color3.fromRGB(70, 110, 140), Enum.Material.Glass, { Transparency = 0.25 })
-			self:autoDoor(leftDoor, -axis, 2.4)
-			self:autoDoor(rightDoor, axis, 2.4)
-			frontBox("DoorHandle", mid - 0.6, mid - 0.3, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal, { CanCollide = false })
-			frontBox("DoorHandle", mid + 0.3, mid + 0.6, y0 + 3, y0 + 4.2, 0.4, 0.6, C.Metal, Enum.Material.Metal, { CanCollide = false })
-			frontBox("Canopy", mid - 4.2, mid + 4.2, doorTop + 0.7, doorTop + 1.2, 0, 3.2, trim)
-			for _, side in { -1, 1 } do
-				local lampPart = frontBox("WallLamp", mid + side * 3.9 - 0.3, mid + side * 3.9 + 0.3, doorTop - 1.2, doorTop - 0.4, 0, 0.5, Color3.fromRGB(255, 236, 190), Enum.Material.Neon, { CanCollide = false })
-				lampPart:AddTag("KebabLampBulb")
-			end
-			frontBox("Doormat", mid - 2.5, mid + 2.5, FLOOR, FLOOR + 0.1, 0.4, 2.4, Color3.fromRGB(150, 40, 40), Enum.Material.Fabric)
-		end
+		sideBox(side, "Doormat", mid - 2.5, mid + 2.5, FLOOR, FLOOR + 0.1, 0.4, 2.4, Color3.fromRGB(150, 40, 40), Enum.Material.Fabric)
+		local outward = if alongX then Vector3.new(0, 0, dir) else Vector3.new(dir, 0, 0)
+		local point = if alongX then Vector3.new(mid, y0, face) else Vector3.new(face, y0, mid)
+		self:entrance(point, outward, 2 * DOOR_HALF)
 	end
 	-- Dach mit roter Attika
 	local top = y0 + height
@@ -8697,9 +8772,19 @@ local function buildStand(b, ctx)
 	b:box("Deck", x1, x2 + 1, FLOOR, deck, z1, z2, C.Wood, Enum.Material.WoodPlanks)
 	-- Rueck- und Seitenwaende
 	b:box("BackWall", x1, x1 + 0.8, deck, deck + 10, z1, z2, C.Cream)
-	b:box("SideWall", x1, x2, deck, deck + 10, z1, z1 + 0.8, C.Cream)
+	-- Seitenwand mit Personaleingang (zwischen Spiess und Theke)
+	local gate1, gate2 = -67.5, -63.5
+	b:box("SideWall", x1, gate1, deck, deck + 10, z1, z1 + 0.8, C.Cream)
+	b:box("SideWall", gate2, x2, deck, deck + 10, z1, z1 + 0.8, C.Cream)
+	b:box("SideWall", gate1, gate2, deck + 7.75, deck + 10, z1, z1 + 0.8, C.Cream)
 	b:box("SideWall", x1, x2, deck, deck + 10, z2 - 0.8, z2, C.Cream)
-	b:box("SideStripe", x1, x2, deck + 1, deck + 2, z1 - 0.05, z1 + 0.85, trim)
+	b:box("SideStripe", x1, gate1 - 0.2, deck + 1, deck + 2, z1 - 0.05, z1 + 0.85, trim)
+	b:box("SideStripe", gate2 + 0.2, x2, deck + 1, deck + 2, z1 - 0.05, z1 + 0.85, trim)
+	b:box("GateFrame", gate1 - 0.4, gate1 + 0.05, deck, deck + 7.9, z1 - 0.15, z1 + 0.95, trim)
+	b:box("GateFrame", gate2 - 0.05, gate2 + 0.4, deck, deck + 7.9, z1 - 0.15, z1 + 0.95, trim)
+	b:box("GateFrame", gate1 + 0.05, gate2 - 0.05, deck + 7.6, deck + 7.9, z1 - 0.15, z1 + 0.95, trim)
+	b:sign("StaffSign", (gate1 + gate2) / 2, deck + 8.8, z1 - 0.2, 4, 1, "PERSONAL", "-z", { background = C.DarkRed, pixelsPerStud = 40 })
+	b:entrance(Vector3.new((gate1 + gate2) / 2, deck, z1), Vector3.new(0, 0, -1), gate2 - gate1)
 	b:box("SideStripe", x1, x2, deck + 1, deck + 2, z2 - 0.85, z2 + 0.05, trim)
 	-- Theke vorne mit Edelstahl-Arbeitsplatte
 	b:box("Counter", x2 - 2, x2, deck, deck + 3.6, z1 + 0.8, z2 - 0.8, trim)
@@ -8735,7 +8820,11 @@ local function buildStore(b, ctx, spec)
 	b:box("Floor", x1, x2, FLOOR, floorTop, z1, z2, Color3.fromRGB(230, 225, 215), Enum.Material.Marble)
 	-- Waende hinten und seitlich
 	b:box("BackWall", x1, x1 + 1, floorTop, floorTop + h, z1, z2, spec.wall)
-	b:box("SideWall", x1, x2, floorTop, floorTop + h, z1, z1 + 1, spec.wall)
+	-- Seitenwand zur Strasse mit echter Eingangsoeffnung (Tuer bei doorX)
+	local doorX = x2 - 8
+	b:box("SideWall", x1, doorX - 3.1, floorTop, floorTop + h, z1, z1 + 1, spec.wall)
+	b:box("SideWall", doorX + 3.1, x2, floorTop, floorTop + h, z1, z1 + 1, spec.wall)
+	b:box("SideWall", doorX - 3.1, doorX + 3.1, floorTop + 8.7, floorTop + h, z1, z1 + 1, spec.wall)
 	b:box("SideWall", x1, x2, floorTop, floorTop + h, z2 - 1, z2, spec.wall)
 	-- Front (zur Einfahrt): Theke durchgehend, Pfeiler, Verkaufsfenster, Glas
 	b:box("FrontCounter", x2 - 1.5, x2, floorTop, floorTop + 3.6, z1 + 1, z2 - 1, trim)
@@ -8760,9 +8849,12 @@ local function buildStore(b, ctx, spec)
 		b:glass("ShopWindow", x2 - 0.6, x2, floorTop + 4, windowTop, cursor, z2 - 1)
 	end
 	b:box("FrontHeader", x2 - 1, x2, windowTop, floorTop + h, z1, z2, spec.wall)
-	-- Gaeste-Eingang an der Seite (zur Strasse hin) mit Vordach und Lampen
-	local doorX = x2 - 8
-	b:box("EntranceFrame", doorX - 3.4, doorX + 3.4, floorTop, floorTop + 9, z1 - 0.3, z1 + 0.2, trim)
+	-- Gaeste-Eingang an der Seite (zur Strasse hin) mit Vordach und Lampen:
+	-- Rahmen aus zwei Pfosten und Sturz, dazwischen frei (man kann hineingehen)
+	b:box("EntranceFrame", doorX - 3.4, doorX - 2.8, floorTop, floorTop + 9, z1 - 0.3, z1 + 1.1, trim)
+	b:box("EntranceFrame", doorX + 2.8, doorX + 3.4, floorTop, floorTop + 9, z1 - 0.3, z1 + 1.1, trim)
+	b:box("EntranceFrame", doorX - 2.8, doorX + 2.8, floorTop + 8.4, floorTop + 9, z1 - 0.3, z1 + 1.1, trim)
+	b:entrance(Vector3.new(doorX, floorTop, z1), Vector3.new(0, 0, -1), 5.6)
 	local entranceLeft = b:glass("EntranceDoor", doorX - 2.8, doorX, floorTop, floorTop + 8.4, z1 - 0.35, z1 - 0.2, Color3.fromRGB(90, 140, 170))
 	local entranceRight = b:glass("EntranceDoor", doorX, doorX + 2.8, floorTop, floorTop + 8.4, z1 - 0.35, z1 - 0.2, Color3.fromRGB(90, 140, 170))
 	b:autoDoor(entranceLeft, -Vector3.xAxis, 2.6)
@@ -8784,7 +8876,7 @@ local function buildStore(b, ctx, spec)
 		local z = z1 + (z2 - z1) * (i / (spits + 1))
 		b:spit(x1 + 5, floorTop, z, 1.1, 1, 0, ctx.passes.GoldenStand)
 	end
-	b:box("PrepCounter", x2 - 9, x2 - 6, floorTop, floorTop + 3.4, z1 + 4, z2 - 4, C.Metal, Enum.Material.Metal)
+	b:box("PrepCounter", x2 - 9, x2 - 6, floorTop, floorTop + 3.4, z1 + 9, z2 - 4, C.Metal, Enum.Material.Metal)
 	if ctx.owned.drinks_fridge then
 		local fz1 = z1 + 2
 		b:box("Fridge", x1 + 1, x1 + 5, floorTop, floorTop + 8, fz1, fz1 + 6, C.White)
@@ -8801,7 +8893,7 @@ local function buildStore(b, ctx, spec)
 	end
 	if ctx.owned.sauce_bar then
 		for i, color in { Color3.fromRGB(245, 245, 235), Color3.fromRGB(210, 40, 30), Color3.fromRGB(110, 170, 70), Color3.fromRGB(240, 200, 60) } do
-			b:cyl("SauceBottle", x2 - 7.5, z1 + 4 + i * 1.6, floorTop + 3.4, floorTop + 4.8, 0.8, color)
+			b:cyl("SauceBottle", x2 - 7.5, z1 + 9 + i * 1.6, floorTop + 3.4, floorTop + 4.8, 0.8, color)
 		end
 	end
 	b:sign("MenuBoard", x1 + 1.1, floorTop + h - 5, (z1 + z2) / 2, math.min(24, (z2 - z1) - 10), 4, "Döner • Dürüm • Lahmacun • Pommes", "+x", { background = C.Black, textColor = C.Yellow, pixelsPerStud = 20 })
@@ -9067,7 +9159,7 @@ local function buildDriveThru(b, ctx)
 	b:box("Lane", z.x2 - 14, z.x2, Layout.ROAD_TOP - 1.6, Layout.ROAD_TOP, z.z1, z.z2 - 14, C.Asphalt, Enum.Material.Asphalt)
 	-- Schalterhaeuschen in der Mitte
 	local bx1, bx2, bz1, bz2 = z.x1 + 30, z.x2 - 30, z.z1 + 10, z.z2 - 30
-	local top = b:hall(bx1, bx2, bz1, bz2, 11, { front = "-x", wall = Color3.fromRGB(255, 226, 170), trim = salesTrim(ctx), noDoor = true })
+	local top = b:hall(bx1, bx2, bz1, bz2, 11, { front = "-x", doorSide = "-z", wall = Color3.fromRGB(255, 226, 170), trim = salesTrim(ctx) })
 	b:awning(bx1, -1, bz1 + 4, bz2 - 4, FLOOR + 10, 3.5, salesTrim(ctx), C.White)
 	b:sign("DriveSign", (bx1 + bx2) / 2, top + 4, bz1 - 1, 34, 5, "🚗 DRIVE-IN", "-z", { background = C.Red, textColor = C.Yellow, pixelsPerStud = 14 })
 	-- Menuetafel an der Spur
@@ -9225,7 +9317,7 @@ local function buildDock(b, ctx)
 	b:box("Yard", Layout.DRIVE_HALF, 74, Layout.ROAD_TOP - 1.6, Layout.ROAD_TOP, z.z1, z.z2, C.Asphalt, Enum.Material.Asphalt)
 	-- Rampe und Logistikgebaeude
 	b:box("Ramp", 74, 84, FLOOR, FLOOR + 4.5, z.z1 + 5, z.z2 - 5, C.Stone, Enum.Material.Concrete)
-	local top = b:hall(84, z.x2, z.z1 + 5, z.z2 - 5, 18, { front = "-x", wall = Color3.fromRGB(216, 202, 255), trim = C.Red, sill = 15, header = 1.5, noDoor = true })
+	local top = b:hall(84, z.x2, z.z1 + 5, z.z2 - 5, 18, { front = "-x", doorSide = "-z", wall = Color3.fromRGB(216, 202, 255), trim = C.Red, sill = 15, header = 1.5 })
 	for _, dz in { 340, 367, 394 } do
 		b:rollDoor(83.8, 84.3, dz - 7, dz + 7, 12)
 		b:box("DockBumper", 83.2, 84, FLOOR + 3, FLOOR + 5, dz - 7.5, dz - 6.5, C.Black)
@@ -9277,15 +9369,39 @@ local function buildHQ(b, ctx)
 	local x1, x2, z1, z2 = -270, -190, 385, 465
 	local y = FLOOR
 	b:box("HQPlaza", z.x1, z.x2, FLOOR, FLOOR + 0.6, z.z1, z.z2, C.Pavement, Enum.Material.Cobblestone)
-	-- Turm: Glasfassade mit Geschossbaendern
+	-- Turm: Glasfassade mit Geschossbaendern; im Erdgeschoss eine begehbare Lobby
 	local floors = 11
 	local floorHeight = 8
-	b:box("Core", x1 + 2, x2 - 2, y + 0.6, y + 0.6 + floors * floorHeight, z1 + 2, z2 - 2, Color3.fromRGB(60, 80, 110))
-	b:glass("Facade", x1, x2, y + 0.6, y + 0.6 + floors * floorHeight, z1, z2, Color3.fromRGB(110, 170, 220))
+	local lobbyBottom = y + 1.2 -- Oberkante des untersten Geschossbands
+	local lobbyTop = y + 0.6 + floorHeight - 0.4 -- Unterkante des zweiten Bands
+	b:box("Core", x1 + 2, x2 - 2, lobbyTop, y + 0.6 + floors * floorHeight, z1 + 2, z2 - 2, Color3.fromRGB(60, 80, 110))
+	b:glass("Facade", x1, x2, lobbyTop, y + 0.6 + floors * floorHeight, z1, z2, Color3.fromRGB(110, 170, 220))
 	for f = 0, floors do
 		local fy = y + 0.6 + f * floorHeight
 		b:box("FloorBand", x1 - 0.4, x2 + 0.4, fy - 0.4, fy + 0.6, z1 - 0.4, z2 + 0.4, C.White)
 	end
+	-- Lobby: Glaswaende, Eingang auf der Seite zur Einfahrt (+x, z 420..430)
+	local lobbyTint = Color3.fromRGB(150, 205, 240)
+	b:glass("LobbyWall", x1, x1 + 0.6, lobbyBottom, lobbyTop, z1, z2, lobbyTint)
+	b:glass("LobbyWall", x1 + 0.6, x2 - 0.6, lobbyBottom, lobbyTop, z1, z1 + 0.6, lobbyTint)
+	b:glass("LobbyWall", x1 + 0.6, x2 - 0.6, lobbyBottom, lobbyTop, z2 - 0.6, z2, lobbyTint)
+	b:glass("LobbyWall", x2 - 0.6, x2, lobbyBottom, lobbyTop, z1, 419.4, lobbyTint)
+	b:glass("LobbyWall", x2 - 0.6, x2, lobbyBottom, lobbyTop, 430.6, z2, lobbyTint)
+	b:box("DoorFrame", x2 - 0.8, x2 + 0.4, lobbyBottom, lobbyTop, 419.2, 420, C.White)
+	b:box("DoorFrame", x2 - 0.8, x2 + 0.4, lobbyBottom, lobbyTop, 430, 430.8, C.White)
+	b:entrance(Vector3.new(x2, lobbyBottom, 425), Vector3.new(1, 0, 0), 10)
+	-- Einrichtung: Empfangstresen, Logo-Wand, Sitzecke, Pflanzen
+	b:box("ReceptionDesk", x1 + 14, x1 + 18, lobbyBottom, lobbyBottom + 3.4, 414, 436, salesTrim(ctx))
+	b:box("ReceptionTop", x1 + 13.6, x1 + 18.4, lobbyBottom + 3.4, lobbyBottom + 3.8, 413.6, 436.4, C.White, Enum.Material.Marble)
+	b:sign("LobbyLogo", x1 + 0.8, lobbyBottom + 4, 425, 22, 3, "🥙 KEBAB EMPIRE", "+x", { background = C.DarkRed, textColor = C.Yellow, pixelsPerStud = 20 })
+	b:figure(b:cf(x1 + 11, lobbyBottom, 425) * CFrame.Angles(0, -math.pi / 2, 0), Color3.fromRGB(40, 60, 110), nil, "office")
+	for _, sz in { 398, 452 } do
+		b:box("LobbySofa", x2 - 16, x2 - 8, lobbyBottom, lobbyBottom + 1.8, sz - 2, sz + 2, Color3.fromRGB(200, 60, 60), Enum.Material.Fabric)
+		b:cyl("LobbyPlant", x2 - 4, sz, lobbyBottom, lobbyBottom + 1.6, 2.4, C.Brick, Enum.Material.Brick)
+		b:ball("LobbyPlantLeaves", x2 - 4, lobbyBottom + 3, sz, 3.2, C.DarkGrass, Enum.Material.Grass)
+	end
+	local lobbyLight = b:glow("LobbyLight", x1 + 30, x1 + 50, lobbyTop - 0.3, lobbyTop, 415, 435, Color3.fromRGB(255, 244, 220))
+	Parts.light(lobbyLight, Color3.fromRGB(255, 240, 215), 45, 1, "spot")
 	local roofY = y + 0.6 + floors * floorHeight
 	b:box("RoofCrown", x1 - 1, x2 + 1, roofY + 0.6, roofY + 4, z1 - 1, z2 + 1, salesTrim(ctx))
 	b:sign("HQSignRoad", (x1 + x2) / 2, roofY + 9, z1 - 1, 70, 9, "KEBAB EMPIRE HQ", "-z", { background = C.DarkRed, textColor = C.Yellow, pixelsPerStud = 10 })
@@ -9298,8 +9414,8 @@ local function buildHQ(b, ctx)
 	for _, cz in { 416, 434 } do
 		b:cyl("CanopyPost", x2 + 11, cz, y + 0.6, y + 12, 1, C.White, Enum.Material.Metal)
 	end
-	local hqLeft = b:box("Door", x2, x2 + 0.3, y + 0.6, y + 9, 420, 425, C.DarkMetal, Enum.Material.Glass)
-	local hqRight = b:box("Door", x2, x2 + 0.3, y + 0.6, y + 9, 425, 430, C.DarkMetal, Enum.Material.Glass)
+	local hqLeft = b:box("Door", x2, x2 + 0.3, lobbyBottom, lobbyTop, 420, 425, C.DarkMetal, Enum.Material.Glass, { Transparency = 0.3 })
+	local hqRight = b:box("Door", x2, x2 + 0.3, lobbyBottom, lobbyTop, 425, 430, C.DarkMetal, Enum.Material.Glass, { Transparency = 0.3 })
 	b:autoDoor(hqLeft, -Vector3.zAxis, 4.6)
 	b:autoDoor(hqRight, Vector3.zAxis, 4.6)
 	-- kleiner Brunnen auf dem Vorplatz
@@ -11115,6 +11231,7 @@ local function toast(text: string, kind: string?)
 	toastOrder += 1
 	local style = KIND[kind or "info"] or KIND.info
 	local frame = new("Frame", {
+		Name = if kind == "hint" then "Hint" else "Toast",
 		Size = UDim2.fromOffset(500, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = style.color,
@@ -11180,6 +11297,20 @@ local navFace, navControl = Kit.button({ Name = "NavButton", Text = "📍", Text
 -- Panels
 -------------------------------------------------------------------------------
 local panels
+
+-- Ist gerade ein Fenster offen (Menue, Ei-Oeffnung, Offline-Fenster)?
+-- Dann warten Banner und Hinweise, damit nichts das Fenster verdeckt.
+local function windowOpen(): boolean
+	if gui:FindFirstChild("OfflinePopup") or Hatch.isOpen() then
+		return true
+	end
+	for _, panel in panels or {} do
+		if panel.root.Visible then
+			return true
+		end
+	end
+	return false
+end
 local openName: string? = nil
 
 local function closePanels()
@@ -11195,6 +11326,12 @@ local function closePanels()
 end
 
 local function openPanel(name: string, opts: { [string]: any }?)
+	-- Tipps verschwinden, wenn ein Fenster aufgeht (sie wuerden es verdecken)
+	for _, child in toastHolder:GetChildren() do
+		if child.Name == "Hint" then
+			child:Destroy()
+		end
+	end
 	if openName == name and not opts then
 		closePanels()
 		return
@@ -11650,8 +11787,9 @@ task.spawn(function()
 			elseif step == 4 and waited > 20 then
 				showHint("upgrade", "Tipp: Einfach draufstellen – solange du stehen bleibst, kauft das Feld Stufe um Stufe.")
 			end
-		elseif not tutorialActive() then
+		elseif not tutorialActive() and not windowOpen() then
 			-- naechster Kauf ist schon laenger bezahlbar -> einmal freundlich erinnern
+			-- (nicht, solange ein Fenster offen ist – der Hinweis wuerde es verdecken)
 			local item = Config.nextGoal(owned)
 			if item and affordableGoal == item.id and os.clock() - affordableAt > 12 and not affordHinted[item.id] and money() >= item.price then
 				affordHinted[item.id] = true
@@ -11806,17 +11944,7 @@ end)
 -------------------------------------------------------------------------------
 -- Offline-Einnahmen: kleines Fenster beim Beitreten
 -------------------------------------------------------------------------------
-FX.setBannerBlocker(function()
-	if gui:FindFirstChild("OfflinePopup") or Hatch.isOpen() then
-		return true
-	end
-	for _, panel in panels or {} do
-		if panel.root.Visible then
-			return true
-		end
-	end
-	return false
-end)
+FX.setBannerBlocker(windowOpen)
 
 -- liegt ueber allem (auch ueber einem gerade laufenden Banner)
 local function showOffline(amount: number, seconds: number)
@@ -11957,7 +12085,7 @@ local function applyState(newState)
 	end
 	local s = newState.stats
 	incomeLabel.Text = "+" .. Config.formatMoney(s.estimatedIncome) .. "/s"
-	badges.Rebirth(if newState.rebirth and newState.rebirth.gain > 0 then newState.rebirth.gain else 0)
+	badges.Rebirth(if newState.rebirth and newState.rebirth.ready then 1 else 0)
 	updateMoney(newState.money)
 	updateXP()
 	if tutorialStep == nil then
@@ -12100,7 +12228,7 @@ remotes:WaitForChild("Effect").OnClientEvent:Connect(function(payload)
 		FX.banner({
 			big = true,
 			title = "🔁 REBIRTH!",
-			subtitle = string.format("+%d Investoren – jedes Geschäft verdient jetzt mehr.", tonumber(payload.gain) or 0),
+			subtitle = string.format("Alle Geschäfte verdienen jetzt ×%s!", Config.formatNumber(tonumber(payload.multiplier) or 2)),
 			icon = "🔁",
 			color = T.Purple,
 			duration = 3.4,
@@ -14998,7 +15126,7 @@ function Panels.build(ctx)
 	end
 
 	---------------------------------------------------------------------------
-	-- REBIRTH (Investoren) – geprueft und ausgefuehrt wird auf dem Server
+	-- REBIRTH (x2 je Rebirth) – geprueft und ausgefuehrt wird auf dem Server
 	---------------------------------------------------------------------------
 	do
 		local panel = createPanel("Rebirth", "Rebirth", "🔁", T.Purple)
@@ -15013,32 +15141,37 @@ function Panels.build(ctx)
 				label({ Text = "Wird geladen …", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 40), Parent = view })
 				return
 			end
-			-- Kopf: aktuelle Investoren
-			local top = new("Frame", { Name = "Investors", Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = T.Purple, Parent = view }, {
-				Kit.corner(16), Kit.outline(3), Kit.gradient(Kit.lighten(T.Purple, 0.1), Kit.darken(T.Purple, 0.3)),
-			})
-			Kit.iconCircle(top, "🤝", Color3.fromRGB(235, 238, 248), 80, UDim2.new(0, 14, 0.5, -40))
-			label({ Text = string.format("%s Investoren", Config.formatNumber(info.investors)), Font = Kit.TitleFont, TextSize = 30, Size = UDim2.new(1, -110, 0, 40), Position = UDim2.fromOffset(100, 18), Parent = top })
-			label({ Text = string.format("+%s %% auf alle Geschäfte  ·  %d Rebirths", Config.formatNumber(info.bonusPct), info.rebirths), Font = Kit.BoldFont, TextSize = 20, TextColor3 = Color3.fromRGB(255, 240, 150), Size = UDim2.new(1, -110, 0, 30), Position = UDim2.fromOffset(100, 64), Parent = top })
-			-- Was der Rebirth bringt
-			local gainText = if info.gain > 0
-				then string.format("Rebirth jetzt: +%s Investoren  →  +%s %% auf alles", Config.formatNumber(info.gain), Config.formatNumber(info.bonusAfterPct))
-				else "Noch keine neuen Investoren – verdiene weiter!"
-			label({ Name = "Gain", Text = gainText, Font = Kit.TitleFont, TextSize = 22, TextColor3 = if info.gain > 0 then T.Money else T.Text, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 32), Position = UDim2.fromOffset(0, 154), Parent = view })
-			local _, setProgress = Kit.progressBar(view, UDim2.new(0.5, -260, 0, 200), UDim2.fromOffset(520, 26), T.Purple)
-			local previous = Config.Rebirth.divisor * ((info.investors + info.gain) ^ (1 / Config.Rebirth.power))
-			local span = math.max(1, info.nextInvestorAt - previous)
-			setProgress((info.lifetime - previous) / span, "nächster Investor bei " .. Config.formatMoney(info.nextInvestorAt) .. " Gesamteinkommen")
+			-- Kopf: jetziger Multiplikator  ->  Multiplikator nach dem Rebirth
+			local function multCard(name: string, x: number, title: string, value: number, color: Color3)
+				local cardFrame = new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, x, 0, 10), Size = UDim2.fromOffset(250, 130), BackgroundColor3 = color, Parent = view }, {
+					Kit.corner(18), Kit.outline(3), Kit.gradient(Kit.lighten(color, 0.12), Kit.darken(color, 0.3)),
+				})
+				label({ Text = title, Font = Kit.BoldFont, TextSize = 18, TextColor3 = Color3.fromRGB(255, 240, 200), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 10), Parent = cardFrame })
+				label({ Name = "Value", Text = "×" .. Config.formatNumber(value), Font = Kit.TitleFont, TextSize = 64, Outline = 4, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 74), Position = UDim2.fromOffset(0, 40), Parent = cardFrame })
+				return cardFrame
+			end
+			multCard("Now", -160, "Jetzt", info.multiplier, T.Blue)
+			multCard("After", 160, "Nach dem Rebirth", info.nextMultiplier, T.Purple)
+			label({ Text = "➜", Font = Kit.TitleFont, TextSize = 48, TextColor3 = T.Money, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(60, 60), Position = UDim2.new(0.5, 0, 0, 45), Parent = view })
+			-- Voraussetzung: in diesem Durchgang verdienen
 			label({
-				Text = "Beim Rebirth startest du neu (Geld, Gebäude und Geschäftsstufen). Du behältst Investoren, Pets, Level, Aufgaben und den Tagesbonus.",
-				TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -40, 0, 44), Position = UDim2.fromOffset(20, 244), Parent = view,
+				Name = "Gain",
+				Text = if info.ready then "✅ Rebirth bereit – alle Geschäfte verdienen danach doppelt so viel!" else string.format("Verdiene %s in diesem Durchgang", Config.formatMoney(info.cost)),
+				Font = Kit.TitleFont, TextSize = 21, TextColor3 = if info.ready then T.Money else T.Text,
+				TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 154), Parent = view,
+			})
+			local _, setProgress = Kit.progressBar(view, UDim2.new(0.5, -260, 0, 192), UDim2.fromOffset(520, 26), T.Purple)
+			setProgress(info.earned / math.max(1, info.cost), Config.formatMoney(math.min(info.earned, info.cost)) .. " / " .. Config.formatMoney(info.cost))
+			label({
+				Text = "Beim Rebirth startest du neu (Geld, Gebäude und Geschäftsstufen). Du behältst den Multiplikator, Pets, Level, Aufgaben und den Tagesbonus. Jeder weitere Rebirth braucht mehr Einnahmen.",
+				TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -40, 0, 44), Position = UDim2.fromOffset(20, 232), Parent = view,
 			})
 			Kit.button({
 				Name = "DoRebirth",
 				Text = if confirming then "Ja, Rebirth jetzt!" else "🔁 Rebirth",
 				TextSize = 24,
 				Color = if confirming then T.Red else T.Purple,
-				Enabled = info.gain > 0,
+				Enabled = info.ready,
 				AnchorPoint = Vector2.new(0.5, 0),
 				Size = UDim2.fromOffset(320, 72),
 				Position = UDim2.new(0.5, 0, 0, 312),

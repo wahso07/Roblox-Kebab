@@ -54,7 +54,7 @@ QuestConfig.Milestones = {
 	{ id = "m_earn10m", name = "Millionär", desc = "Verdiene insgesamt $10 Mio.", kind = "stat", key = "TotalEarned", target = 10000000, money = 1000000, xp = 600 },
 	{ id = "m_earn1b", name = "Milliardär", desc = "Verdiene insgesamt $1 Mrd.", kind = "stat", key = "TotalEarned", target = 1e9, money = 5000000, xp = 800 },
 	{ id = "m_manager4", name = "Chefetage", desc = "Stelle 4 Manager ein – vier Geschäfte laufen automatisch.", kind = "managers", target = 4, money = 2000000, xp = 700 },
-	{ id = "m_rebirth", name = "Neustart mit Investoren", desc = "Mache deinen ersten Rebirth.", kind = "rebirths", target = 1, money = 1000, xp = 1000 },
+	{ id = "m_rebirth", name = "Doppelt so stark", desc = "Mache deinen ersten Rebirth (×2 auf alle Geschäfte).", kind = "rebirths", target = 1, money = 1000, xp = 1000 },
 	{ id = "m_pets5", name = "Pet-Sammler", desc = "Entdecke 5 verschiedene Pets.", kind = "pets", target = 5, money = 750000, xp = 600 },
 	{ id = "m_stage9", name = "Dönerkaiser", desc = "Erreiche Unternehmensstufe 9 – das Dönerimperium.", kind = "stage", target = 9, money = 5000000, xp = 1500 },
 }

@@ -59,9 +59,8 @@ function Data.defaultData()
 		Owned = {},
 		-- Geschaefte: Stufe je Geschaeft (0 = noch nicht freigeschaltet)
 		Earners = {},
-		-- Rebirth: Investoren (+2 % je Investor), Anzahl Rebirths,
+		-- Rebirth: Anzahl Rebirths (je Rebirth x2 auf alle Geschaefte),
 		-- Geschaeftseinkommen insgesamt / seit dem letzten Rebirth
-		Investors = 0,
 		Rebirths = 0,
 		LifetimeEarned = 0,
 		RunEarned = 0,
@@ -121,11 +120,12 @@ function Data.sanitize(raw: any)
 			data.Earners[earner.id] = math.max(1, value)
 		end
 	end
-	for _, key in { "Investors", "Rebirths", "LifetimeEarned", "RunEarned", "LastOnline" } do
+	for _, key in { "Rebirths", "LifetimeEarned", "RunEarned", "LastOnline" } do
 		if isFiniteNumber(raw[key]) then
 			data[key] = math.max(0, math.floor(raw[key]))
 		end
 	end
+	data.Rebirths = math.min(data.Rebirths, 300) -- 2^300 bleibt eine endliche Zahl
 	if type(raw.Receipts) == "table" then
 		for _, receipt in raw.Receipts do
 			if type(receipt) == "string" and #data.Receipts < MAX_RECEIPTS then
