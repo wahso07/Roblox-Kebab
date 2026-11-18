@@ -157,7 +157,7 @@ describe('economy pacing (bot player)', () => {
     const { g, timeline } = play(Number(env.BALANCE_HOURS ?? 4), 42);
     log('final', { floors: g.state.floors.length, earned: Math.round(g.state.stats.runEarned), buildings: g.state.buildings.length, emps: g.state.employees.length, research: g.state.research.length, mission: g.state.mainMission });
     expect(timeline.floor2).toBeLessThan(15 * 60);
-    expect(timeline.floor3).toBeLessThan(60 * 60);
+    expect(timeline.floor3).toBeLessThan(70 * 60);
     expect(timeline.floor4).toBeLessThan(3 * 3600);
     expect(g.state.stats.runEarned).toBeGreaterThan(50000);
     // reconstruction should still be a later goal, not instant

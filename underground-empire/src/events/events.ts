@@ -84,16 +84,16 @@ export function spawnEvent(g: Game, forceType?: string): ActiveEvent | null {
 export function resolveEvent(g: Game, id: number, action: string): ActionResult {
   const s = g.state;
   const ev = s.events.find(e => e.id === id);
-  if (!ev) return { ok: false, msg: 'Event is over.' };
+  if (!ev) return { ok: false, msg: 'Das Ereignis ist vorbei.' };
   const remove = () => { s.events = s.events.filter(e => e.id !== id); g.refreshMods(); };
   if (action === 'dismiss') { remove(); return { ok: true }; }
   switch (ev.type) {
     case 'power_outage': {
       const cost = outageFixCost(g);
-      if (s.resources.money < cost) return { ok: false, msg: `Emergency fix costs $${cost}.` };
+      if (s.resources.money < cost) return { ok: false, msg: `Die Notreparatur kostet ${cost} $.` };
       s.resources.money -= cost;
       remove();
-      return { ok: true, msg: 'Power restored.' };
+      return { ok: true, msg: 'Strom wiederhergestellt.' };
     }
     case 'delivery': {
       const item = ev.item!;
@@ -101,13 +101,13 @@ export function resolveEvent(g: Game, id: number, action: string): ActionResult 
       const got = Math.min(space, ev.amount ?? 0);
       s.resources[item] += got;
       remove();
-      return { ok: true, msg: got < (ev.amount ?? 0) ? `Stored ${Math.floor(got)} ${RESOURCES[item].name}; storage is full.` : `Received ${got} ${RESOURCES[item].name}.` };
+      return { ok: true, msg: got < (ev.amount ?? 0) ? `${Math.floor(got)} ${RESOURCES[item].name} eingelagert, das Lager ist voll.` : `${got} ${RESOURCES[item].name} erhalten.` };
     }
     case 'special_order': {
       const item = ev.item!;
       const need = (ev.amount ?? 0) - (ev.delivered ?? 0);
       const give = Math.min(need, Math.floor(s.resources[item]));
-      if (give <= 0) return { ok: false, msg: `You have no ${RESOURCES[item].name} in stock.` };
+      if (give <= 0) return { ok: false, msg: `Du hast kein ${RESOURCES[item].name} auf Lager.` };
       s.resources[item] -= give;
       ev.delivered = (ev.delivered ?? 0) + give;
       if (ev.delivered >= (ev.amount ?? 0)) {
@@ -119,9 +119,9 @@ export function resolveEvent(g: Game, id: number, action: string): ActionResult 
         s.stats.ordersDone++;
         remove();
         g.bus.emit('order', reward);
-        return { ok: true, msg: `Order complete! +$${reward.toLocaleString('en-US')}` };
+        return { ok: true, msg: `Auftrag erfüllt! +${reward.toLocaleString('de-DE')} $` };
       }
-      return { ok: true, msg: `Delivered ${give}. ${(ev.amount ?? 0) - ev.delivered} to go.` };
+      return { ok: true, msg: `${give} geliefert, noch ${(ev.amount ?? 0) - ev.delivered}.` };
     }
   }
   remove();
@@ -135,7 +135,7 @@ export function tickEvents(g: Game, dt: number): void {
     ev.timeLeft -= dt;
     if (ev.timeLeft <= 0) {
       changed = true;
-      if (ev.type === 'special_order') g.bus.emit('toast', { text: 'Special order expired.', kind: 'warn' });
+      if (ev.type === 'special_order') g.bus.emit('toast', { text: 'Sonderauftrag abgelaufen.', kind: 'warn' });
     }
   }
   if (changed) { s.events = s.events.filter(e => e.timeLeft > 0); g.refreshMods(); }

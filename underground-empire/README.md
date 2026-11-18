@@ -6,6 +6,12 @@ industrial complex with production chains, staff, research, events and a prestig
 
 Built with **TypeScript, Phaser 3, Vite, HTML5/CSS3 and LocalStorage**.
 
+**Version 2.0:** The whole game is now in German, with a redesigned, cleaner interface and an interactive tutorial:
+- **Tutorial:** Rita, the forewoman, guides new players step by step with highlights and a pointing hand, then gives one-time tips when new situations come up.
+- **Guide:** an in-game help section (Menü → Anleitung).
+- **Simpler controls:** 5 tabs instead of 7, automatic selling from the start, and hiring staff directly from a building.
+- **Livelier world:** lamp light, "+" build slots, rising product icons and production progress bars.
+
 ## Run locally
 
 ```bash
@@ -87,7 +93,7 @@ underground-empire/
 │  ├─ audio/                  # synthesized sound engine
 │  ├─ world/                  # palette, procedural pixel-art sprites, pixel font, layout
 │  ├─ scenes/WorldScene.ts    # Phaser rendering, camera (drag/pinch/wheel), tap hit-testing
-│  ├─ ui/                     # DOM UI: top bar, nav, panels, placement bar, toasts, icons
+│  ├─ ui/                     # DOM UI: HUD, dock, panels, tutorial coach (tutorial.ts), guide (help.ts), icons
 │  └─ utils/                  # formatting, seeded RNG, event emitter
 └─ tests/
    ├─ sim.test.ts             # 21 simulation + save-system tests
@@ -103,8 +109,8 @@ Node for tests. The Phaser scene and the DOM UI read the state and listen to sim
 
 - `npm run typecheck`: no errors (strict mode).
 - `npm test`: 23/23 passed (simulation, bottlenecks, staff, research, floors, prestige, market, events, missions, offline, save/backup/migration, pacing).
-- Bot-player pacing, measured in game time: floor -2 ≈ 7 min, floor -3 ≈ 50 min, floor -4 ≈ 2.8 h, Reconstruction ready ≈ 4 h, floor -5 ≈ 8 h. The bot plays worse than an engaged human.
-- Browser smoke test (Chromium): iPhone 13 portrait and landscape, iPad Pro landscape, 1440×900 desktop. It covers real taps on the world (digging, placing, selecting), every panel, settings, save and reload. No console errors.
+- Bot-player pacing, measured in game time (v2): floor -2 ≈ 6–7 min, floor -3 ≈ 61 min, floor -4 ≈ 2.6 h, Reconstruction ready ≈ 4 h. The bot plays worse than an engaged human.
+- Browser smoke test (Chromium): it plays the **whole interactive tutorial with real taps** on an iPhone 13 (dig, build generator and mine, hire, auto-sell). It then opens every tab and menu page plus the stock popup, saves and reloads, and renders a late-game layout on iPad, desktop and phone (portrait and landscape). No console errors.
 
 ## Known limitations
 

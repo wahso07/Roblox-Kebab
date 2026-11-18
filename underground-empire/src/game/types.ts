@@ -168,6 +168,12 @@ export interface Settings {
   autosave: boolean;
 }
 
+export interface TutorialState {
+  step: number;
+  done: boolean;
+  tips: string[];
+}
+
 export interface GameState {
   version: number;
   createdAt: number;
@@ -194,6 +200,7 @@ export interface GameState {
   stats: GameStats;
   prestige: PrestigeState;
   settings: Settings;
+  tutorial: TutorialState;
   unpaid: boolean;
 }
 

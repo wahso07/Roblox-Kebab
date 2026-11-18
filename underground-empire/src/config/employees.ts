@@ -11,16 +11,16 @@ export interface JobDef {
 }
 
 export const JOBS: Record<JobId, JobDef> = {
-  worker: { id: 'worker', name: 'Worker', salary: 0.2, color: '#f28c28', good: ['resource'],
-    desc: 'Runs mines, processors and simple production lines.' },
-  technician: { id: 'technician', name: 'Technician', salary: 0.35, color: '#5b8fc7', good: ['infrastructure'],
-    desc: 'Keeps power and refineries running. Repairs breakdowns at their workplace for free.' },
-  engineer: { id: 'engineer', name: 'Engineer', salary: 0.6, color: '#eef2f5', good: ['manufacturing'],
-    desc: 'Drives factories, assembly lines and reactors.' },
-  manager: { id: 'manager', name: 'Manager', salary: 0.8, color: '#7b8592', good: ['management'],
-    desc: 'Runs offices and training. Each assigned manager adds +2% global efficiency per level.' },
-  scientist: { id: 'scientist', name: 'Scientist', salary: 0.9, color: '#5fd068', good: ['research'],
-    desc: 'Generates research in laboratories and technology centers.' },
+  worker: { id: 'worker', name: 'Arbeiter', salary: 0.2, color: '#f28c28', good: ['resource'],
+    desc: 'Bedient Minen, Schmelzen und einfache Anlagen.' },
+  technician: { id: 'technician', name: 'Technikerin', salary: 0.35, color: '#5b8fc7', good: ['infrastructure'],
+    desc: 'Hält Strom und Raffinerien am Laufen und repariert Ausfälle an ihrem Arbeitsplatz schnell.' },
+  engineer: { id: 'engineer', name: 'Ingenieur', salary: 0.6, color: '#eef2f5', good: ['manufacturing'],
+    desc: 'Leitet Fabriken, Montagelinien und Reaktoren.' },
+  manager: { id: 'manager', name: 'Managerin', salary: 0.8, color: '#7b8592', good: ['management'],
+    desc: 'Leitet Büros und Schulungen. Jede Managerin bringt +2 % Tempo für alles pro Stufe.' },
+  scientist: { id: 'scientist', name: 'Forscher', salary: 0.9, color: '#5fd068', good: ['research'],
+    desc: 'Erzeugt Forschungspunkte in Laboren.' },
 };
 
 export const JOB_IDS: JobId[] = ['worker', 'technician', 'engineer', 'manager', 'scientist'];

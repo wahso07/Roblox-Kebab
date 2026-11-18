@@ -11,11 +11,11 @@ import { rebaseDaily } from '../missions/missions';
 export function canUnlockFloor(g: Game): { ok: boolean; reason?: string; cost?: Amounts } {
   const depth = g.state.floors.length + 1;
   const f = FLOORS[depth - 1];
-  if (!f) return { ok: false, reason: 'Deepest floor reached.' };
+  if (!f) return { ok: false, reason: 'Tiefste Etage erreicht.' };
   if (f.research && !g.state.research.includes(f.research)) {
-    return { ok: false, reason: `Requires research: ${RESEARCH_MAP[f.research].name}.`, cost: f.unlockCost };
+    return { ok: false, reason: `Braucht die Forschung: ${RESEARCH_MAP[f.research].name}.`, cost: f.unlockCost };
   }
-  if (!canAfford(g.state, f.unlockCost)) return { ok: false, reason: 'Not enough resources.', cost: f.unlockCost };
+  if (!canAfford(g.state, f.unlockCost)) return { ok: false, reason: 'Nicht genug Ressourcen.', cost: f.unlockCost };
   return { ok: true, cost: f.unlockCost };
 }
 
@@ -27,16 +27,16 @@ export function unlockFloor(g: Game): ActionResult {
   pay(g.state, f.unlockCost);
   g.state.floors.push({ slots: f.slots });
   g.bus.emit('floor', depth);
-  return { ok: true, msg: `Floor -${depth} "${f.name}" excavated!` };
+  return { ok: true, msg: `Etage -${depth} „${f.name}“ freigegraben!` };
 }
 
 export function canExpand(g: Game, depth: number): { ok: boolean; reason?: string; cost?: Amounts } {
   const fs = g.state.floors[depth - 1];
   const f = FLOORS[depth - 1];
-  if (!fs) return { ok: false, reason: 'Floor locked.' };
-  if (fs.slots >= f.maxSlots) return { ok: false, reason: 'Floor fully excavated.' };
+  if (!fs) return { ok: false, reason: 'Etage gesperrt.' };
+  if (fs.slots >= f.maxSlots) return { ok: false, reason: 'Etage vollständig ausgegraben.' };
   const cost = expandCost(depth, fs.slots);
-  if (!canAfford(g.state, cost)) return { ok: false, reason: 'Not enough resources.', cost };
+  if (!canAfford(g.state, cost)) return { ok: false, reason: 'Nicht genug Ressourcen.', cost };
   return { ok: true, cost };
 }
 
@@ -46,7 +46,7 @@ export function expandFloor(g: Game, depth: number): ActionResult {
   pay(g.state, chk.cost!);
   g.state.floors[depth - 1].slots++;
   g.bus.emit('expand', depth);
-  return { ok: true, msg: `Floor -${depth} expanded.` };
+  return { ok: true, msg: `Etage -${depth} erweitert.` };
 }
 
 // ---------------- RECONSTRUCTION (prestige) ----------------
@@ -59,7 +59,7 @@ export function prestigeGain(g: Game): number {
 
 export function canPrestige(g: Game): { ok: boolean; reason?: string } {
   if (g.state.stats.runEarned < BALANCE.prestige.minRunEarned) {
-    return { ok: false, reason: `Earn $${BALANCE.prestige.minRunEarned.toLocaleString('en-US')} this run to reconstruct.` };
+    return { ok: false, reason: `Verdiene ${BALANCE.prestige.minRunEarned.toLocaleString('de-DE')} $ in diesem Durchlauf.` };
   }
   return { ok: true };
 }
@@ -76,7 +76,7 @@ export function reconstruct(g: Game): ActionResult {
   const archive = prestige.perks.archives ?? 0;
   const keptResearch = old.research.filter(id => (RESEARCH_MAP[id]?.tier ?? 9) <= archive);
   const fresh = createState(Date.now(), {
-    prestige, settings: old.settings, achievements: old.achievements,
+    prestige, settings: old.settings, achievements: old.achievements, tutorial: old.tutorial,
     totalEarned: old.stats.totalEarned, playTime: old.stats.playTime, research: keptResearch,
   });
   fresh.stats.researchDone = keptResearch.length;
@@ -86,7 +86,7 @@ export function reconstruct(g: Game): ActionResult {
   g.load(fresh);
   rebaseDaily(g.state);
   g.bus.emit('prestige', gain);
-  return { ok: true, msg: `Reconstruction complete! +${gain} blueprints.` };
+  return { ok: true, msg: `Neuaufbau abgeschlossen! +${gain} Baupläne.` };
 }
 
 export function buyPerk(g: Game, id: string): ActionResult {
@@ -94,13 +94,13 @@ export function buyPerk(g: Game, id: string): ActionResult {
   if (!p) return { ok: false };
   const pr = g.state.prestige;
   const lvl = pr.perks[id] ?? 0;
-  if (lvl >= p.maxLevel) return { ok: false, msg: 'Max level.' };
+  if (lvl >= p.maxLevel) return { ok: false, msg: 'Höchststufe.' };
   const cost = p.cost(lvl);
-  if (pr.blueprints < cost) return { ok: false, msg: `Needs ${cost} blueprints.` };
+  if (pr.blueprints < cost) return { ok: false, msg: `Braucht ${cost} Baupläne.` };
   pr.blueprints -= cost;
   pr.perks[id] = lvl + 1;
   // Immediate effects for perks that act on the current run.
   if (id === 'lift') g.state.elevatorLevel++;
   g.refreshMods();
-  return { ok: true, msg: `${p.name} upgraded to level ${lvl + 1}.` };
+  return { ok: true, msg: `${p.name} auf Stufe ${lvl + 1}.` };
 }

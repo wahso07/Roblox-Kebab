@@ -36,13 +36,13 @@ export function mainProgress(s: GameState): { value: number; target: number } {
 
 export function claimMain(g: Game): ActionResult {
   const s = g.state;
-  if (!s.mainClaimable) return { ok: false, msg: 'Objective not complete yet.' };
+  if (!s.mainClaimable) return { ok: false, msg: 'Ziel noch nicht erreicht.' };
   const m = currentMain(s);
   grant(s, m.reward, false);
   s.mainMission++;
   s.mainClaimable = false;
   g.bus.emit('mission', m);
-  return { ok: true, msg: `Objective complete: ${m.text}` };
+  return { ok: true, msg: `Ziel erreicht: ${m.text}` };
 }
 
 function todayKey(now: number): string {
@@ -78,10 +78,10 @@ export function dailyProgress(s: GameState, m: DailyMission): number {
 export function claimDaily(g: Game, idx: number): ActionResult {
   const m = g.state.daily.list[idx];
   if (!m || m.claimed) return { ok: false };
-  if (dailyProgress(g.state, m) < m.goal.count) return { ok: false, msg: 'Not complete yet.' };
+  if (dailyProgress(g.state, m) < m.goal.count) return { ok: false, msg: 'Noch nicht erreicht.' };
   m.claimed = true;
   grant(g.state, m.reward, false);
-  return { ok: true, msg: 'Daily mission reward claimed.' };
+  return { ok: true, msg: 'Belohnung abgeholt!' };
 }
 
 export function tickMissions(g: Game): void {

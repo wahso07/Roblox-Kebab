@@ -22,18 +22,18 @@ export function occupied(g: Game, floor: number, slot: number): Building | undef
 export function checkSlot(g: Game, type: string, floor: number, slot: number): PlacementCheck {
   const d = BUILDING_MAP[type];
   const f = g.state.floors[floor - 1];
-  if (!f) return { ok: false, reason: 'Floor locked' };
-  if (floor < d.minFloor) return { ok: false, reason: `Needs floor -${d.minFloor} or deeper` };
-  if (slot < 0 || slot + d.size > f.slots) return { ok: false, reason: 'Not enough space' };
-  for (let i = 0; i < d.size; i++) if (occupied(g, floor, slot + i)) return { ok: false, reason: 'Occupied' };
+  if (!f) return { ok: false, reason: 'Etage gesperrt' };
+  if (floor < d.minFloor) return { ok: false, reason: `Erst ab Etage -${d.minFloor}` };
+  if (slot < 0 || slot + d.size > f.slots) return { ok: false, reason: 'Zu wenig Platz' };
+  for (let i = 0; i < d.size; i++) if (occupied(g, floor, slot + i)) return { ok: false, reason: 'Belegt' };
   return { ok: true };
 }
 
 export function checkPlacement(g: Game, type: string, floor: number, slot: number): PlacementCheck {
-  if (!isUnlocked(g, type)) return { ok: false, reason: 'Locked by research' };
+  if (!isUnlocked(g, type)) return { ok: false, reason: 'Noch nicht erforscht' };
   const c = checkSlot(g, type, floor, slot);
   if (!c.ok) return c;
-  if (!canAfford(g.state, buildCost(g.state, type))) return { ok: false, reason: 'Not enough resources' };
+  if (!canAfford(g.state, buildCost(g.state, type))) return { ok: false, reason: 'Nicht genug Geld/Material' };
   return { ok: true };
 }
 
@@ -52,14 +52,14 @@ export function place(g: Game, type: string, floor: number, slot: number): Actio
   s.buildings.push(b);
   s.stats.built++;
   g.bus.emit('placed', b);
-  return { ok: true, msg: `${d.name} under construction.` };
+  return { ok: true, msg: `${d.name} wird gebaut …` };
 }
 
 export function canUpgrade(g: Game, b: Building): PlacementCheck {
   const d = BUILDING_MAP[b.type];
-  if (b.buildLeft > 0) return { ok: false, reason: 'Under construction' };
-  if (b.level >= Math.min(d.maxLevel, BALANCE.maxBuildingLevel)) return { ok: false, reason: 'Max level' };
-  if (!canAfford(g.state, upgradeCost(b))) return { ok: false, reason: 'Not enough resources' };
+  if (b.buildLeft > 0) return { ok: false, reason: 'Wird gebaut' };
+  if (b.level >= Math.min(d.maxLevel, BALANCE.maxBuildingLevel)) return { ok: false, reason: 'Höchststufe' };
+  if (!canAfford(g.state, upgradeCost(b))) return { ok: false, reason: 'Nicht genug Geld/Material' };
   return { ok: true };
 }
 
@@ -72,7 +72,7 @@ export function upgrade(g: Game, uid: number): ActionResult {
   b.level++;
   g.state.stats.upgrades++;
   g.bus.emit('upgraded', b);
-  return { ok: true, msg: `${BUILDING_MAP[b.type].name} upgraded to level ${b.level}.` };
+  return { ok: true, msg: `${BUILDING_MAP[b.type].name} ist jetzt Stufe ${b.level}!` };
 }
 
 export function demolishRefund(b: Building) {
@@ -89,19 +89,19 @@ export function demolish(g: Game, uid: number): ActionResult {
   for (const e of s.employees) if (e.assigned === uid) e.assigned = null;
   g.rebuildStaffMap();
   g.bus.emit('demolished', b);
-  return { ok: true, msg: `${BUILDING_MAP[b.type].name} demolished. 40% of its base cost refunded.` };
+  return { ok: true, msg: `${BUILDING_MAP[b.type].name} abgerissen. 40 % der Kosten erstattet.` };
 }
 
 export function repair(g: Game, uid: number): ActionResult {
   const b = g.state.buildings.find(x => x.uid === uid);
   if (!b || !b.broken) return { ok: false };
   const cost = repairCost(b);
-  if (g.state.resources.money < cost) return { ok: false, msg: `Repair costs $${cost}.` };
+  if (g.state.resources.money < cost) return { ok: false, msg: `Die Reparatur kostet ${cost} $.` };
   g.state.resources.money -= cost;
   b.broken = false;
   b.repairLeft = 0;
   g.bus.emit('repaired', b);
-  return { ok: true, msg: `${BUILDING_MAP[b.type].name} repaired.` };
+  return { ok: true, msg: `${BUILDING_MAP[b.type].name} repariert.` };
 }
 
 export function crewRepairTime(g: Game, b: Building): number {
@@ -121,7 +121,7 @@ export function togglePause(g: Game, uid: number): ActionResult {
   const b = g.state.buildings.find(x => x.uid === uid);
   if (!b) return { ok: false };
   b.paused = !b.paused;
-  return { ok: true, msg: b.paused ? 'Paused.' : 'Resumed.' };
+  return { ok: true, msg: b.paused ? 'Pausiert.' : 'Läuft wieder.' };
 }
 
 /** Construction progress, random breakdowns and automatic repairs. */

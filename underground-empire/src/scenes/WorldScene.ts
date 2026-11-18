@@ -40,6 +40,9 @@ interface Particle {
   stopX?: number;
 }
 
+/** The pixel font has no umlauts. */
+const pixText = (t: string) => t.toUpperCase().replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/g, 'SS');
+
 const CHIMNEY: Record<string, [number, number]> = {
   ore_processing: [28, 3], fuel_refinery: [23, 0], power_station: [39, 4], generator: [26, 5],
   reactor: [38, 6], deep_drill: [66, 17], geothermal: [14, 4],
@@ -62,6 +65,7 @@ export class WorldScene extends Phaser.Scene {
   private hl!: Phaser.GameObjects.Graphics;
   private ghost!: Phaser.GameObjects.Image;
   private parts: Particle[] = [];
+  private lastPop = new Map<number, number>();
   private clock = 0;
   // input state
   private down = false;
@@ -89,15 +93,15 @@ export class WorldScene extends Phaser.Scene {
     cam.setBackgroundColor(PAL.void);
     cam.roundPixels = true;
 
-    this.add.rectangle(-400, -L.SURFACE_H - 400, L.WORLD_W + 800, L.SURFACE_H + 400, hex('#151a22')).setOrigin(0).setDepth(-10);
+    this.add.image(-400, -L.SURFACE_H - 400, 'sky').setOrigin(0).setDisplaySize(L.WORLD_W + 800, L.SURFACE_H + 400).setDepth(-10);
+    this.add.tileSprite(-400, -22, L.WORLD_W + 800, 20, 'skyline').setOrigin(0).setDepth(-8);
     this.add.tileSprite(-400, 0, L.WORLD_W + 800, 4 * L.FLOOR_H, 'rock').setOrigin(0).setDepth(-9);
     this.add.tileSprite(-400, 4 * L.FLOOR_H, L.WORLD_W + 800, 2000, 'rockdeep').setOrigin(0).setDepth(-9);
     // Surface
     this.add.tileSprite(-400, -2, L.WORLD_W + 800, L.SLAB_H, 'slab').setOrigin(0).setDepth(-5);
     this.head = this.add.image(L.SHAFT_X - 5, -2, 'headframe', 'f0').setOrigin(0, 1).setDepth(-4);
     this.add.image(L.X0 + 24, -2, 'hq').setOrigin(0, 1).setDepth(-4);
-    this.add.bitmapText(L.X0 + 104, -36, 'pix', 'UNDERGROUND EMPIRE').setTint(hex(PAL.orange2)).setDepth(-4).setScale(2);
-    this.add.bitmapText(L.X0 + 104, -20, 'pix', 'INDUSTRIAL COMPLEX - EST. 2026').setTint(hex(PAL.grey)).setDepth(-4);
+    this.add.bitmapText(L.X0 + 104, -30, 'pix', 'UNDERGROUND EMPIRE').setTint(hex(PAL.orange2)).setDepth(-4).setScale(2);
 
     this.shaft = this.add.tileSprite(L.SHAFT_X, -2, L.SHAFT_W, 100, 'shaft').setOrigin(0).setDepth(1);
     this.cab = this.add.image(L.SHAFT_X + 2, 0, 'cab').setOrigin(0, 1).setDepth(6);
@@ -116,6 +120,11 @@ export class WorldScene extends Phaser.Scene {
     };
     bridge.popText = (t, x, y, c) => this.popText(t, x, y, c);
     bridge.digFx = (x, y, a) => this.digEffect(x, y, a);
+    bridge.worldRectToScreen = r => {
+      const c = this.cameras.main;
+      const k = c.zoom / this.dpr;
+      return { x: (r.x - c.worldView.x) * k, y: (r.y - c.worldView.y) * k, w: r.w * k, h: r.h * k };
+    };
 
     this.rebuildFloors();
     this.resetZoom();
@@ -127,8 +136,9 @@ export class WorldScene extends Phaser.Scene {
     const w = this.scale.width, h = this.scale.height;
     const usableH = h - (bridge.insets.top + bridge.insets.bottom) * this.dpr;
     const usableW = w - bridge.insets.right * this.dpr;
-    const z = Math.min(usableW / (L.X0 + 7 * L.SLOT_W + 20), usableH / (2.6 * L.FLOOR_H));
-    return Math.max(1, Math.round(z * 2) / 2);
+    const content = rockX(this.g.state.floors[0].slots) + L.ROCKFACE_W + 12;
+    const z = Math.min(usableW / Math.max(content, L.X0 + 6 * L.SLOT_W + 26), usableH / (2.4 * L.FLOOR_H));
+    return Math.max(1, Math.floor(z * 2) / 2);
   }
   private resetZoom() {
     this.cameras.main.setZoom(this.defaultZoom());
@@ -158,7 +168,7 @@ export class WorldScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const visibleW = (this.scale.width - bridge.insets.right * this.dpr) / cam.zoom;
     const contentW = rockX(slots) + L.ROCKFACE_W;
-    const x = contentW < visibleW ? contentW / 2 : Math.max(visibleW / 2 - 10, cam.midPoint.x);
+    const x = contentW < visibleW ? contentW / 2 : Phaser.Math.Clamp(cam.midPoint.x, visibleW / 2 - 10, contentW - visibleW / 2 + 10);
     this.panTo(x, floorTop(d) + L.FLOOR_H / 2, animate);
   }
   private worldBounds() {
@@ -285,8 +295,11 @@ export class WorldScene extends Phaser.Scene {
       // corridor from shaft to rooms
       add(this.add.tileSprite(L.SHAFT_X + L.SHAFT_W, top, rx - (L.SHAFT_X + L.SHAFT_W), L.FLOOR_H - L.SLAB_H, 'wall').setOrigin(0));
       add(this.add.tileSprite(L.SHAFT_X, bot, rx + L.ROCKFACE_W - L.SHAFT_X, L.SLAB_H, 'slab').setOrigin(0));
-      for (let x = L.X0 + 18; x < rx - 6; x += 80) add(this.add.image(x, top + 3, 'lamp').setOrigin(0.5, 0));
-      add(this.add.bitmapText(L.X0, top + 9, 'pix', `-${d} ${FLOORS[d - 1].name.toUpperCase()}`).setTint(hex(PAL.grey)).setAlpha(0.7));
+      for (let x = L.X0 + 18; x < rx - 6; x += 80) {
+        add(this.add.image(x, top + 6, 'glow').setOrigin(0.5, 0).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.8));
+        add(this.add.image(x, top + 3, 'lamp').setOrigin(0.5, 0));
+      }
+      add(this.add.bitmapText(L.X0 + 2, top + 9, 'pix', `-${d} ${pixText(FLOORS[d - 1].name)}`).setTint(hex(PAL.grey)).setAlpha(0.55));
       add(this.add.image(rx, top, 'rockface').setOrigin(0));
       if (slots < FLOORS[d - 1].maxSlots) add(this.add.image(rx + 1, top + 8, 'expand').setOrigin(0));
       const conv = this.add.tileSprite(L.SHAFT_X + L.SHAFT_W, bot, rx - (L.SHAFT_X + L.SHAFT_W), 3, 'conveyor').setOrigin(0);
@@ -304,8 +317,8 @@ export class WorldScene extends Phaser.Scene {
       for (let x = L.X0; x < L.X0 + 6 * L.SLOT_W; x += 8) g.lineBetween(x, top + 6, x + 4, top + 6);
       for (let x = L.X0; x < L.X0 + 6 * L.SLOT_W; x += 8) g.lineBetween(x, top + L.FLOOR_H - 8, x + 4, top + L.FLOOR_H - 8);
       add(this.add.image(L.X0 + 8, top + 18, 'lock').setOrigin(0));
-      add(this.add.bitmapText(L.X0 + 22, top + 18, 'pix', `-${n + 1} ${next.name.toUpperCase()} - LOCKED`).setTint(hex(PAL.orange2)));
-      add(this.add.bitmapText(L.X0 + 22, top + 28, 'pix', 'TAP TO EXCAVATE').setTint(hex(PAL.white)).setAlpha(0.8));
+      add(this.add.bitmapText(L.X0 + 22, top + 18, 'pix', `ETAGE -${n + 1} ${pixText(next.name)}`).setTint(hex(PAL.orange2)));
+      add(this.add.bitmapText(L.X0 + 22, top + 28, 'pix', 'ANTIPPEN ZUM GRABEN').setTint(hex(PAL.white)).setAlpha(0.8));
     }
     // shaft spans to the deepest unlocked floor
     this.shaft.height = floorBottom(n) + L.SLAB_H + 2;
@@ -436,18 +449,33 @@ export class WorldScene extends Phaser.Scene {
     const obj = this.add.bitmapText(x, y, 'pix', text.toUpperCase()).setTint(color).setDepth(30).setOrigin(0.5);
     this.parts.push({ obj, vx: 0, vy: -14, life: 1.1, max: 1.1 });
   }
+  popIcon(res: string, x: number, y: number, label: string) {
+    if (this.parts.length > 160 || !this.textures.exists(`ri_${res}`)) return;
+    const img = this.add.image(x, y, `ri_${res}`).setOrigin(0, 1).setDepth(30);
+    const txt = this.add.bitmapText(x + 10, y - 7, 'pix', label).setTint(hex(PAL.white)).setDepth(30);
+    this.parts.push({ obj: img, vx: 0, vy: -9, life: 1.3, max: 1.3 });
+    this.parts.push({ obj: txt, vx: 0, vy: -9, life: 1.3, max: 1.3 });
+  }
+
   private burst(x: number, y: number, color: number, n: number) {
     for (let i = 0; i < n; i++) this.spawnParticle('px', x, y, (Math.random() - 0.5) * 40, -Math.random() * 30, 0.6 + Math.random() * 0.4, color, 1);
   }
 
   private wireBus() {
     const bus = this.g.bus;
-    bus.on('cycle', (ev: { uid: number }) => {
+    bus.on('cycle', (ev: { uid: number; cycles: number }) => {
       const b = this.g.state.buildings.find(x => x.uid === ev.uid);
       if (!b) return;
       const d = BUILDING_MAP[b.type];
       const out = Object.keys(d.recipe?.out ?? {})[0];
-      if (!out || out === 'rp' || Math.random() > 0.7) return;
+      if (!out) return;
+      const now = this.clock;
+      if ((this.lastPop.get(b.uid) ?? -9) < now - 1.6) {
+        this.lastPop.set(b.uid, now);
+        const amt = (d.recipe?.out as Record<string, number> | undefined)?.[out] ?? 1;
+        this.popIcon(out, slotX(b.slot) + buildW(d.size) / 2 - 4, floorBottom(b.floor) - BUILD_H + 2, `+${amt * ev.cycles}`);
+      }
+      if (out === 'rp' || Math.random() > 0.7) return;
       const x = slotX(b.slot) + buildW(d.size) / 2;
       const speed = 14 * (1 + this.g.state.conveyorLevel * 0.25);
       this.spawnParticle('crate', x, floorBottom(b.floor) - 2, -speed, 0, 999, hex(RES_COLOR[out] ?? PAL.grey), 1, L.SHAFT_X + L.SHAFT_W + 2);
@@ -462,8 +490,13 @@ export class WorldScene extends Phaser.Scene {
         this.time.delayedCall(90, () => v.sprite.clearTint());
       }
     };
-    bus.on('built', (b: Building) => { flash(b, 14); });
-    bus.on('upgraded', (b: Building) => { flash(b, 10); this.popText(`LV ${b.level}`, slotX(b.slot) + buildW(BUILDING_MAP[b.type].size) / 2, floorBottom(b.floor) - BUILD_H - 4, hex(PAL.green2)); });
+    bus.on('built', (b: Building) => {
+      flash(b, 14);
+      const v = this.views.get(b.uid);
+      if (v) { v.sprite.setScale(1, 0.6); this.tweens.add({ targets: v.sprite, scaleY: 1, duration: 420, ease: 'Back.Out' }); }
+      this.cameras.main.shake(120, 0.0015);
+    });
+    bus.on('upgraded', (b: Building) => { flash(b, 10); this.popText(`STUFE ${b.level}`, slotX(b.slot) + buildW(BUILDING_MAP[b.type].size) / 2, floorBottom(b.floor) - BUILD_H - 4, hex(PAL.green2)); });
     bus.on('placed', (b: Building) => {
       const d = BUILDING_MAP[b.type];
       this.burst(slotX(b.slot) + buildW(d.size) / 2, floorBottom(b.floor) - 2, hex(PAL.anth3), 12);
@@ -487,7 +520,7 @@ export class WorldScene extends Phaser.Scene {
 
   digEffect(x: number, y: number, amount: number) {
     for (let i = 0; i < 6; i++) this.spawnParticle('px', x, y, -Math.random() * 30, -Math.random() * 25, 0.5, hex(i % 2 ? PAL.grey : PAL.rock3), 1.5);
-    if (amount > 0) this.popText(`+${amount % 1 ? amount.toFixed(1) : amount} ORE`, x - 6, y - 8, hex(PAL.grey));
+    if (amount > 0) this.popIcon('ore', x - 4, y - 6, `+${amount % 1 ? amount.toFixed(1).replace('.', ',') : amount}`);
   }
 
   // ---------------------------------------------------------------- per frame
@@ -570,9 +603,13 @@ export class WorldScene extends Phaser.Scene {
             g.fillRect(x + 2, bot - BUILD_H, L.SLOT_W - 4, BUILD_H);
           }
         } else if (!occupied(this.g, d, i)) {
-          g.fillStyle(hex(PAL.anth2), 0.9);
-          g.fillRect(x + 2, bot - 1, 4, 1); g.fillRect(x + L.SLOT_W - 6, bot - 1, 4, 1);
-          g.fillRect(x + 2, bot - 4, 1, 3); g.fillRect(x + L.SLOT_W - 3, bot - 4, 1, 3);
+          // inviting "+" build marker
+          const a = 0.35 + 0.2 * Math.sin(this.clock * 2.5 + i);
+          const cx = x + L.SLOT_W / 2, cy = bot - 16;
+          g.lineStyle(1, hex(PAL.anth3), a);
+          g.strokeRoundedRect(x + 6.5, bot - 30.5, L.SLOT_W - 13, 27, 4);
+          g.fillStyle(hex(PAL.grey), a + 0.1);
+          g.fillRect(cx - 4, cy - 1, 9, 2); g.fillRect(cx - 1, cy - 4, 2, 8);
         }
       }
     }
@@ -584,13 +621,27 @@ export class WorldScene extends Phaser.Scene {
       g.lineStyle(1, hex(ok ? PAL.white : PAL.orange2), 0.9);
       g.strokeRect(slotX(pl.slot) + 1.5, floorBottom(pl.floor) - BUILD_H - 1.5, def.size * L.SLOT_W - 3, BUILD_H + 2);
     }
-    const a = 0.55 + 0.45 * Math.sin(this.clock * 5);
+    // production progress under each running machine
+    for (const b of s.buildings) {
+      const d = BUILDING_MAP[b.type];
+      if (!d.recipe || b.buildLeft > 0 || b.broken) continue;
+      const w = buildW(d.size);
+      g.fillStyle(hex(PAL.rock0), 0.9);
+      g.fillRect(slotX(b.slot) + 4, floorBottom(b.floor) + 4, w - 4, 2);
+      g.fillStyle(hex(b.status === 'ok' ? PAL.green2 : PAL.orange2), 0.95);
+      g.fillRect(slotX(b.slot) + 4, floorBottom(b.floor) + 4, Math.max(1, (w - 4) * Math.min(1, b.progress)), 2);
+    }
+    const a = 0.6 + 0.4 * Math.sin(this.clock * 5);
     if (bridge.selected != null) {
       const b = s.buildings.find(x => x.uid === bridge.selected);
       if (b) {
-        const w = buildW(BUILDING_MAP[b.type].size);
-        g.lineStyle(1, hex(PAL.white), a);
-        g.strokeRect(slotX(b.slot) + 0.5, floorBottom(b.floor) - BUILD_H - 1.5, w + 3, BUILD_H + 3);
+        const w = buildW(BUILDING_MAP[b.type].size) + 4;
+        const x0 = slotX(b.slot), y0 = floorBottom(b.floor) - BUILD_H - 3, h = BUILD_H + 6, c = 6;
+        g.fillStyle(hex(PAL.white), a);
+        for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x0 + w, y0, -1, 1], [x0, y0 + h, 1, -1], [x0 + w, y0 + h, -1, -1]] as const) {
+          g.fillRect(sx > 0 ? cx : cx - c, sy > 0 ? cy : cy - 1, c, 1);
+          g.fillRect(sx > 0 ? cx : cx - 1, sy > 0 ? cy : cy - c, 1, c);
+        }
       }
     }
     if (bridge.elevatorSelected) {

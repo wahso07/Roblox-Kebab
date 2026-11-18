@@ -18,7 +18,7 @@ export function defaultPrestige(): PrestigeState {
 }
 
 /** Creates a brand-new facility. Prestige data / settings can be carried over. */
-export function createState(now = Date.now(), carry?: Partial<Pick<GameState, 'prestige' | 'settings' | 'achievements'>> & { totalEarned?: number; playTime?: number; research?: string[] }): GameState {
+export function createState(now = Date.now(), carry?: Partial<Pick<GameState, 'prestige' | 'settings' | 'achievements' | 'tutorial'>> & { totalEarned?: number; playTime?: number; research?: string[] }): GameState {
   const resources = emptyResources();
   const prestige = carry?.prestige ?? defaultPrestige();
   resources.money = BALANCE.startMoney + (prestige.perks.seed ?? 0) * 1500;
@@ -66,6 +66,7 @@ export function createState(now = Date.now(), carry?: Partial<Pick<GameState, 'p
     },
     prestige,
     settings: carry?.settings ?? defaultSettings(),
+    tutorial: carry?.tutorial ?? { step: 0, done: false, tips: [] },
     unpaid: false,
   };
 }

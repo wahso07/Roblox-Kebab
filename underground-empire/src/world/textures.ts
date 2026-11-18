@@ -5,6 +5,7 @@ import { ART, Painter, scaffold } from './art';
 import { L } from './layout';
 import { PAL } from './palette';
 import { seeded } from '../utils/rng';
+import { ICONS } from '../ui/icons';
 
 export const BUILD_H = L.BUILD_H;
 export const buildW = (size: number) => size * L.SLOT_W - 4;
@@ -162,6 +163,41 @@ export function generateTextures(scene: Phaser.Scene): void {
       p.ox = 0;
     }, [0, 1, 2].map(f => ({ name: 'f' + f, x: f * 5, y: 0, w: 5, h: 9 })));
   }
+
+  // Resource icons (same pixel data as the UI icons)
+  for (const r of ['ore', 'metal', 'fuel', 'components', 'electronics', 'machinery', 'modules', 'cores', 'data', 'rp', 'money']) {
+    const def = ICONS[r];
+    canvasTex(scene, `ri_${r}`, 8, 8, p => def.rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === '1') p.p(x, y, def.c1);
+      else if (ch === '2') p.p(x, y, def.c2 ?? def.c1);
+    })));
+  }
+  // Soft warm light cone under ceiling lamps
+  if (scene.textures.exists('glow')) scene.textures.remove('glow');
+  const gt = scene.textures.createCanvas('glow', 64, 48)!;
+  const gctx = gt.getContext();
+  const grad = gctx.createRadialGradient(32, 0, 2, 32, 0, 48);
+  grad.addColorStop(0, 'rgba(255,189,107,0.55)');
+  grad.addColorStop(0.5, 'rgba(242,140,40,0.16)');
+  grad.addColorStop(1, 'rgba(242,140,40,0)');
+  gctx.fillStyle = grad;
+  gctx.fillRect(0, 0, 64, 48);
+  gt.refresh();
+  // Sky gradient for the surface
+  if (scene.textures.exists('sky')) scene.textures.remove('sky');
+  const st = scene.textures.createCanvas('sky', 4, 64)!;
+  const sctx = st.getContext();
+  const sg = sctx.createLinearGradient(0, 0, 0, 64);
+  sg.addColorStop(0, '#0f1420');
+  sg.addColorStop(1, '#27303d');
+  sctx.fillStyle = sg;
+  sctx.fillRect(0, 0, 4, 64);
+  st.refresh();
+  canvasTex(scene, 'skyline', 96, 20, p => {
+    const r = seeded(21);
+    let x = 0;
+    while (x < 96) { const w = 6 + Math.floor(r() * 10), h = 5 + Math.floor(r() * 14); p.r(x, 20 - h, w, h, '#161b24'); if (r() < 0.6) p.p(x + 2, 20 - h + 3, '#3a3524'); x += w + 1; }
+  });
 
   canvasTex(scene, 'crate', 4, 4, p => { p.r(0, 0, 4, 4, '#ffffff'); p.r(0, 3, 4, 1, '#999999'); p.r(3, 0, 1, 4, '#bbbbbb'); });
   canvasTex(scene, 'px', 1, 1, p => p.r(0, 0, 1, 1, '#ffffff'));

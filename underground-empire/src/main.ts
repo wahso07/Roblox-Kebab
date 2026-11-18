@@ -62,19 +62,12 @@ const ui = new UI(game, {
 ui.applySettings();
 
 if (offlineReport && offlineReport.seconds > 0) ui.showOffline(offlineReport);
-else if (loaded.source === 'new' && !loaded.error) {
-  ui.showModal(`<h2>Underground Empire</h2>
-    <p>You own a small plot of rock and $${BALANCE.startMoney}. Turn it into an industrial empire.</p>
-    <ul class="small how"><li><b>Drag</b> to move, <b>pinch</b> to zoom.</li><li><b>Tap the rock wall</b> on the right to dig ore by hand.</li>
-    <li>Follow the <b>objective bar</b> at the top: it always shows the next step.</li></ul>
-    <button class="btn primary wide" data-act="modalclose">Start building</button>`);
-}
-if (loaded.error) ui.showModal(`<h2>Save notice</h2><p>${loaded.error}</p><button class="btn primary wide" data-act="modalclose">OK</button>`);
+if (loaded.error) ui.showModal(`<h2>Hinweis zum Spielstand</h2><p>${loaded.error}</p><button class="btn primary wide" data-act="modalclose">OK</button>`);
 
 function lockTab() {
   locked = true;
-  ui.showModal(`<h2>Opened in another tab</h2><p>Underground Empire is running in another tab or window. This tab is paused to protect your save from duplicate progress.</p>
-    <button class="btn primary wide" data-act="reload">Continue here</button>`);
+  ui.showModal(`<h2>In einem anderen Tab geöffnet</h2><p>Underground Empire läuft schon in einem anderen Tab oder Fenster. Dieser Tab ist pausiert, damit dein Spielstand sicher bleibt.</p>
+    <button class="btn primary wide" data-act="reload">Hier weiterspielen</button>`);
 }
 
 // ---------------------------------------------------------------- rendering

@@ -112,7 +112,7 @@ export class Game {
       s.unpaid = false;
     } else {
       s.resources.money = 0;
-      if (!s.unpaid) this.bus.emit('toast', { text: 'Out of money! Salaries unpaid: production -50%.', kind: 'warn' });
+      if (!s.unpaid) this.bus.emit('toast', { text: 'Kein Geld mehr! Gehälter offen: Produktion -50 %.', kind: 'warn' });
       s.unpaid = true;
     }
     tickAutoSell(this);
@@ -186,10 +186,10 @@ export class Game {
 
   sellItem(item: ItemId, q: number): ActionResult {
     q = Math.floor(Math.min(q, this.state.resources[item]));
-    if (q <= 0) return { ok: false, msg: 'Nothing to sell.' };
+    if (q <= 0) return { ok: false, msg: 'Nichts zu verkaufen.' };
     const money = sell(this.state, item, q, this.mods.sellPrice);
     this.bus.emit('sold', { item, q, money });
-    return { ok: true, msg: `Sold ${q} for $${Math.round(money).toLocaleString('en-US')}.` };
+    return { ok: true, msg: `${q} verkauft für ${Math.round(money).toLocaleString('de-DE')} $.` };
   }
 
   buyItem(item: ItemId, q: number): ActionResult {
@@ -197,9 +197,9 @@ export class Game {
     const price = buyPrice(s, item);
     const space = Math.floor(this.storageCap - s.resources[item]);
     q = Math.min(q, space, Math.floor(s.resources.money / price));
-    if (q <= 0) return { ok: false, msg: space <= 0 ? 'Storage full.' : 'Not enough money.' };
+    if (q <= 0) return { ok: false, msg: space <= 0 ? 'Lager voll.' : 'Nicht genug Geld.' };
     s.resources.money -= q * price;
     s.resources[item] += q;
-    return { ok: true, msg: `Bought ${q} for $${Math.round(q * price).toLocaleString('en-US')}.` };
+    return { ok: true, msg: `${q} gekauft für ${Math.round(q * price).toLocaleString('de-DE')} $.` };
   }
 }

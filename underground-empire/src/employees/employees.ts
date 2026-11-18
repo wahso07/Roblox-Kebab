@@ -37,20 +37,20 @@ export function refreshCandidates(g: Game): void {
 export function hire(g: Game, id: number): ActionResult {
   const s = g.state;
   const c = s.candidates.find(e => e.id === id);
-  if (!c) return { ok: false, msg: 'Candidate no longer available.' };
-  if (s.employees.length >= employeeCap(s)) return { ok: false, msg: 'Employee capacity reached. Build Employee Quarters (floor -4).' };
+  if (!c) return { ok: false, msg: 'Diese Person ist nicht mehr verfügbar.' };
+  if (s.employees.length >= employeeCap(s)) return { ok: false, msg: 'Kein Platz mehr für Personal. Grabe tiefer oder baue eine Personalunterkunft.' };
   const fee = hireFee(c);
-  if (s.resources.money < fee) return { ok: false, msg: `Hiring fee of $${fee} needed.` };
+  if (s.resources.money < fee) return { ok: false, msg: `Du brauchst ${fee} $ Einstellungsgebühr.` };
   s.resources.money -= fee;
   s.candidates = s.candidates.filter(e => e.id !== id);
   s.employees.push(c);
   s.candidates.push(makeCandidate(g, g.rng));
   g.bus.emit('hired', c);
-  return { ok: true, msg: `${c.name} joined as ${JOBS[c.job].name}.` };
+  return { ok: true, msg: `${c.name} ist jetzt dabei (${JOBS[c.job].name}).` };
 }
 
 export function paidRefresh(g: Game): ActionResult {
-  if (g.state.resources.money < BALANCE.hiring.refreshCost) return { ok: false, msg: 'Not enough money.' };
+  if (g.state.resources.money < BALANCE.hiring.refreshCost) return { ok: false, msg: 'Nicht genug Geld.' };
   g.state.resources.money -= BALANCE.hiring.refreshCost;
   refreshCandidates(g);
   return { ok: true };
@@ -64,18 +64,18 @@ export function slotsFor(type: string): number {
 export function assign(g: Game, empId: number, uid: number | null): ActionResult {
   const s = g.state;
   const e = s.employees.find(x => x.id === empId);
-  if (!e) return { ok: false, msg: 'Unknown employee.' };
-  if (uid == null) { e.assigned = null; g.rebuildStaffMap(); return { ok: true, msg: `${e.name} is now idle.` }; }
+  if (!e) return { ok: false, msg: 'Unbekannte Person.' };
+  if (uid == null) { e.assigned = null; g.rebuildStaffMap(); return { ok: true, msg: `${e.name} hat jetzt frei.` }; }
   const b = s.buildings.find(x => x.uid === uid);
-  if (!b) return { ok: false, msg: 'Unknown building.' };
+  if (!b) return { ok: false, msg: 'Unbekanntes Gebäude.' };
   const cap = slotsFor(b.type);
-  if (cap === 0) return { ok: false, msg: 'This building needs no staff.' };
+  if (cap === 0) return { ok: false, msg: 'Dieses Gebäude braucht kein Personal.' };
   const current = s.employees.filter(x => x.assigned === uid && x.id !== empId).length;
-  if (current >= cap) return { ok: false, msg: 'This building has no free workplace.' };
+  if (current >= cap) return { ok: false, msg: 'Hier ist kein Arbeitsplatz mehr frei.' };
   e.assigned = uid;
   g.rebuildStaffMap();
   g.bus.emit('assigned', e);
-  return { ok: true, msg: `${e.name} now works at ${BUILDING_MAP[b.type].name}.` };
+  return { ok: true, msg: `${e.name} arbeitet jetzt im Gebäude ${BUILDING_MAP[b.type].name}.` };
 }
 
 export function isGoodFit(e: Employee, type: string): boolean {
@@ -88,10 +88,37 @@ export function autoAssign(g: Game, uid: number): ActionResult {
   const b = g.state.buildings.find(x => x.uid === uid);
   if (!b) return { ok: false };
   const idle = g.state.employees.filter(e => e.assigned == null);
-  if (!idle.length) return { ok: false, msg: 'No idle employees. Hire someone in Staff.' };
+  if (!idle.length) return { ok: false, msg: 'Niemand ist frei. Stelle neues Personal ein.' };
   const score = (e: Employee) => (isGoodFit(e, b.type) ? 100 : 0) + e.level;
   idle.sort((a, c) => score(c) - score(a));
   return assign(g, idle[0].id, uid);
+}
+
+/** Hires the best-fitting person for a building and assigns them right away. */
+export function hireFor(g: Game, uid: number): ActionResult {
+  const s = g.state;
+  const b = s.buildings.find(x => x.uid === uid);
+  if (!b) return { ok: false };
+  const d = BUILDING_MAP[b.type];
+  if (slotsFor(b.type) === 0) return { ok: false, msg: 'Dieses Gebäude braucht kein Personal.' };
+  if (s.employees.filter(e => e.assigned === uid).length >= slotsFor(b.type)) return { ok: false, msg: 'Hier ist kein Arbeitsplatz mehr frei.' };
+  const idle = s.employees.find(e => e.assigned == null && isGoodFit(e, b.type));
+  if (idle) return assign(g, idle.id, uid);
+  let c = s.candidates.find(e => isGoodFit(e, b.type));
+  if (!c) {
+    const job = d.jobs.find(j => unlockedJobs(s.floors.length).includes(j)) ?? d.jobs[0];
+    c = makeCandidate(g, g.rng, job);
+    s.candidates.push(c);
+  }
+  const r = hire(g, c.id);
+  if (!r.ok) return r;
+  assign(g, c.id, uid);
+  return { ok: true, msg: `${c.name} (${JOBS[c.job].name}) arbeitet jetzt hier.` };
+}
+
+export function hireCostFor(g: Game, type: string): number {
+  const c = g.state.candidates.find(e => isGoodFit(e, type));
+  return c ? hireFee(c) : Math.ceil(JOBS[BUILDING_MAP[type].jobs[0]].salary * BALANCE.hiring.feeSeconds);
 }
 
 export function dismiss(g: Game, empId: number): ActionResult {
@@ -100,7 +127,7 @@ export function dismiss(g: Game, empId: number): ActionResult {
   if (!e) return { ok: false };
   s.employees = s.employees.filter(x => x.id !== empId);
   g.rebuildStaffMap();
-  return { ok: true, msg: `${e.name} was dismissed.` };
+  return { ok: true, msg: `${e.name} wurde entlassen.` };
 }
 
 export function hasTraining(g: Game): boolean {
@@ -110,15 +137,15 @@ export function hasTraining(g: Game): boolean {
 export function train(g: Game, empId: number): ActionResult {
   const e = g.state.employees.find(x => x.id === empId);
   if (!e) return { ok: false };
-  if (!hasTraining(g)) return { ok: false, msg: 'Build a Training Center (floor -4) first.' };
-  if (e.level >= BALANCE.xp.maxLevel) return { ok: false, msg: 'Already at max level.' };
+  if (!hasTraining(g)) return { ok: false, msg: 'Baue zuerst ein Schulungszentrum (Etage -4).' };
+  if (e.level >= BALANCE.xp.maxLevel) return { ok: false, msg: 'Schon auf Höchststufe.' };
   const cost = trainCost(e);
-  if (g.state.resources.money < cost) return { ok: false, msg: `Training costs $${cost}.` };
+  if (g.state.resources.money < cost) return { ok: false, msg: `Die Schulung kostet ${cost} $.` };
   g.state.resources.money -= cost;
   e.level++;
   e.xp = 0;
   g.bus.emit('levelup', e);
-  return { ok: true, msg: `${e.name} reached level ${e.level}.` };
+  return { ok: true, msg: `${e.name} ist jetzt auf Stufe ${e.level}.` };
 }
 
 /** XP and candidate refresh. Returns salary cost per second. */

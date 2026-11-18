@@ -31,4 +31,6 @@ export const bridge = {
   focusBuilding: (_uid: number) => {},
   popText: (_text: string, _x: number, _y: number, _color?: number) => {},
   digFx: (_x: number, _y: number, _amount: number) => {},
+  /** world rectangle -> CSS pixel rectangle on screen (null until the scene is ready) */
+  worldRectToScreen: (_r: { x: number; y: number; w: number; h: number }): { x: number; y: number; w: number; h: number } | null => null,
 };

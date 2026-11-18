@@ -29,7 +29,7 @@ export function computeMods(s: GameState): Mods {
   const m: Mods = {
     prod: { infrastructure: 1, resource: 1, manufacturing: 1, management: 1, research: 1 },
     global: 1, power: 1, fuelUse: 1, storage: 1, elevator: 1,
-    autoBase: BALANCE.staffing.autoBase, autoSell: false, autoRepair: false,
+    autoBase: BALANCE.staffing.autoBase, autoSell: true, autoRepair: false,
     salary: 1, xp: 1, research: 1, breakdown: 1, offlineHours: BALANCE.offline.baseCapHours,
     buildTime: 1, sellPrice: 1, eventProd: 1, eventPower: 1,
   };
@@ -45,7 +45,7 @@ export function computeMods(s: GameState): Mods {
         case 'storage': m.storage += e.v; break;
         case 'elevator': m.elevator += e.v; break;
         case 'autoBase': m.autoBase = Math.max(m.autoBase, e.v); break;
-        case 'autoSell': m.autoSell = true; break;
+        case 'sellPrice': m.sellPrice += e.v; break;
         case 'autoRepair': m.autoRepair = true; break;
         case 'salary': m.salary *= 1 - e.v; break;
         case 'xp': m.xp += e.v; break;

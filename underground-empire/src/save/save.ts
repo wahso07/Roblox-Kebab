@@ -151,6 +151,10 @@ export function sanitize(raw: unknown): GameState {
   if (!isObj(s.prestige.perks)) s.prestige.perks = {};
   for (const k of ['blueprints', 'totalBlueprints', 'count']) if (!isNum(s.prestige[k])) s.prestige[k] = 0;
   s.settings = { ...def.settings, ...(isObj(raw.settings) ? raw.settings : {}) };
+  const tut = isObj(raw.tutorial) ? raw.tutorial : {};
+  // Saves from before the tutorial existed belong to experienced players: skip it.
+  s.tutorial = { step: isNum(tut.step) ? tut.step : 0, done: typeof tut.done === 'boolean' ? tut.done : !isObj(raw.tutorial),
+    tips: Array.isArray(tut.tips) ? tut.tips.filter((t: unknown) => typeof t === 'string') : [] };
   s.achievements = Array.isArray(raw.achievements) ? raw.achievements.filter((a: unknown) => typeof a === 'string') : [];
   if (!isObj(raw.daily) || !Array.isArray(raw.daily.list)) s.daily = { date: '', list: [] };
   s.mainMission = isNum(raw.mainMission) ? Math.max(0, Math.floor(raw.mainMission)) : 0;
@@ -167,9 +171,9 @@ export function serialize(state: GameState): string {
 
 export function parseEnvelope(text: string): GameState {
   const env = JSON.parse(text) as Envelope;
-  if (!isObj(env) || !isNum(env.v) || !isObj(env.data)) throw new Error('Not a save file');
-  if (env.v > SAVE_VERSION) throw new Error('Save is from a newer game version');
-  if (env.v === SAVE_VERSION && checksum(JSON.stringify(env.data)) !== env.sum) throw new Error('Checksum mismatch (corrupted save)');
+  if (!isObj(env) || !isNum(env.v) || !isObj(env.data)) throw new Error('Kein Spielstand');
+  if (env.v > SAVE_VERSION) throw new Error('Spielstand stammt aus einer neueren Version');
+  if (env.v === SAVE_VERSION && checksum(JSON.stringify(env.data)) !== env.sum) throw new Error('Prüfsumme falsch (beschädigt)');
   const data = env.v < SAVE_VERSION ? migrate(env.data, env.v) : env.data;
   return sanitize(data);
 }
@@ -177,7 +181,7 @@ export function parseEnvelope(text: string): GameState {
 export type LoadResult = { state: GameState; source: 'main' | 'backup' | 'new'; error?: string };
 
 export function loadGame(kv: KV | null): LoadResult {
-  if (!kv) return { state: createState(), source: 'new', error: 'Browser storage unavailable: progress cannot be saved.' };
+  if (!kv) return { state: createState(), source: 'new', error: 'Der Browser erlaubt kein Speichern: Dein Fortschritt geht beim Schließen verloren.' };
   const main = kv.getItem(SAVE_KEY);
   if (!main) return { state: createState(), source: 'new' };
   try {
@@ -186,12 +190,12 @@ export function loadGame(kv: KV | null): LoadResult {
     const backup = kv.getItem(BACKUP_KEY);
     if (backup) {
       try {
-        return { state: parseEnvelope(backup), source: 'backup', error: `Main save was damaged (${(e as Error).message}). Restored the backup.` };
+        return { state: parseEnvelope(backup), source: 'backup', error: `Der Spielstand war beschädigt (${(e as Error).message}). Die Sicherung wurde geladen.` };
       } catch { /* fall through */ }
     }
     // Keep the damaged data for manual recovery instead of overwriting it.
     try { kv.setItem(SAVE_KEY + '_damaged', main); } catch { /* ignore */ }
-    return { state: createState(), source: 'new', error: 'Save data was damaged and no backup was usable. Started a new game.' };
+    return { state: createState(), source: 'new', error: 'Der Spielstand war beschädigt und keine Sicherung war nutzbar. Ein neues Spiel wurde gestartet.' };
   }
 }
 
@@ -221,7 +225,7 @@ export function exportSave(state: GameState): string {
 
 export function importSave(code: string): GameState {
   const trimmed = code.trim();
-  if (!trimmed.startsWith(EXPORT_PREFIX)) throw new Error('This is not an Underground Empire save code.');
+  if (!trimmed.startsWith(EXPORT_PREFIX)) throw new Error('Das ist kein gültiger Underground-Empire-Code.');
   const bin = atob(trimmed.slice(EXPORT_PREFIX.length));
   const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
   return parseEnvelope(new TextDecoder().decode(bytes));

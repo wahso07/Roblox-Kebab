@@ -1,7 +1,7 @@
 import { PAL } from '../world/palette';
 
 /** 8x8 pixel icons rendered as crisp inline SVG, sharing the world palette. */
-const ICONS: Record<string, { rows: string[]; c1: string; c2?: string }> = {
+export const ICONS: Record<string, { rows: string[]; c1: string; c2?: string }> = {
   money: { rows: ['..1111..', '.122221.', '12211221', '12212221', '12221221', '12211221', '.122221.', '..1111..'], c1: PAL.green1, c2: PAL.green3 },
   power: { rows: ['....11..', '...11...', '..11....', '.111111.', '....11..', '...11...', '..11....', '.1......'], c1: PAL.orange2 },
   ore: { rows: ['........', '...11...', '..1221..', '.122111.', '.1211121', '11111121', '1111111.', '.11111..'], c1: PAL.anth3, c2: PAL.grey },
@@ -26,6 +26,14 @@ const ICONS: Record<string, { rows: string[]; c1: string; c2?: string }> = {
   elevator: { rows: ['11111111', '1.1..1.1', '1.1..1.1', '11111111', '1..11..1', '1.1111.1', '1..11..1', '11111111'], c1: PAL.steel2 },
   lock: { rows: ['..111...', '.1...1..', '.1...1..', '1111111.', '1112111.', '1112111.', '1111111.', '........'], c1: PAL.orange2, c2: PAL.rock0 },
   star: { rows: ['...1....', '...1....', '..121...', '1112111.', '.12221..', '..121...', '.1...1..', '1.....1.'], c1: PAL.orange2, c2: PAL.orange3 },
+  box: { rows: ['.111111.', '12222221', '12111121', '12222221', '12222221', '12111121', '12222221', '.111111.'], c1: PAL.anth3, c2: PAL.orange1 },
+  menu: { rows: ['........', '11111111', '........', '11111111', '........', '11111111', '........', '........'], c1: PAL.grey },
+  overview: { rows: ['11111111', '1..1...1', '1..1...1', '11111111', '1...1..1', '1...1..1', '11111111', '........'], c1: PAL.steel3 },
+  help: { rows: ['..1111..', '.11..11.', '.....11.', '....11..', '...11...', '...11...', '........', '...11...'], c1: PAL.orange2 },
+  prestige: { rows: ['...11...', '..1221..', '.122221.', '12222221', '.122221.', '..1221..', '...11...', '........'], c1: PAL.orange1, c2: PAL.orange3 },
+  check: { rows: ['........', '.......1', '......11', '1....11.', '11..11..', '.1111...', '..11....', '........'], c1: PAL.green2 },
+  hand: { rows: ['...1....', '..121...', '..121...', '..12111.', '1112222.', '12222221', '.122222.', '..11111.'], c1: PAL.rock0, c2: PAL.white },
+  rita: { rows: ['.111111.', '11111111', '.222222.', '.232232.', '.222222.', '..2442..', '.555555.', '55555555'], c1: PAL.orange2, c2: '#e0b48f' },
   warn: { rows: ['...11...', '...11...', '..1221..', '..1221..', '.112211.', '.111111.', '11122111', '11111111'], c1: PAL.orange2, c2: PAL.rock0 },
 };
 
@@ -43,6 +51,9 @@ export function icon(name: string, size = 16, cls = ''): string {
       const ch = row[x];
       if (ch === '1') rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${def.c1}"/>`;
       else if (ch === '2') rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${def.c2 ?? def.c1}"/>`;
+      else if (ch === '3') rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${PAL.rock0}"/>`;
+      else if (ch === '4') rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${PAL.orange0}"/>`;
+      else if (ch === '5') rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${PAL.steel1}"/>`;
     }
   });
   const svg = `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;

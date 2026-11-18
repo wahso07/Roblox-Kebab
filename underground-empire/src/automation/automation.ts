@@ -7,30 +7,30 @@ import { sell } from '../economy/market';
 
 export function upgradeElevator(g: Game): ActionResult {
   const s = g.state;
-  if (s.elevatorLevel >= BALANCE.elevator.maxLevel) return { ok: false, msg: 'Elevator at max level.' };
+  if (s.elevatorLevel >= BALANCE.elevator.maxLevel) return { ok: false, msg: 'Der Aufzug ist auf Höchststufe.' };
   const cost = elevatorCost(s.elevatorLevel);
-  if (!pay(s, cost)) return { ok: false, msg: 'Not enough resources.' };
+  if (!pay(s, cost)) return { ok: false, msg: 'Nicht genug Ressourcen.' };
   s.elevatorLevel++;
   s.stats.upgrades++;
   g.bus.emit('elevator', s.elevatorLevel);
-  return { ok: true, msg: `Elevator upgraded to level ${s.elevatorLevel}.` };
+  return { ok: true, msg: `Aufzug auf Stufe ${s.elevatorLevel} verbessert.` };
 }
 
 export function upgradeConveyor(g: Game): ActionResult {
   const s = g.state;
-  if (s.floors.length < 2) return { ok: false, msg: 'Conveyor systems need floor -2.' };
-  if (s.conveyorLevel >= BALANCE.conveyor.maxLevel) return { ok: false, msg: 'Conveyors at max level.' };
+  if (s.floors.length < 2) return { ok: false, msg: 'Förderbänder brauchen Etage -2.' };
+  if (s.conveyorLevel >= BALANCE.conveyor.maxLevel) return { ok: false, msg: 'Förderbänder auf Höchststufe.' };
   const cost = conveyorCost(s.conveyorLevel);
-  if (!canAfford(s, cost)) return { ok: false, msg: 'Not enough resources.' };
+  if (!canAfford(s, cost)) return { ok: false, msg: 'Nicht genug Ressourcen.' };
   pay(s, cost);
   s.conveyorLevel++;
   s.stats.upgrades++;
   g.bus.emit('conveyor', s.conveyorLevel);
-  return { ok: true, msg: `Conveyor belts upgraded to level ${s.conveyorLevel}.` };
+  return { ok: true, msg: `Förderbänder auf Stufe ${s.conveyorLevel} verbessert.` };
 }
 
 export function setAutoSell(g: Game, item: ItemId, on: boolean, keep?: number): ActionResult {
-  if (!g.mods.autoSell) return { ok: false, msg: 'Research Market Automation first.' };
+  if (!g.mods.autoSell) return { ok: false, msg: 'Automatisches Verkaufen ist gesperrt.' };
   const rule = g.state.autoSell[item];
   rule.on = on;
   if (keep !== undefined && isFinite(keep)) rule.keep = Math.max(0, Math.floor(keep));
