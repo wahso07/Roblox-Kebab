@@ -1,0 +1,13 @@
+
+  VITE v6.4.6  ready in 1392 ms
+
+  ➜  Local:   http://localhost:5199/
+  ➜  Network: use --host to expose
+1:55:48 PM [vite] (client) page reload src/ui/ui.ts
+1:58:24 PM [vite] (client) page reload src/ui/ui.ts
+1:58:24 PM [vite] (client) page reload src/ui/encounter.ts
+1:58:24 PM [vite] (client) hmr update /src/styles.css
+2:15:10 PM [vite] (client) hmr update /src/styles.css
+2:15:15 PM [vite] (client) page reload src/ui/tutorial.ts
+2:17:39 PM [vite] (client) page reload dist-single/index.html
+2:17:39 PM [vite] (client) page reload dist-single/index.html
